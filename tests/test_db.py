@@ -1,0 +1,470 @@
+"""스키마 제약, 커넥션 규약, 기동 게이트."""
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from yakdong_rx import backup, config, db
+
+_TABLES = {
+    "patient",
+    "prescription",
+    "prescription_item",
+    "prescription_deletion",
+    "prescription_history",
+    "formula_template",
+    "formula_template_item",
+    "user_formula",
+    "user_formula_item",
+    "app_setting",
+    "medicine_kind",
+}
+
+
+def _table_names(conn: sqlite3.Connection) -> set[str]:
+    return {
+        row["name"]
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+        )
+    }
+
+
+def _add_patient(conn: sqlite3.Connection, chart_no: str = "0001", name: str = "홍길동") -> int:
+    cursor = conn.execute(
+        "INSERT INTO patient (chart_no, name) VALUES (?, ?)", (chart_no, name)
+    )
+    return int(cursor.lastrowid)
+
+
+def _add_prescription(conn: sqlite3.Connection, patient_id: int, **overrides) -> int:
+    row = {
+        "patient_id": patient_id,
+        "patient_no": "0001",
+        "patient_name": "홍길동",
+        "date": "2026-09-02",
+    }
+    row.update(overrides)
+    columns = ", ".join(row)
+    marks = ", ".join("?" for _ in row)
+    cursor = conn.execute(
+        f"INSERT INTO prescription ({columns}) VALUES ({marks})", tuple(row.values())
+    )
+    return int(cursor.lastrowid)
+
+
+# ── 스키마: 정상 경로 ────────────────────────────────────────────────────────
+
+
+def test_schema_creates_eleven_tables(conn):
+    assert _table_names(conn) == _TABLES
+
+
+def test_schema_is_idempotent(conn, schema_sql):
+    # Act — 두 번째 적용.
+    conn.executescript(schema_sql)
+    conn.commit()
+
+    # Assert — 테이블도 시드도 늘지 않는다.
+    assert _table_names(conn) == _TABLES
+    assert conn.execute("SELECT COUNT(*) FROM app_setting").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM medicine_kind").fetchone()[0] == 5
+
+
+def test_schema_declares_version_one(conn):
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+
+
+def test_expected_indexes_exist(conn):
+    names = {
+        row["name"]
+        for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index'")
+    }
+    assert {"idx_pres_exported", "idx_item_pres_no", "idx_pres_patient_id"} <= names
+
+
+# ── 스키마: 경계 — 응용 검증에 구멍이 나도 DB가 막는가 ───────────────────────
+
+
+def test_app_setting_rejects_a_second_row(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO app_setting (id) VALUES (2)")
+
+
+def test_don_to_gram_zero_is_rejected_at_the_sql_level(conn):
+    """스키마로 막는 것은 절반이지만, 그 절반이 여기다.
+
+    환산 1돈이 `0`으로 저장된 처방은 그램이 전부 틀린 종이를 낸다. 응용 검증
+    (`settings.save_settings`)에 구멍이 나도 DB가 막아야 한다.
+    """
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("UPDATE app_setting SET don_to_gram = 0 WHERE id = 1")
+
+
+def test_don_to_gram_negative_is_rejected(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("UPDATE app_setting SET don_to_gram = -1 WHERE id = 1")
+
+
+def test_medicine_kind_has_exactly_five_slots(conn):
+    slots = [row["slot"] for row in conn.execute("SELECT slot FROM medicine_kind ORDER BY slot")]
+    assert slots == [1, 2, 3, 4, 5]
+
+
+def test_medicine_kind_rejects_slot_six(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO medicine_kind (slot) VALUES (6)")
+
+
+def test_flag_columns_reject_values_outside_zero_and_one(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("UPDATE app_setting SET mono_print = 2 WHERE id = 1")
+
+
+def test_chart_no_bound_as_int_is_rejected(conn):
+    """`0123`과 `123`은 다른 차트번호다. 파이썬이 정수로 바인딩하는 경로를 막는다."""
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO patient (chart_no, name) VALUES (?, ?)", (123, "홍길동"))
+
+
+def test_chart_no_bound_as_float_is_rejected(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute("INSERT INTO patient (chart_no, name) VALUES (?, ?)", (1.5, "홍길동"))
+
+
+def test_chart_no_column_has_no_type_affinity(conn):
+    """선언 타입에 `TEXT`가 붙으면 SQLite가 CHECK 평가 **전에** 정수를 문자열로 바꿔
+    넣어 위 두 테스트가 조용히 무력해진다. 그 회귀를 이름으로 잡는다."""
+    declared = {
+        row["name"]: row["type"] for row in conn.execute("PRAGMA table_info(patient)")
+    }
+    assert declared["chart_no"] == ""
+
+
+def test_chart_no_keeps_leading_zero(conn):
+    # Arrange
+    _add_patient(conn, chart_no="0123")
+
+    # Act
+    stored = conn.execute("SELECT chart_no FROM patient").fetchone()["chart_no"]
+
+    # Assert — 문자열 동등 비교다.
+    assert stored == "0123"
+
+
+def test_duplicate_chart_no_is_rejected(conn):
+    # Arrange
+    _add_patient(conn, chart_no="0001", name="홍길동")
+
+    # Act & Assert — 한 번호에 두 사람이 앉는 것이 가장 위험한 실패다.
+    with pytest.raises(sqlite3.IntegrityError):
+        _add_patient(conn, chart_no="0001", name="임꺽정")
+
+
+def test_prescription_without_patient_id_is_rejected(conn):
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO prescription (patient_no, patient_name, date) VALUES (?, ?, ?)",
+            ("0001", "홍길동", "2026-09-02"),
+        )
+
+
+def test_prescription_with_unknown_patient_id_is_rejected(conn):
+    """FK가 켜져 있지 않으면 이 삽입이 조용히 성공한다."""
+    with pytest.raises(sqlite3.IntegrityError):
+        _add_prescription(conn, patient_id=999)
+
+
+def test_total_liquid_source_defaults_to_auto(conn):
+    # Arrange
+    patient_id = _add_patient(conn)
+    pres_id = _add_prescription(conn, patient_id)
+
+    # Act
+    row = conn.execute(
+        "SELECT total_liquid_source FROM prescription WHERE id = ?", (pres_id,)
+    ).fetchone()
+
+    # Assert
+    assert row["total_liquid_source"] == "auto"
+
+
+def test_total_liquid_source_rejects_other_values(conn):
+    # Arrange
+    patient_id = _add_patient(conn)
+
+    # Act & Assert
+    with pytest.raises(sqlite3.IntegrityError):
+        _add_prescription(conn, patient_id, total_liquid_source="guess")
+
+
+def test_medicine_kind_slot_six_on_prescription_is_rejected(conn):
+    # Arrange
+    patient_id = _add_patient(conn)
+
+    # Act & Assert
+    with pytest.raises(sqlite3.IntegrityError):
+        _add_prescription(conn, patient_id, medicine_kind_slot=6)
+
+
+def test_payment_method_rejects_other_values(conn):
+    # Arrange
+    patient_id = _add_patient(conn)
+
+    # Act & Assert
+    with pytest.raises(sqlite3.IntegrityError):
+        _add_prescription(conn, patient_id, payment_method="계좌이체")
+
+
+def test_exported_file_is_unique_only_among_exported_rows(conn):
+    """부분 유니크 인덱스 — 미발행(NULL) 행은 여럿이어도 되고, 발행 경로는 유일하다."""
+    # Arrange
+    patient_id = _add_patient(conn)
+    _add_prescription(conn, patient_id)
+    _add_prescription(conn, patient_id)  # NULL 둘은 통과한다
+    _add_prescription(conn, patient_id, exported_file="a.xlsx")
+
+    # Act & Assert
+    with pytest.raises(sqlite3.IntegrityError):
+        _add_prescription(conn, patient_id, exported_file="a.xlsx")
+
+
+def test_item_no_is_unique_within_a_prescription(conn):
+    # Arrange
+    patient_id = _add_patient(conn)
+    pres_id = _add_prescription(conn, patient_id)
+    conn.execute(
+        "INSERT INTO prescription_item (prescription_id, item_no, herb_name) VALUES (?, ?, ?)",
+        (pres_id, 1, "감초"),
+    )
+
+    # Act & Assert
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO prescription_item (prescription_id, item_no, herb_name) VALUES (?, ?, ?)",
+            (pres_id, 1, "인삼"),
+        )
+
+
+# ── 커넥션 규약 ──────────────────────────────────────────────────────────────
+
+
+def test_every_connection_gets_foreign_keys_and_wal(conn, db_file: Path):
+    """초기화 커넥션에서만 켜면 앱 커넥션에서 CASCADE가 죽는다 — 커넥션마다 다시 건다."""
+    # Arrange — 첫 커넥션(`conn` 픽스처)은 이미 열려 있다.
+    assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+
+    # Act — 두 번째 커넥션.
+    with db.connect(db_file) as second:
+        # Assert
+        assert second.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert second.execute("PRAGMA journal_mode").fetchone()[0].lower() == "wal"
+        assert isinstance(second.execute("SELECT 1 AS n").fetchone(), sqlite3.Row)
+
+
+def test_cascade_delete_removes_child_rows(conn):
+    """FK가 켜져 있어야 자식 행이 함께 지워진다(고아 행은 총량 계산을 오염시킨다)."""
+    # Arrange
+    cursor = conn.execute("INSERT INTO user_formula (formula_name) VALUES ('쌍화탕')")
+    formula_id = cursor.lastrowid
+    conn.execute(
+        "INSERT INTO user_formula_item (formula_id, item_no, herb_name) VALUES (?, 1, '감초')",
+        (formula_id,),
+    )
+
+    # Act
+    conn.execute("DELETE FROM user_formula WHERE id = ?", (formula_id,))
+
+    # Assert
+    assert conn.execute("SELECT COUNT(*) FROM user_formula_item").fetchone()[0] == 0
+
+
+# ── 기동 게이트 ──────────────────────────────────────────────────────────────
+
+
+def _bump_version(path: Path, version: int) -> None:
+    with db.connect(path) as conn:
+        conn.execute(f"PRAGMA user_version = {version}")
+        conn.commit()
+
+
+def test_open_or_die_creates_a_new_database(db_file: Path):
+    # Act
+    result = db.open_or_die(db_file)
+
+    # Assert
+    assert result.db_created is True
+    assert result.migrated_from is None
+    assert result.backup_path is None
+    with db.connect(db_file) as conn:
+        assert _table_names(conn) == _TABLES
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
+
+
+def test_open_or_die_leaves_a_current_database_alone(db_file: Path):
+    # Arrange
+    db.open_or_die(db_file)
+
+    # Act
+    result = db.open_or_die(db_file)
+
+    # Assert
+    assert result.db_created is False
+    assert result.migrated_from is None
+
+
+def test_open_or_die_treats_zero_byte_file_as_new(db_file: Path):
+    # Arrange — 유효한 빈 DB지만 스키마가 없다.
+    db_file.touch()
+
+    # Act
+    result = db.open_or_die(db_file)
+
+    # Assert
+    assert result.db_created is True
+
+
+def test_open_or_die_refuses_a_newer_schema(db_file: Path):
+    """새 판이 만든 DB를 옛 판이 컬럼을 모른 채 여는 것이 가장 위험하다."""
+    # Arrange
+    db.open_or_die(db_file)
+    _bump_version(db_file, db.SCHEMA_VERSION + 1)
+
+    # Act & Assert
+    with pytest.raises(db.SchemaTooNewError):
+        db.open_or_die(db_file)
+
+
+def test_open_or_die_refuses_a_file_that_is_not_a_database(tmp_path: Path):
+    # Arrange
+    target = tmp_path / "사진.jpg"
+    target.write_bytes(b"\xff\xd8\xff\xe0" + b"0" * 200)
+
+    # Act & Assert
+    with pytest.raises(db.NotADatabaseError):
+        db.open_or_die(target)
+
+
+def test_open_or_die_refuses_when_no_migration_path_reaches_current_version(db_file: Path):
+    """남의 SQLite 파일을 DB 자리로 지정한 경우가 여기 걸린다(이번 판 목록은 비어 있다)."""
+    # Arrange
+    db.open_or_die(db_file)
+    _bump_version(db_file, 0)
+
+    # Act & Assert
+    with pytest.raises(db.SchemaError):
+        db.open_or_die(db_file)
+
+
+def test_migrations_list_is_empty_in_this_release():
+    assert db.MIGRATIONS == ()
+
+
+# ── 기동 게이트: 마이그레이션(가짜 단계 주입) ────────────────────────────────
+
+
+@pytest.fixture
+def backup_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = tmp_path / "backups"
+    root.mkdir()
+    monkeypatch.setattr(config, "backup_dir", lambda: root)
+    return root
+
+
+def test_migration_runs_after_a_backup_is_taken(
+    db_file: Path, backup_root: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """백업이 마이그레이션보다 **먼저** 떠야 한다 — 되돌릴 사본 없이 DB를 고치지 않는다."""
+    # Arrange
+    db.open_or_die(db_file)
+    _bump_version(db_file, 0)
+    seen: list[int] = []
+
+    def apply(conn):
+        seen.append(len(backup.list_backups(backup_root, backup.MIGRATION_LABEL)))
+        conn.execute("ALTER TABLE patient ADD COLUMN memo TEXT")
+
+    monkeypatch.setattr(db, "MIGRATIONS", (db.Migration(1, apply),))
+
+    # Act
+    result = db.open_or_die(db_file)
+
+    # Assert — 적용 시점에 이미 백업본이 하나 있었다.
+    assert seen == [1]
+    assert result.migrated_from == 0
+    assert result.backup_path is not None and result.backup_path.exists()
+    with db.connect(db_file) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(patient)")}
+    assert "memo" in columns
+
+
+def test_migration_does_not_start_when_the_backup_fails(
+    db_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    # Arrange — 백업 폴더에 접근할 수 없다(외장 디스크가 빠진 상황).
+    db.open_or_die(db_file)
+    _bump_version(db_file, 0)
+    monkeypatch.setattr(config, "backup_dir", lambda: tmp_path / "없는폴더")
+    called: list[str] = []
+
+    def apply(conn):
+        called.append("applied")
+
+    monkeypatch.setattr(db, "MIGRATIONS", (db.Migration(1, apply),))
+
+    # Act
+    with pytest.raises(db.MigrationBackupError):
+        db.open_or_die(db_file)
+
+    # Assert — 시작조차 하지 않았고 버전도 그대로다.
+    assert called == []
+    with db.connect(db_file) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 0
+
+
+def test_failed_migration_leaves_version_and_data_untouched(
+    db_file: Path, backup_root: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """마이그레이션 하나가 트랜잭션 하나다 — 실패하면 절반 적용된 DB가 남지 않는다."""
+    # Arrange
+    db.open_or_die(db_file)
+    with db.connect(db_file) as conn:
+        _add_patient(conn)
+        conn.commit()
+    _bump_version(db_file, 0)
+
+    def apply(conn):
+        conn.execute("INSERT INTO patient (chart_no, name) VALUES ('0002', '임꺽정')")
+        raise RuntimeError("중간에 죽는다")
+
+    monkeypatch.setattr(db, "MIGRATIONS", (db.Migration(1, apply),))
+
+    # Act
+    with pytest.raises(RuntimeError):
+        db.open_or_die(db_file)
+
+    # Assert
+    with db.connect(db_file) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 0
+        chart_nos = [row["chart_no"] for row in conn.execute("SELECT chart_no FROM patient")]
+    assert chart_nos == ["0001"]
+
+
+def test_apply_migrations_runs_steps_in_order(conn):
+    """마이그레이션 적용부는 따로 부를 수 있다 — `open_or_die`의 공개 인자를 늘리지 않는다."""
+    # Arrange
+    order: list[int] = []
+    steps = (
+        db.Migration(2, lambda c: order.append(2)),
+        db.Migration(1, lambda c: order.append(1)),
+    )
+
+    # Act — 이번 판의 목표 버전을 넘는 단계(2)는 적용하지 않는다.
+    reached = db._apply_migrations(conn, 0, steps)
+
+    # Assert
+    assert order == [1]
+    assert reached == db.SCHEMA_VERSION
