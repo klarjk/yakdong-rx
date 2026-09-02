@@ -1,0 +1,31 @@
+# 실제 진료 데이터가 놓이는 자리. 한 파일도 추적하지 않는다.
+# 저장소 루트 기준으로 못 박는다 — 앞의 `/`가 없으면 하위 폴더의 동명 폴더까지 함께 걸린다.
+/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# 로그·로컬 설정. 진료 데이터 폴더 밖에 생겨도 걸리도록 따로 못 박는다.
+*.log
+/logs/
+.env
+.env.*
+
+# 파이썬
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+
+# 엑셀 임시 파일 (열려 있는 통합문서의 잠금 사본)
+~$*.xlsx
+
+# 운영체제
+.DS_Store
+Thumbs.db
+desktop.ini
