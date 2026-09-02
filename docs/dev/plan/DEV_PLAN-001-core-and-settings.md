@@ -234,7 +234,7 @@ flowchart TD
 |----|------|------|------|------|----------|------|--------|------|
 | 001-N1 | 조사 | 서브 | — | — | — | 완료 | — | nodes/001-N1.md |
 | 001-N2 | 설계 | 메인 | 001-N1 | — | — | 완료 | — | docs/adr/ADR-001-portable-core.md · nodes/001-N2.md |
-| 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app,templating,shell,routes_common,sheetmap}.py · routes_{patient,settings,formula}.py(빈 선언) · templates/base.html | 진행 | 서브(/impl) | — |
+| 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app,templating,shell,routes_common,sheetmap}.py · routes_{patient,settings,formula}.py(빈 선언) · templates/base.html | 진행 | 서브(/impl) | nodes/001-N3.md · _workspace/impl_20260902182913 |
 | 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,numfmt,textnorm}.py | 대기 | — | — |
 | 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · resources/처방전.xlsx | 대기 | — | — |
 | 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 대기 | — | — |

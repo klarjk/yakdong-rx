@@ -25,6 +25,9 @@ dist/
 # 엑셀 임시 파일 (열려 있는 통합문서의 잠금 사본)
 ~$*.xlsx
 
+# 구현 오케스트레이션 중간 산출물. 워크트리에는 .worktreeinclude로 따로 실어 보낸다.
+/_workspace/
+
 # 운영체제
 .DS_Store
 Thumbs.db
