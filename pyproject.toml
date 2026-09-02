@@ -33,6 +33,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=9.1.1,<9.2.0",
+    # starlette.testclient가 요구하는 HTTP 클라이언트. 라우터·미들웨어 배선을 실제
+    # ASGI 요청으로 검증하는 데만 쓴다(런타임 의존성이 아니라 dev 전용).
+    "httpx2",
 ]
 
 [tool.hatch.build.targets.wheel]
