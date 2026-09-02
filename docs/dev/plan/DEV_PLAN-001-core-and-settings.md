@@ -224,7 +224,7 @@ flowchart TD
 | ID | 종류 | 주체 | 선행 | 조건 | 담당 파일 | 상태 | 위임처 | 산출 |
 |----|------|------|------|------|----------|------|--------|------|
 | 001-N1 | 조사 | 서브 | — | — | — | 완료 | — | nodes/001-N1.md |
-| 001-N2 | 설계 | 메인 | 001-N1 | — | — | 대기 | — | — |
+| 001-N2 | 설계 | 메인 | 001-N1 | — | — | 진행 | 메인 직접 | — |
 | 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app}.py | 대기 | — | — |
 | 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,display,textnorm}.py | 대기 | — | — |
 | 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · resources/처방전.xlsx | 대기 | — | — |
