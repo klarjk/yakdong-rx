@@ -86,7 +86,10 @@ tags: [dev-plan]
 ## 아키텍처 결정
 
 - ADR 필요: **예**. 저장 모델(설정·환자 마스터)과 모듈 경계(라우터 분리)를 새로 만든다.
-- docs/adr/ADR-001-portable-core.md — 예정 (001-N2 산출)
+- **docs/adr/ADR-001-portable-core.md — 작성됨(2026-09-02, 001-N2 산출).** 결정 6개와
+  횡단 절(실패 모드·롤백·보안 경계)을 담는다. **Status는 조건부다** — `H31`의 `0` 표기와
+  흑백 밑줄이 실제로 먹는지 두 가지가 001-N12 육안 대조에 매여 있고, 부정이면 그 결정만
+  다시 연다. 아래 1~9는 그 ADR이 답한 물음의 목록이며 **판정 본문은 ADR에 있다.**
 
 결정할 것 넷:
 
@@ -230,12 +233,12 @@ flowchart TD
 | ID | 종류 | 주체 | 선행 | 조건 | 담당 파일 | 상태 | 위임처 | 산출 |
 |----|------|------|------|------|----------|------|--------|------|
 | 001-N1 | 조사 | 서브 | — | — | — | 완료 | — | nodes/001-N1.md |
-| 001-N2 | 설계 | 메인 | 001-N1 | — | — | 진행 | 메인 직접 | — |
-| 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app}.py | 대기 | — | — |
-| 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,display,textnorm}.py | 대기 | — | — |
+| 001-N2 | 설계 | 메인 | 001-N1 | — | — | 완료 | — | docs/adr/ADR-001-portable-core.md · nodes/001-N2.md |
+| 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app,templating,shell,routes_common,sheetmap}.py · routes_{patient,settings,formula}.py(빈 선언) · templates/base.html | 대기 | — | — |
+| 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,numfmt,textnorm}.py | 대기 | — | — |
 | 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · resources/처방전.xlsx | 대기 | — | — |
 | 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 대기 | — | — |
-| 001-N7 | 구현 | 서브 | 001-N6 | — | src/yakdong_rx/{form,save,deletion,console,routes_rx}.py · templates/* · static/* | 대기 | — | — |
+| 001-N7 | 구현 | 서브 | 001-N6 | — | src/yakdong_rx/{form,save,deletion,console,patients,routes_rx}.py · templates(base·patient_*·settings_*·_formula_* 제외) · static/* | 대기 | — | — |
 | 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · templates/patient_* | 대기 | — | — |
 | 001-N9 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/routes_settings.py · templates/settings_* | 대기 | — | — |
 | 001-N10 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{formulary,userformula,routes_formula}.py · templates/_formula_* | 대기 | — | — |
@@ -247,7 +250,11 @@ flowchart TD
   테스트라 고정 포트·공유 DB를 잡지 않는다.
 - **001-N8·001-N9·001-N10 병렬 근거** — 각자 자기 라우터 파일을 갖는다는 전제 위에
   성립한다. **001-N3이 라우터 등록 지점을, 001-N7이 라우터 분리 구조를 완성하지 못하면
-  이 셋을 직렬로 되돌린다.** 001-N7 회수 시점에 메인이 판정한다.
+  이 셋을 직렬로 되돌린다.** 001-N7 회수 시점에 메인이 판정하며, **판정 기준 4항목은
+  ADR-001 「롤백」 절**에 있다(`app.py`에 더 고칠 것 없음 · `base.html` 내비게이션 확정 ·
+  시그니처 3종 고정과 그 테스트 · `_formula_*` 삽입 지점 3계약 공표).
+- **001-N7·001-N8은 `patients.py`를 함께 갖는다** — 둘은 직렬이므로 병렬 충돌이 아니다.
+  N7이 최소분(찾기·확정·신규 등록)과 그 시그니처를 확정하고, N8은 그것을 바꾸지 않는다.
 - 성공 조건 배분 — 001-N4: 1·2 / 001-N5: 3·6 / 001-N7: 2·7 / 001-N9: 5·6 / 001-N10: 4
 
 ### 노드별 범위 메모
