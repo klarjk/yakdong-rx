@@ -234,7 +234,7 @@ flowchart TD
 |----|------|------|------|------|----------|------|--------|------|
 | 001-N1 | 조사 | 서브 | — | — | — | 완료 | — | nodes/001-N1.md |
 | 001-N2 | 설계 | 메인 | 001-N1 | — | — | 완료 | — | docs/adr/ADR-001-portable-core.md · nodes/001-N2.md |
-| 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app,templating,shell,routes_common,sheetmap}.py · routes_{patient,settings,formula}.py(빈 선언) · templates/base.html | 진행 | 서브(/impl) | nodes/001-N3.md · _workspace/impl_20260902182913 |
+| 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app,templating,shell,routes_common,sheetmap}.py · routes_{patient,settings,formula,rx}.py(빈 선언) · templates/base.html | 완료 | — | nodes/001-N3.md |
 | 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,numfmt,textnorm}.py | 대기 | — | — |
 | 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · resources/처방전.xlsx | 대기 | — | — |
 | 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 대기 | — | — |
@@ -344,6 +344,10 @@ flowchart TD
       데이터가 없는지 확인하기 전에는 옮기지 않는다.** 001-N1이 열지 않고 남겨 뒀다.
 - [ ] 로그 회전. 원본은 회전 정책이 없다(원본 자체의 미해결 과제). 공개판이 로그를
       파일로 남긴다면 필요하다.
+- [ ] 설정 화면의 경로 항목을 앱 기본값으로 되돌릴 통로가 없다(001-N3 발견). 001-N9
+      범위에서 함께 본다.
+- [ ] 스키마 파일(`db/schema.sql`)이 설치 배포 시 패키지 밖에 놓인다(001-N3 발견).
+      실행파일 패키징 계획서(003)에서 처리한다.
 - [ ] 저장된 처방의 갱신 이력을 볼 수 있는 화면. 이력을 쌓기만 하고 열람 경로가 원본에도
       없어, 공개판도 같은 상태로 출발한다.
 
