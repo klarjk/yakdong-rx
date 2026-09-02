@@ -173,20 +173,20 @@ flowchart TD
   N11 --> N12["001-N12 사용자<br/>실제 발행물 육안 대조"]
 ```
 
-| ID | 종류 | 주체 | 선행 | 조건 | 담당 파일 | 상태 | 산출 |
-|----|------|------|------|------|----------|------|------|
-| 001-N1 | 조사 | 서브 | — | — | — | 대기 | — |
-| 001-N2 | 설계 | 메인 | 001-N1 | — | — | 대기 | — |
-| 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,app}.py | 대기 | — |
-| 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,display,textnorm}.py | 대기 | — |
-| 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · resources/처방전.xlsx | 대기 | — |
-| 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 대기 | — |
-| 001-N7 | 구현 | 서브 | 001-N6 | — | src/yakdong_rx/{form,save,deletion,routes_rx}.py · templates/* · static/* | 대기 | — |
-| 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · templates/patient_* | 대기 | — |
-| 001-N9 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/routes_settings.py · templates/settings_* | 대기 | — |
-| 001-N10 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{formulary,userformula,routes_formula}.py · templates/_formula_* | 대기 | — |
-| 001-N11 | 실행 | 메인 | 001-N8·001-N9·001-N10 | — | — | 대기 | — |
-| 001-N12 | 디자인 | 사용자 | 001-N11 | — | — | 대기 | — |
+| ID | 종류 | 주체 | 선행 | 조건 | 담당 파일 | 상태 | 위임처 | 산출 |
+|----|------|------|------|------|----------|------|--------|------|
+| 001-N1 | 조사 | 서브 | — | — | — | 진행 | 서브 스폰(general-purpose·opus) | — |
+| 001-N2 | 설계 | 메인 | 001-N1 | — | — | 대기 | — | — |
+| 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,app}.py | 대기 | — | — |
+| 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,display,textnorm}.py | 대기 | — | — |
+| 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · resources/처방전.xlsx | 대기 | — | — |
+| 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 대기 | — | — |
+| 001-N7 | 구현 | 서브 | 001-N6 | — | src/yakdong_rx/{form,save,deletion,routes_rx}.py · templates/* · static/* | 대기 | — | — |
+| 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · templates/patient_* | 대기 | — | — |
+| 001-N9 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/routes_settings.py · templates/settings_* | 대기 | — | — |
+| 001-N10 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{formulary,userformula,routes_formula}.py · templates/_formula_* | 대기 | — | — |
+| 001-N11 | 실행 | 메인 | 001-N8·001-N9·001-N10 | — | — | 대기 | — | — |
+| 001-N12 | 디자인 | 사용자 | 001-N11 | — | — | 대기 | — | — |
 
 - 상태: 대기 / 진행 / 완료 / 실패 / 건너뜀
 - **001-N4·001-N5 병렬 근거** — 담당 파일 교집합이 없고, 둘 다 순수 계산·파일 생성
