@@ -1,18 +1,27 @@
 """FastAPI 앱 진입점 — 배선이 여기서 끝난다.
 
-001-N8·N9·N10은 이 파일을 고치지 않는다. 라우터 5개가 이미 `include_router`돼 있고,
-각 노드는 자기 라우터 파일에만 라우트를 더한다(ADR-001 결정 4-1).
+001-N7~N10은 이 파일을 고치지 않는다(ADR-002 2-6 #2). 라우터 5개가 이미 등록돼 있고,
+각 노드는 자기 라우터 파일에 `/api` 라우트만 더한다.
+
+요청이 지나는 겹(바깥 → 안):
+
+1. Host 허용목록(400) — DNS 리바인딩.
+2. 실행별 토큰(401) — **기본 거절.** 토큰 없이 열리는 것은 `/health`·`/`·빌드 화면에 실제로
+   있는 정적 파일의 GET·HEAD뿐이다(ADR-002 4-3).
+3. 쓰기 출처 검사(403) — 브라우저발 교차 출처 쓰기. 토큰 뒤의 둘째 겹이다.
 """
 from __future__ import annotations
 
-import sys
+import hmac
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import PlainTextResponse
+from starlette.responses import FileResponse, PlainTextResponse, Response
 
 from yakdong_rx import (
     backup,
@@ -25,21 +34,47 @@ from yakdong_rx import (
     routes_settings,
 )
 
-_STATIC_DIR = Path(__file__).parent / "static"
+logger = logging.getLogger(__name__)
+
+#: 빌드된 화면 자리. Vite가 `build.outDir`로 여기 쓴다(ADR-002 6-3).
+WEB_DIR = Path(__file__).parent / "web"
+
+#: 화면이 토큰을 싣는 헤더.
+TOKEN_HEADER = "x-yakdong-token"
 
 # 상태를 바꿀 수 있는 메서드. GET·HEAD는 이 앱에서 쓰기를 하지 않는다.
 _UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+_READ_METHODS = frozenset({"GET", "HEAD"})
+
+#: `/`의 `index.html`에 붙는 머리글. 토큰이 창 다리에만 있으므로 화면에 스크립트가
+#: 끼어드는 것이 토큰 유출의 남은 길이고, 이 머리글이 그것을 좁힌다. 스크립트 출처는 넓히지 않는다.
+#: ``'unsafe-eval'`` 하나는 pywebview 6.2.1 때문이다 — 창 다리를 ``new Function``으로 만들고 다리 호출의
+#: 반환값을 ``eval``로 돌려준다. 없으면 다리가 생기지 않아 토큰을 못 받는다(맥 실측, 2026-10-03 원장님 승인).
+#: 화면 코드는 ``eval``을 쓰지 않는다.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self'; connect-src 'self'; "
+    "img-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; "
+    "frame-ancestors 'none'"
+)
+
+#: 화면 파일(`/`와 빌드 정적 파일)에 붙는 머리글.
+_PAGE_HEADERS = {
+    "content-security-policy": CONTENT_SECURITY_POLICY,
+    "x-content-type-options": "nosniff",
+    "cache-control": "no-cache",
+}
 
 
 class _RevalidatedStaticFiles(StaticFiles):
-    """정적 파일에 `Cache-Control: no-cache`를 붙인다.
+    """정적 파일에 `Cache-Control: no-cache`와 화면 응답 머리글을 붙인다.
 
     헤더가 없으면 브라우저는 휴리스틱 캐싱으로 서버에 묻지도 않고 옛 파일을 쓴다.
+    CSP를 여기에도 붙인다 — `index.html`이 `/index.html`로 열려도 `/`와 같은 보안 수준이다.
     """
 
     def file_response(self, *args, **kwargs):
         response = super().file_response(*args, **kwargs)
-        response.headers["cache-control"] = "no-cache"
+        response.headers.update(_PAGE_HEADERS)
         return response
 
 
@@ -58,46 +93,138 @@ def _is_same_origin(request: Request) -> bool:
     return origin == f"{request.url.scheme}://{request.url.netloc}"
 
 
+def _token_matches(request: Request) -> bool:
+    """헤더의 토큰이 서버 토큰과 같은가. 서버 토큰이 비었으면 언제나 아니다(fail-closed)."""
+    expected = getattr(request.app.state, "api_token", None)
+    if not expected:
+        return False
+    supplied = request.headers.get(TOKEN_HEADER, "")
+    return hmac.compare_digest(supplied.encode("utf-8"), expected.encode("utf-8"))
+
+
+def _is_open_without_token(request: Request, web_files: StaticFiles | None) -> bool:
+    """토큰 없이 열어 두는 셋인가(ADR-002 4-3). `/health`만은 서버 토큰이 비어도 열린다."""
+    if request.method not in _READ_METHODS:
+        return False
+    path = request.url.path
+    if path == "/health":
+        return True
+    if not getattr(request.app.state, "api_token", None):
+        return False
+    if path == "/":
+        return True
+    if web_files is None or path.startswith("/api"):
+        return False
+    # 경로 문자열이 아니라 "정적 서빙이 그 파일을 찾았는가"로 판정한다 — 빌드가 루트에
+    # 내놓는 아이콘이 깨지지 않고, 없는 경로·폴더 밖 경로는 거절된다.
+    # 파일 시스템이 이름으로 받지 못하는 경로(널 문자, 윈도우의 금지 문자·다른 드라이브)는
+    # 찾기 자체가 예외를 낸다 — 그것도 "없음"이다.
+    try:
+        full_path, stat = web_files.lookup_path(path.lstrip("/"))
+        return stat is not None and Path(full_path).is_file()
+    except (ValueError, OSError):
+        return False
+
+
+def _operation_id(route: APIRoute) -> str:
+    """오퍼레이션 ID = `<태그>_<함수 이름>`. 태그가 없으면 함수 이름(ADR-002 2-2)."""
+    if route.tags:
+        return f"{route.tags[0]}_{route.name}"
+    return route.name
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """기동 게이트 → 기동 백업. 라우트별 예외를 만들지 않는다.
+    """기동 게이트 → 기동 백업 → (요청 처리) → 종료 백업.
 
-    기동 게이트(`db.open_or_die`)가 예외를 내면 사유를 stderr에 남기고 그대로
-    전파한다 — 앱을 띄우지 않는다. `sys.exit()`이 아닌 이유는 uvicorn이
-    "Application startup failed"로 정상 종료 경로를 타게 하기 위해서다.
+    기동 게이트(`db.open_or_die`)가 예외를 내면 **그 예외를 `app.state.startup_error`에
+    남기고** 그대로 전파한다 — 앱을 띄우지 않는다. 설치본은 콘솔 창이 없어 표준 오류가
+    보이지 않으므로, 실행기가 이 자리를 읽어 메시지 상자로 보인다(ADR-002 1-4).
 
-    기동 백업(`backup.run_startup_backup`)은 실패해도 기동을 막지 않는다 — 백업이
-    안 된다고 진료를 못 보면 안 된다. 실패는 결과 코드로만 남는다.
+    기동·종료 백업은 실패해도 앱을 막지 않는다 — 실패는 결과 코드로만 남는다.
     """
+    app.state.startup_error = None
     try:
         app.state.boot_result = db.open_or_die()
     except Exception as exc:
-        print(f"처방 DB를 열지 못해 기동을 중단합니다: {exc}", file=sys.stderr)
+        app.state.startup_error = exc
+        logger.error("기동 게이트 실패 (reason=%s)", type(exc).__name__)
         raise
+    logger.info("기동 게이트 통과 (db_created=%s)", app.state.boot_result.db_created)
     app.state.backup_result = backup.run_startup_backup()
+    logger.info("기동 백업 결과=%s", app.state.backup_result)
     yield
+    app.state.exit_backup_result = backup.run_exit_backup()
+    logger.info("종료 백업 결과=%s", app.state.exit_backup_result)
 
 
-app = FastAPI(lifespan=lifespan)
-app.mount("/static", _RevalidatedStaticFiles(directory=_STATIC_DIR), name="static")
+def create_app(*, frozen: bool = config.FROZEN, web_dir: Path | None = WEB_DIR) -> FastAPI:
+    """앱을 조립한다. 시험이 설치본 모드·빌드 화면 자리를 바꿔 끼울 수 있게 함수로 둔다.
+
+    설치본(``frozen``)에서는 문서 경로(`/openapi.json`·`/docs`·`/redoc`)를 끈다 — 진료 기록
+    API의 지도를 줄 이유가 없다. `app.openapi()`는 그대로 돈다(타입 생성이 쓴다).
+    """
+    docs = {} if not frozen else {"openapi_url": None, "docs_url": None, "redoc_url": None}
+    application = FastAPI(
+        lifespan=lifespan,
+        generate_unique_id_function=_operation_id,
+        title="yakdong-rx",
+        **docs,
+    )
+    # 서버 토큰. 실행기가 기동마다 덮어쓴다. 개발 실행은 환경 변수 토큰(묶음 아닐 때만).
+    application.state.api_token = config.dev_token()
+
+    web_files: StaticFiles | None = None
+    if web_dir is not None and web_dir.is_dir():
+        web_files = _RevalidatedStaticFiles(directory=web_dir)
+
+    @application.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @application.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    def index() -> Response:
+        index_file = web_dir / "index.html" if web_dir is not None else None
+        if index_file is None or not index_file.is_file():
+            return PlainTextResponse(
+                "화면 빌드가 없습니다. frontend에서 npm run build를 먼저 실행하세요.",
+                status_code=503,
+            )
+        return FileResponse(index_file, headers=_PAGE_HEADERS)
+
+    application.include_router(routes_common.router)
+    application.include_router(routes_rx.router)
+    application.include_router(routes_patient.router)
+    application.include_router(routes_settings.router)
+    application.include_router(routes_formula.router)
+
+    if web_files is not None:
+        # 라우트 뒤에 둔다 — 위의 경로가 먼저 맞고, 남은 GET만 빌드 화면 파일로 간다.
+        application.mount("/", web_files, name="web")
+
+    @application.middleware("http")
+    async def block_cross_site_writes(request: Request, call_next):
+        """브라우저발 교차 출처 쓰기를 끊는다(CSRF 방어). 라우트별 예외를 만들지 않는다."""
+        if request.method in _UNSAFE_METHODS and not _is_same_origin(request):
+            return PlainTextResponse("교차 출처 요청은 처리하지 않습니다.", status_code=403)
+        return await call_next(request)
+
+    @application.middleware("http")
+    async def require_token(request: Request, call_next):
+        """기본 거절. 응답 본문에 환자 정보가 실릴 자리가 없다."""
+        if _is_open_without_token(request, web_files) or _token_matches(request):
+            response = await call_next(request)
+            if request.url.path.startswith("/api"):
+                # 진료 기록 응답을 화면 엔진의 캐시에 남기지 않는다.
+                response.headers["cache-control"] = "no-store"
+            return response
+        logger.warning("토큰 없는 요청 거절 (method=%s)", request.method)
+        return PlainTextResponse("앱을 다시 시작하세요.", status_code=401)
+
+    # ⚠ **등록 순서 = 바깥쪽 순서.** 나중에 등록한 미들웨어가 바깥이다. 위조 `Host` 요청은
+    # 토큰·CSRF 판정에 닿기 전에 끊어야 하므로 이 등록이 맨 아래에 있어야 한다.
+    application.add_middleware(TrustedHostMiddleware, allowed_hosts=list(config.ALLOWED_HOSTS))
+    return application
 
 
-@app.middleware("http")
-async def block_cross_site_writes(request: Request, call_next):
-    """브라우저발 교차 출처 쓰기를 끊는다(CSRF 방어). 라우트별 예외를 만들지 않는다."""
-    if request.method in _UNSAFE_METHODS and not _is_same_origin(request):
-        return PlainTextResponse("교차 출처 요청은 처리하지 않습니다.", status_code=403)
-    return await call_next(request)
-
-
-# ⚠ **등록 순서 = 바깥쪽 순서.** `add_middleware`는 나중에 등록한 것이 바깥이다(스택은
-# 등록 역순으로 감싼다). 위조 `Host` 요청은 CSRF 판정에 도달하기 전에 끊어야 하므로,
-# 이 등록이 `block_cross_site_writes` **아래**에 있어야 Host 검사가 CSRF 검사보다
-# 바깥(먼저) 돈다.
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(config.ALLOWED_HOSTS))
-
-app.include_router(routes_common.router)
-app.include_router(routes_rx.router)
-app.include_router(routes_patient.router)
-app.include_router(routes_settings.router)
-app.include_router(routes_formula.router)
+app = create_app()

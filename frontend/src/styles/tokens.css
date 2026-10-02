@@ -1,0 +1,72 @@
+/*
+ * 디자인 토큰 — docs/design/DESIGN-SPEC.md 1절을 1:1로 옮긴 것이다(001-N18 소유, ADR-002 2-6 #7).
+ * 화면 노드는 읽기만 한다. 사양서 밖 값이 필요하면 보고한다.
+ * Tailwind 기본 팔레트·크기·모서리·그림자를 지운다(`initial`) — 사양서에 없는 값은 클래스 자체가 없다.
+ */
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  /* 1-1. 색 */
+  --color-bg: #f3f5f1;
+  --color-surface: #ffffff;
+  --color-surface-soft: #eef3ec;
+  --color-ink: #1c241e;
+  --color-muted: #55605a;
+  --color-faint: #8a958e;
+  --color-line: #eef1ec;
+  --color-line-strong: #d0d9ce;
+  --color-field-border: #b9c6b8;
+  --color-primary: #2e5e3e;
+  --color-primary-ink: #1f4129;
+  --color-on-primary-muted: #e4eee6;
+  --color-manual: #b4581f;
+  --color-manual-soft: #fcebdd;
+  --color-manual-ink: #8a3f10;
+  --color-danger: #a3261b;
+  --color-danger-soft: #fbe9e7;
+  --color-warn-dot: #f2b37a;
+  --color-focus: #2e5e3e;
+  --color-white: #ffffff;
+  --color-scrim: rgba(28, 36, 30, 0.4);
+
+  /* 1-2. 글꼴 */
+  --font-sans: "Gothic A1", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+
+  /* 1-3. 글자 크기 단계 (크기 / 줄 높이) */
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-small: 14px;
+  --text-small--line-height: 20px;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-strong: 17px;
+  --text-strong--line-height: 24px;
+  --text-data: 18px;
+  --text-data--line-height: 26px;
+  --text-title: 20px;
+  --text-title--line-height: 28px;
+  --text-total: 22px;
+  --text-total--line-height: 30px;
+  --text-page: 26px;
+  --text-page--line-height: 34px;
+  --text-brand: 19px;
+  --text-brand--line-height: 24px;
+
+  /* 1-4. 간격 단위 4px — p-1 = 4px, p-1.5 = 6px … p-7 = 28px */
+  --spacing: 4px;
+
+  /* 모서리 */
+  --radius-field: 10px;
+  --radius-option: 12px;
+  --radius-cta: 14px;
+  --radius-card: 16px;
+  --radius-pill: 9999px;
+
+  /* 그림자 — 카드와 대화상자 밖에는 쓰지 않는다 */
+  --shadow-card: 0 1px 3px rgba(28, 36, 30, 0.08);
+  --shadow-dialog: 0 8px 32px rgba(28, 36, 30, 0.24);
+}

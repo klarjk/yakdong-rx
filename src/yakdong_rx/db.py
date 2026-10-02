@@ -23,7 +23,7 @@ from typing import NamedTuple
 
 from yakdong_rx import backup, config
 
-#: 이 판이 요구하는 스키마 버전. ``db/schema.sql`` 끝의 ``PRAGMA user_version``과 같아야 한다.
+#: 이 판이 요구하는 스키마 버전. ``resources/schema.sql`` 끝의 ``PRAGMA user_version``과 같아야 한다.
 SCHEMA_VERSION = 1
 
 
@@ -39,7 +39,7 @@ class Migration(NamedTuple):
     apply: Callable[[sqlite3.Connection], None]
 
 
-#: **이번 판은 비어 있다.** 새 DB는 ``db/schema.sql`` 하나로 완전한 모양을 한 번에
+#: **이번 판은 비어 있다.** 새 DB는 ``resources/schema.sql`` 하나로 완전한 모양을 한 번에
 #: 만들므로 올릴 것이 없다. 장치만 만들고 항목이 0인 상태로 출발한다 — 이것이 없으면
 #: 첫 업데이트에서 사용자에게 "DB를 지우고 다시 시작하라"고 말해야 하고, 이 앱에서
 #: 그 말은 "처방 기록을 버려라"와 같다.
@@ -126,7 +126,7 @@ def _assert_sqlite_file(db_file: Path) -> None:
 
 
 def _init_schema(conn: sqlite3.Connection) -> None:
-    """``db/schema.sql``을 적용한다. 멱등이다(전부 ``IF NOT EXISTS``·``INSERT OR IGNORE``)."""
+    """``resources/schema.sql``을 적용한다. 멱등이다(전부 ``IF NOT EXISTS``·``INSERT OR IGNORE``)."""
     conn.executescript(config.SCHEMA_PATH.read_text(encoding="utf-8"))
     conn.commit()
 

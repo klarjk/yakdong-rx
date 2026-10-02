@@ -1,0 +1,85 @@
+﻿; Inno Setup 스크립트(UTF-8 BOM — 한글 문자열 때문에 지우지 않는다) — 사용자 단위 설치본(ADR-002 1-1·1-2·6-2·7-5). GitHub 윈도우 빌드에서만 돈다.
+;
+;   ISCC /DAppVersion=<판 번호> packaging\yakdong-rx.iss
+;
+; 입력: packaging\dist\yakdong-rx\(PyInstaller onedir 산출) · packaging\MicrosoftEdgeWebview2Setup.exe(빌드가 내려받음)
+;
+; ⚠ 이 설치기는 자료 폴더(%LOCALAPPDATA%\yakdong-rx)를 모른다. 제거해도 처방 자료가 남아야 한다.
+;   지우는 절과 자료 폴더 계열 상수를 이 파일에 두지 않는다 — 빌드 워크플로가 주석 아닌 줄에서 찾으면 실패시킨다.
+
+#ifndef AppVersion
+  #define AppVersion "0.0.0"
+#endif
+
+[Setup]
+; ⚠ AppId는 절대 바꾸지 않는다. 바꾸면 새 판이 옛 판을 덮어 깔지 못하고 둘이 나란히 설치된다.
+AppId={{978E2E98-F4C4-4ADE-9529-726EE0AB9534}
+AppName=약동 처방전
+AppVersion={#AppVersion}
+AppPublisher=yakdong-rx
+DefaultDirName={autopf}\yakdong-rx
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+; ⚠ 실행기의 단일 실행 뮤텍스와 같은 이름. 앱이 돌고 있으면 설치·제거를 멈춘다. 바꾸지 않는다.
+AppMutex=yakdong-rx-single-instance
+SetupIconFile=yakdong-rx.ico
+UninstallDisplayIcon={app}\yakdong-rx.exe
+OutputDir=Output
+OutputBaseFilename=yakdong-rx-setup-{#AppVersion}
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+
+[Languages]
+Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+
+[Files]
+Source: "dist\yakdong-rx\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
+
+[Icons]
+Name: "{userprograms}\약동 처방전"; Filename: "{app}\yakdong-rx.exe"
+Name: "{userdesktop}\약동 처방전"; Filename: "{app}\yakdong-rx.exe"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\yakdong-rx.exe"; Description: "{cm:LaunchProgram,약동 처방전}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+const
+  WebView2Client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+
+function HasVersion(Root: Integer; SubKey: String): Boolean;
+var
+  Version: String;
+begin
+  Result := RegQueryStringValue(Root, SubKey, 'pv', Version)
+    and (Trim(Version) <> '') and (Version <> '0.0.0.0');
+end;
+
+{ Microsoft 배포 문서의 감지 방법: pv 값이 0.0.0.0보다 커야 설치된 것. HKLM32는 64비트 윈도우에서 WOW6432Node를 본다. }
+function WebView2Installed(): Boolean;
+begin
+  Result := HasVersion(HKLM32, 'SOFTWARE\' + WebView2Client)
+    or HasVersion(HKCU, 'Software\' + WebView2Client);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+begin
+  if (CurStep <> ssPostInstall) or WebView2Installed() then
+    exit;
+  { 동봉 부트스트래퍼(인터넷 필요). 관리자 아닌 프로세스라 사용자 단위로 깔린다. 실패해도 설치는 마친다. }
+  ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');
+  Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  if not WebView2Installed() then
+    SuppressibleMsgBox('화면 부품(WebView2)을 설치하지 못했습니다 — 인터넷 연결 후 다시 설치하세요.',
+      mbError, MB_OK, IDOK);
+end;

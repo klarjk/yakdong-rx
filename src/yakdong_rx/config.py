@@ -5,7 +5,7 @@
 ============  ======================================  ==========
 층            자리                                    반영 시점
 ============  ======================================  ==========
-부트 설정     사용자 홈 아래 파일 1개 (이 모듈)       재시작
+부트 설정     자료 폴더 아래 파일 1개 (이 모듈)       재시작
 앱 설정       DB 테이블 (``settings`` 모듈)           다음 요청
 ============  ======================================  ==========
 
@@ -28,14 +28,17 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import zipfile
 from pathlib import Path
 
 # ── 코드 상수 ────────────────────────────────────────────────────────────────
-# 설정으로 빼지 않는다. 구조에서 유도되거나(REPO_ROOT·SCHEMA_PATH), 설정으로 빼면
+# 설정으로 빼지 않는다. 구조에서 유도되거나(SCHEMA_PATH), 설정으로 빼면
 # 위험하거나(HOST·ALLOWED_HOSTS), 사용자가 알 필요가 없는 것(STAGING_DIR)이다.
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+#: 설치본(PyInstaller 묶음)으로 돌고 있는가. 개발·시험용 통로(환경 변수)는 이것이
+#: 거짓일 때만 연다 — 설치본에서 환경 변수 하나로 DB 위치·토큰이 바뀌는 길을 만들지 않는다.
+FROZEN: bool = bool(getattr(sys, "frozen", False))
 
 #: 바인드 주소. **`127.0.0.1` 고정이다.** 인증이 없는 의무기록 화면이므로 외부 노출
 #: 경로를 만들지 않는다. 설정 항목으로 만들지 않는다.
@@ -45,11 +48,43 @@ HOST = "127.0.0.1"
 #: ``*``를 넣지 않는다(검사가 통째로 꺼진다).
 ALLOWED_HOSTS: tuple[str, ...] = ("localhost", "127.0.0.1")
 
+def _resolve_app_dir() -> Path:
+    """자료 폴더 자리(ADR-002 6-1). 윈도우·맥 분기는 이 함수 한 곳에만 둔다.
+
+    - 개발·시험(묶음 아님)에서 ``YAKDONG_RX_HOME``이 있으면 그 폴더.
+    - 윈도우: ``%LOCALAPPDATA%\\yakdong-rx``. ``LOCALAPPDATA``가 없으면 ``KeyError``로
+      기동을 멈춘다 — 홈 폴더로 조용히 떨어지면 다른 자리에 빈 DB가 생긴다.
+    - 그 밖(맥 개발): ``~/.yakdong-rx``.
+    """
+    if not FROZEN:
+        override = os.environ.get("YAKDONG_RX_HOME")
+        if override:
+            return Path(override)
+    if sys.platform == "win32":
+        return Path(os.environ["LOCALAPPDATA"]) / "yakdong-rx"
+    return Path.home() / ".yakdong-rx"
+
+
+def dev_token() -> str | None:
+    """개발 실행·E2E의 서버 토큰(``YAKDONG_RX_DEV_TOKEN``). **설치본에서는 언제나 ``None``이다.**
+
+    설치본의 토큰은 실행기가 기동마다 새로 만들어 프로세스 밖으로 내보내지 않는다(ADR-002
+    4-3·4-5). 환경 변수로 토큰을 바꾸는 통로는 묶음이 아닐 때만 연다.
+    """
+    if FROZEN:
+        return None
+    return os.environ.get("YAKDONG_RX_DEV_TOKEN") or None
+
+
 #: 앱이 자기 파일을 두는 자리. **이 폴더만은 앱이 스스로 만든다** — 코드가 정한
 #: 경로라 오타가 없다. 사용자가 지정한 폴더는 없으면 만들지 않고 거절한다.
-APP_DIR = Path.home() / ".yakdong-rx"
+APP_DIR = _resolve_app_dir()
 
-SCHEMA_PATH = REPO_ROOT / "db" / "schema.sql"
+#: 로그 폴더(ADR-002 6-4).
+LOG_DIR = APP_DIR / "logs"
+
+#: 처방 DB 구조. 패키지 안에 둔다 — 설치본에는 저장소 루트가 없다(ADR-002 6-3).
+SCHEMA_PATH = Path(__file__).resolve().parent / "resources" / "schema.sql"
 
 #: 발행 중간 파일 자리.
 STAGING_DIR = APP_DIR / "staging"
@@ -138,11 +173,14 @@ def db_path() -> Path:
     return Path(_boot_str(data, _KEY_DB_PATH))
 
 
-def port() -> int:
-    """서버 포트."""
+def port() -> int | None:
+    """서버 포트. **키가 없으면 ``None`` — 운영체제가 고르는 임의 포트다**(ADR-002 4-2).
+
+    키가 있으면 그 포트를 쓰고, 이미 쓰이고 있으면 실행기가 기동 실패로 다룬다.
+    """
     data = _load_boot_settings()
     if _KEY_PORT not in data:
-        return 8600
+        return None
     return _boot_int(data, _KEY_PORT, 1, 65535)
 
 

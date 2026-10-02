@@ -1,0 +1,50 @@
+{
+  "name": "yakdong-rx-frontend",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "engines": {
+    "node": ">=24.15.0",
+    "npm": ">=11.6.2"
+  },
+  "scripts": {
+    "gen:api": "uv run --project .. python -m yakdong_rx.openapi_dump .generated/openapi.json && openapi-typescript .generated/openapi.json -o src/api/schema.d.ts",
+    "predev": "npm run gen:api",
+    "dev": "node scripts/dev.ts",
+    "pretypecheck": "npm run gen:api",
+    "typecheck": "tsc --noEmit",
+    "pretest": "npm run gen:api",
+    "test": "vitest run",
+    "prebuild": "npm run gen:api",
+    "build": "tsc --noEmit && vite build",
+    "postbuild": "node scripts/check-build.mjs",
+    "pree2e": "npm run build",
+    "e2e": "playwright test",
+    "test:ime": "playwright test --config=harness/playwright.config.ts"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.8.0",
+    "@tanstack/react-query": "5.104.1",
+    "openapi-fetch": "0.17.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-router": "8.4.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@tailwindcss/vite": "4.3.3",
+    "@testing-library/jest-dom": "7.0.1",
+    "@testing-library/react": "16.3.3",
+    "@testing-library/user-event": "14.6.7",
+    "@types/node": "24.19.1",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.1.1",
+    "jsdom": "30.1.1",
+    "openapi-typescript": "7.13.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "5.9.3",
+    "vite": "8.3.2",
+    "vitest": "5.0.3"
+  }
+}

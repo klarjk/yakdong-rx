@@ -345,6 +345,58 @@ def test_startup_backup_swallows_broken_boot_settings(
     assert result == "failed"
 
 
+def test_exit_backup_does_not_skip_even_right_after_a_previous_one(
+    live_db: Path, backup_root: Path, startup_config
+):
+    """종료 백업은 건너뛰기가 없다 — 마지막 닫기 이후의 저장분도 사본을 갖는다."""
+    # Arrange
+    startup_config(live_db, backup_root)
+    _touch_backup(backup_root, "exit-20200101-000000.db", mtime=time.time())
+
+    # Act
+    result = backup.run_exit_backup()
+
+    # Assert
+    assert result == "ok"
+    assert len(backup.list_backups(backup_root, backup.EXIT_LABEL)) == 2
+
+
+def test_labeled_backup_without_interval_never_skips(
+    live_db: Path, backup_root: Path, startup_config
+):
+    # Arrange
+    startup_config(live_db, backup_root)
+    _touch_backup(backup_root, "boot-20200101-000000.db", mtime=time.time())
+
+    # Act
+    result = backup.run_labeled_backup("boot", None)
+
+    # Assert
+    assert result == "ok"
+    assert len(backup.list_backups(backup_root, "boot")) == 2
+
+
+def test_exit_backup_reports_no_db_when_db_is_absent(
+    db_file: Path, backup_root: Path, startup_config
+):
+    # Arrange
+    startup_config(db_file, backup_root)
+
+    # Act & Assert
+    assert backup.run_exit_backup() == "no-db"
+
+
+def test_exit_backup_returns_failed_without_raising_when_settings_unreadable(
+    boot_settings,
+):
+    """창 닫기 경로에서 예외가 나가면 창이 안 닫힌다."""
+    # Arrange
+    boot_settings("{ 깨진 파일")
+
+    # Act & Assert
+    assert backup.run_exit_backup() == "failed"
+
+
 def test_startup_backup_does_not_create_a_user_specified_folder(
     live_db: Path, tmp_path: Path, startup_config
 ):

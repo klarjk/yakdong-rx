@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import os
+import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 
+import yakdong_rx
 from yakdong_rx import config
 
 
@@ -26,7 +28,7 @@ def test_boot_settings_fall_back_to_defaults_when_file_is_absent(boot_settings):
     # Act & Assert
     assert config.db_path() == config.APP_DIR / "prescriptions.db"
     assert config.backup_dir() == config.APP_DIR / "backups"
-    assert config.port() == 8600
+    assert config.port() is None  # 키 부재 = 임의 포트(ADR-002 4-2)
     assert config.backup_keep() == 30
 
 
@@ -248,6 +250,114 @@ def test_host_is_pinned_to_loopback():
     """설정으로 빼는 순간 인증 없는 의무기록 화면이 외부에 열리는 경로가 생긴다."""
     assert config.HOST == "127.0.0.1"
     assert "*" not in config.ALLOWED_HOSTS
+
+
+def test_resource_paths_live_inside_the_package_and_exist():
+    """저장소 루트 의존이 다시 생기면 설치본에서 스키마·서식을 못 찾는다(ADR-002 6-3)."""
+    # Arrange
+    package_dir = Path(yakdong_rx.__file__).resolve().parent
+
+    # Act & Assert
+    for resource in (config.SCHEMA_PATH, config.BUNDLED_TEMPLATE_PATH):
+        assert resource.is_relative_to(package_dir)
+        assert resource.is_file()
+
+
+# ── 자료 폴더·개발 토큰: 설치본 여부와 플랫폼 분기 ───────────────────────────
+
+
+def test_app_dir_uses_home_override_when_not_frozen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    # Arrange
+    monkeypatch.setattr(config, "FROZEN", False)
+    monkeypatch.setenv("YAKDONG_RX_HOME", str(tmp_path / "dev-home"))
+
+    # Act & Assert
+    assert config._resolve_app_dir() == tmp_path / "dev-home"
+
+
+def test_app_dir_ignores_home_override_when_frozen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """설치본에서 환경 변수 하나로 DB 위치가 바뀌면 안 된다."""
+    # Arrange
+    monkeypatch.setattr(config, "FROZEN", True)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "home"))
+    monkeypatch.setenv("YAKDONG_RX_HOME", str(tmp_path / "dev-home"))
+
+    # Act & Assert
+    assert config._resolve_app_dir() == tmp_path / "home" / ".yakdong-rx"
+
+
+def test_app_dir_on_windows_is_under_localappdata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    # Arrange
+    monkeypatch.setattr(config, "FROZEN", False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.delenv("YAKDONG_RX_HOME", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+
+    # Act & Assert
+    assert config._resolve_app_dir() == tmp_path / "local" / "yakdong-rx"
+
+
+def test_app_dir_on_windows_without_localappdata_raises_instead_of_falling_to_home(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """홈 폴더로 조용히 떨어지면 다른 자리에 빈 DB가 생긴다."""
+    # Arrange
+    monkeypatch.setattr(config, "FROZEN", False)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.delenv("YAKDONG_RX_HOME", raising=False)
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+
+    # Act & Assert
+    with pytest.raises(KeyError):
+        config._resolve_app_dir()
+
+
+def test_app_dir_on_mac_is_hidden_folder_in_home(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    # Arrange
+    monkeypatch.setattr(config, "FROZEN", False)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.delenv("YAKDONG_RX_HOME", raising=False)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "home"))
+
+    # Act & Assert
+    assert config._resolve_app_dir() == tmp_path / "home" / ".yakdong-rx"
+
+
+def test_dev_token_returns_env_value_when_not_frozen(monkeypatch: pytest.MonkeyPatch):
+    # Arrange
+    monkeypatch.setattr(config, "FROZEN", False)
+    monkeypatch.setenv("YAKDONG_RX_DEV_TOKEN", "test-token")
+
+    # Act & Assert
+    assert config.dev_token() == "test-token"
+
+
+def test_dev_token_treats_empty_string_as_none(monkeypatch: pytest.MonkeyPatch):
+    # Arrange
+    monkeypatch.setattr(config, "FROZEN", False)
+    monkeypatch.setenv("YAKDONG_RX_DEV_TOKEN", "")
+
+    # Act & Assert
+    assert config.dev_token() is None
+
+
+def test_dev_token_is_none_when_frozen_even_if_env_is_set(monkeypatch: pytest.MonkeyPatch):
+    """설치본의 토큰은 환경 변수로 바꿀 수 없다."""
+    # Arrange
+    monkeypatch.setattr(config, "FROZEN", True)
+    monkeypatch.setenv("YAKDONG_RX_DEV_TOKEN", "test-token")
+
+    # Act & Assert
+    assert config.dev_token() is None
 
 
 def test_no_herb_alias_path_constant():

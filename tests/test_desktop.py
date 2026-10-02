@@ -1,0 +1,303 @@
+"""설치본 실행기의 순수 함수 — 창·윈도우 호출 없이 판정 로직만 확인한다."""
+from __future__ import annotations
+
+import socket
+
+import pytest
+
+from yakdong_rx import config, db, desktop
+
+ORIGIN = "http://127.0.0.1:8600"
+
+
+# ── is_own_origin ────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://127.0.0.1:8600",
+        "http://127.0.0.1:8600/",
+        "http://127.0.0.1:8600/rx/0001?tab=2#top",
+    ],
+)
+def test_own_origin_accepts_same_origin_with_path_and_query(url: str):
+    assert desktop.is_own_origin(url, ORIGIN) is True
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        None,
+        "",
+        "http://127.0.0.1:8601/",  # 다른 포트
+        "https://127.0.0.1:8600/",  # 다른 스킴
+        "http://localhost:8600/",  # 같은 기계여도 글자가 다르면 남이다
+        "http://127.0.0.1:8600@evil.example/",  # 출처 흉내(userinfo)
+        "http://127.0.0.1:8600.evil.example/",
+        "about:blank",
+    ],
+)
+def test_own_origin_rejects_missing_or_lookalike_urls(url: str | None):
+    assert desktop.is_own_origin(url, ORIGIN) is False
+
+
+# ── make_bridge ──────────────────────────────────────────────────────────────
+
+
+def test_bridge_gives_token_when_window_is_on_own_origin():
+    # Arrange
+    bridge = desktop.make_bridge("tok-123", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None)
+
+    # Act / Assert
+    assert bridge.get_token() == "tok-123"
+
+
+@pytest.mark.parametrize("url", ["https://evil.example/", None, "http://127.0.0.1:8600@evil.example/"])
+def test_bridge_withholds_token_when_window_is_elsewhere(url: str | None):
+    bridge = desktop.make_bridge("tok-123", ORIGIN, lambda: url, lambda d: None)
+
+    assert bridge.get_token() == ""
+
+
+def test_bridge_checks_window_url_at_each_call():
+    """토큰은 호출 시점의 주소로 판정한다 — 창이 떠난 뒤엔 내주지 않는다."""
+    # Arrange
+    current = [f"{ORIGIN}/"]
+    bridge = desktop.make_bridge("tok-123", ORIGIN, lambda: current[0], lambda d: None)
+
+    # Act
+    first = bridge.get_token()
+    current[0] = "https://evil.example/"
+    second = bridge.get_token()
+
+    # Assert
+    assert (first, second) == ("tok-123", "")
+
+
+@pytest.mark.parametrize("given, expected", [(1, True), (0, False), ("", False), ("x", True)])
+def test_bridge_set_dirty_passes_bool(given, expected: bool):
+    # Arrange
+    received: list[object] = []
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: None, received.append)
+
+    # Act
+    bridge.set_dirty(given)
+
+    # Assert
+    assert received == [expected]
+    assert type(received[0]) is bool
+
+
+def test_bridge_exposes_exactly_two_public_names():
+    """pywebview는 밑줄 없는 이름을 노출한다 — 창·서버 참조가 새지 않아야 한다."""
+    # Arrange
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: None, lambda d: None)
+
+    # Act
+    public = {name for name in dir(bridge) if not name.startswith("_")}
+
+    # Assert
+    assert public == {"get_token", "set_dirty"}
+
+
+# ── wait_for_first_instance ──────────────────────────────────────────────────
+
+
+class FakeClock:
+    """sleep이 시계를 앞으로 보내는 가짜 시계 — 실제로 자지 않는다."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.sleeps: list[float] = []
+
+    def clock(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+
+def test_wait_returns_focused_when_first_window_found():
+    # Arrange
+    fake = FakeClock()
+    claims: list[int] = []
+
+    # Act
+    result = desktop.wait_for_first_instance(
+        lambda: claims.append(1),
+        lambda: True,
+        timeout=10, poll=1, clock=fake.clock, sleep=fake.sleep,
+    )
+
+    # Assert
+    assert result == ("focused", None)
+    assert claims == []  # 창을 찾았으면 뮤텍스를 건드리지 않는다
+    assert fake.sleeps == []
+
+
+def test_wait_returns_claimed_with_handle_after_few_polls():
+    # Arrange
+    fake = FakeClock()
+    attempts = iter([None, None, "HANDLE"])
+
+    # Act
+    result = desktop.wait_for_first_instance(
+        lambda: next(attempts),
+        lambda: False,
+        timeout=10, poll=1, clock=fake.clock, sleep=fake.sleep,
+    )
+
+    # Assert
+    assert result == ("claimed", "HANDLE")
+    assert fake.sleeps == [1, 1]
+
+
+def test_wait_times_out_without_real_sleep():
+    # Arrange
+    fake = FakeClock()
+    calls = {"focus": 0, "claim": 0}
+
+    def focus() -> bool:
+        calls["focus"] += 1
+        return False
+
+    def claim() -> None:
+        calls["claim"] += 1
+        return None
+
+    # Act
+    result = desktop.wait_for_first_instance(
+        claim, focus, timeout=3, poll=1, clock=fake.clock, sleep=fake.sleep
+    )
+
+    # Assert
+    assert result == ("timeout", None)
+    assert fake.now == 3  # 가짜 시계만 흘렀다
+    assert calls["focus"] == calls["claim"] >= 3
+
+
+def test_wait_checks_focus_before_claim_in_each_round():
+    # Arrange
+    fake = FakeClock()
+    order: list[str] = []
+    attempts = iter([None, "H"])
+
+    def focus() -> bool:
+        order.append("focus")
+        return False
+
+    def claim():
+        order.append("claim")
+        return next(attempts)
+
+    # Act
+    desktop.wait_for_first_instance(claim, focus, timeout=10, poll=1, clock=fake.clock, sleep=fake.sleep)
+
+    # Assert
+    assert order == ["focus", "claim", "focus", "claim"]
+
+
+# ── startup_error_message ────────────────────────────────────────────────────
+
+
+def test_startup_error_message_shows_startup_error_as_is():
+    assert desktop.startup_error_message(desktop.StartupError("문구 그대로")) == "문구 그대로"
+
+
+@pytest.mark.parametrize(
+    "exc, expected",
+    [
+        (config.BootSettingsError("x"), "부트 설정 파일(settings.json)을 읽을 수 없습니다. 파일을 고치거나 지운 뒤 다시 실행하세요."),
+        (db.SchemaTooNewError("x"), "이 자료는 더 새 판에서 만들어졌습니다. 새 판을 다시 설치하세요."),
+        (
+            db.MigrationBackupError("x"),
+            "자료를 새 판에 맞게 고치기 전에 백업하지 못해 시작하지 않았습니다. "
+            "백업 폴더의 여유 공간과 권한을 확인하세요.",
+        ),
+        (db.NotADatabaseError("x"), "자료 파일이 처방 DB가 아닙니다."),
+        (db.SchemaError("x"), "자료 파일의 구조가 이 판과 맞지 않습니다."),
+        (KeyError("LOCALAPPDATA"), "사용자 자료 폴더 위치를 찾을 수 없습니다."),
+        (RuntimeError("x"), "시작하지 못했습니다 (RuntimeError)."),
+    ],
+)
+def test_startup_error_message_maps_each_kind_to_fixed_text(exc: BaseException, expected: str):
+    assert desktop.startup_error_message(exc) == expected
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        config.BootSettingsError("C:\\Users\\홍길동\\x.db 홍길동"),
+        db.SchemaTooNewError("C:\\Users\\홍길동\\x.db 홍길동"),
+        db.MigrationBackupError("C:\\Users\\홍길동\\x.db 홍길동"),
+        db.NotADatabaseError("C:\\Users\\홍길동\\x.db 홍길동"),
+        db.SchemaError("C:\\Users\\홍길동\\x.db 홍길동"),
+        KeyError("홍길동"),
+        RuntimeError("C:\\Users\\홍길동\\x.db 홍길동"),
+        OSError(13, "홍길동", "C:\\Users\\홍길동\\x.db"),
+    ],
+)
+def test_startup_error_message_never_leaks_exception_text(exc: BaseException):
+    # Act
+    message = desktop.startup_error_message(exc)
+
+    # Assert
+    assert "홍길동" not in message
+    assert "x.db" not in message
+    assert "C:" not in message
+
+
+def test_startup_error_message_for_other_exception_has_only_type_name():
+    assert desktop.startup_error_message(ValueError("비밀")) == "시작하지 못했습니다 (ValueError)."
+
+
+# ── bind_socket ──────────────────────────────────────────────────────────────
+
+
+def test_bind_socket_picks_free_port_when_none():
+    # Act
+    sock = desktop.bind_socket(config.HOST, None)
+
+    # Assert
+    try:
+        host, port = sock.getsockname()
+        assert host == config.HOST
+        assert port != 0
+    finally:
+        sock.close()
+
+
+def test_bind_socket_raises_startup_error_when_port_is_in_use():
+    # Arrange — 다른 소켓이 listen 중인 포트
+    holder = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    holder.bind((config.HOST, 0))
+    holder.listen()
+    port = holder.getsockname()[1]
+
+    # Act / Assert
+    try:
+        with pytest.raises(desktop.StartupError):
+            desktop.bind_socket(config.HOST, port)
+    finally:
+        holder.close()
+
+
+# ── initial_window_size ──────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize(
+    "screen, expected",
+    [
+        (None, (1440, 960)),
+        ((2560, 1440), (1440, 960)),  # 큰 화면
+        ((1600, 1067), (1440, 960)),  # 90%가 기본 크기와 같으면 기본 크기
+        ((1366, 768), (1280, 800)),  # 90%(1229x691)가 최소 아래라 최소로 받친다
+        ((1600, 900), (1440, 810)),  # 너비는 기본 크기, 높이만 90%
+        ((1500, 1000), (1350, 900)),  # 둘 다 90%
+        ((800, 600), (1280, 800)),  # 아주 작은 화면도 최소 아래로 안 내려간다
+    ],
+)
+def test_initial_window_size_fits_screen_but_not_below_minimum(screen, expected):
+    assert desktop.initial_window_size(screen) == expected

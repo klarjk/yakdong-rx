@@ -41,6 +41,9 @@ STARTUP_LABEL = "boot"
 #: 마이그레이션 직전 백업의 라벨. 기동 백업과 섞이면 회전이 서로를 밀어낸다.
 MIGRATION_LABEL = "migration"
 
+#: 창을 닫을 때의 종료 백업 라벨(ADR-002 7-4). 그날 저장분이 그날 사본을 갖는다.
+EXIT_LABEL = "exit"
+
 #: 기동 백업의 최소 간격(초). 이 안에 이미 백업이 있으면 건너뛴다.
 STARTUP_MIN_INTERVAL_SECONDS = 3600
 
@@ -402,17 +405,17 @@ def seconds_since_latest_backup(backup_dir: Path | str, label: str) -> float | N
     return time.time() - backups[-1].stat().st_mtime
 
 
-def run_startup_backup() -> str:
-    """기동 시 1회 백업을 시도한다. 사유 코드 넷 중 하나를 돌려준다.
+def run_labeled_backup(label: str, min_interval_seconds: int | None) -> str:
+    """``label``로 1회 백업을 시도한다. 사유 코드 넷 중 하나를 돌려준다.
 
     - ``"no-db"`` — DB 파일이 아직 없다(첫 기동)
-    - ``"skipped"`` — 직전 백업이 최소 간격 안이다
+    - ``"skipped"`` — 직전 백업이 최소 간격 안이다(``min_interval_seconds``가 ``None``이면 없음)
     - ``"ok"`` — 백업과 회전 성공
     - ``"failed"`` — 그 밖의 실패
 
-    **어떤 예외도 밖으로 내지 않는다.** 이 함수는 기동 경로에서 불린다 — 백업이 안
-    된다고 진료를 못 보면 안 된다. 실패는 결과값과 경고 로그로만 알리고, 예외 메시지
-    본문(경로가 섞일 수 있다)은 싣지 않는다.
+    **어떤 예외도 밖으로 내지 않는다.** 이 함수는 기동·종료 경로에서 불린다 — 백업이 안
+    된다고 진료를 못 보거나 창이 안 닫히면 안 된다. 실패는 결과값과 경고 로그로만 알리고,
+    예외 메시지 본문(경로가 섞일 수 있다)은 싣지 않는다.
 
     회전이 실패해도 ``"ok"``를 뒤집지 않는다. 백업본은 이미 만들어졌고, 그것을 실패로
     보고하면 사용자가 "백업이 없다"고 읽는다.
@@ -421,8 +424,10 @@ def run_startup_backup() -> str:
         db_file = config.db_path()
         backup_root = config.backup_dir()
         keep = config.backup_keep()
-    except Exception as exc:  # noqa: BLE001 - 기동 경로: 예외를 내보내지 않는다
-        logger.warning("기동 백업 설정을 읽지 못했습니다 (reason=%s)", type(exc).__name__)
+    except Exception as exc:  # noqa: BLE001 - 기동·종료 경로: 예외를 내보내지 않는다
+        logger.warning(
+            "백업 설정을 읽지 못했습니다 (label=%s, reason=%s)", label, type(exc).__name__
+        )
         return "failed"
 
     if not db_file.exists():
@@ -430,16 +435,28 @@ def run_startup_backup() -> str:
 
     try:
         ensure_default_backup_dir(backup_root)
-        elapsed = seconds_since_latest_backup(backup_root, STARTUP_LABEL)
-        if elapsed is not None and 0 <= elapsed < STARTUP_MIN_INTERVAL_SECONDS:
-            return "skipped"
-        dated_backup(db_file, backup_root, STARTUP_LABEL)
-    except Exception as exc:  # noqa: BLE001 - 기동 경로: 예외를 내보내지 않는다
-        logger.warning("기동 백업 실패 (reason=%s)", type(exc).__name__)
+        if min_interval_seconds is not None:
+            elapsed = seconds_since_latest_backup(backup_root, label)
+            if elapsed is not None and 0 <= elapsed < min_interval_seconds:
+                return "skipped"
+        dated_backup(db_file, backup_root, label)
+    except Exception as exc:  # noqa: BLE001 - 기동·종료 경로: 예외를 내보내지 않는다
+        logger.warning("백업 실패 (label=%s, reason=%s)", label, type(exc).__name__)
         return "failed"
 
     try:
-        prune_backups(backup_root, STARTUP_LABEL, keep)
+        prune_backups(backup_root, label, keep)
     except Exception as exc:  # noqa: BLE001 - 회전 실패는 "ok"를 뒤집지 않는다
-        logger.warning("기동 백업 회전 실패 (reason=%s)", type(exc).__name__)
+        logger.warning("백업 회전 실패 (label=%s, reason=%s)", label, type(exc).__name__)
     return "ok"
+
+
+def run_startup_backup() -> str:
+    """기동 백업. 직전 기동 백업이 1시간 안이면 건너뛴다."""
+    return run_labeled_backup(STARTUP_LABEL, STARTUP_MIN_INTERVAL_SECONDS)
+
+
+def run_exit_backup() -> str:
+    """종료 백업. **건너뛰기가 없다** — 한 시간 안에 두 번 닫아도 마지막 닫기 이후의
+    저장분이 사본을 갖는다. 라벨별 보존 개수가 개수를 묶는다(ADR-002 7-4)."""
+    return run_labeled_backup(EXIT_LABEL, None)

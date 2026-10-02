@@ -1,0 +1,474 @@
+"""설치본 실행기 — 서버 스레드와 pywebview 창을 한 프로세스에 띄운다(ADR-002 1-4).
+
+설치본의 ``yakdong-rx.exe``가 이 모듈을 부른다. 맥에서는 개발용으로만 돈다.
+
+    YAKDONG_RX_HOME=<임시 폴더> uv run python -m yakdong_rx.desktop
+
+기동 순서:
+
+1. 단일 실행 판정(윈도우 뮤텍스, 결정 7-3). 둘째 실행이면 첫 창을 앞으로 올리고 끝낸다.
+2. 로그 설정 — uvicorn보다 먼저.
+3. 실행별 토큰, 포트 결정과 소켓 묶기.
+4. 서버 스레드 → ``started``를 최대 30초 기다린다.
+5. 창 생성 → ``webview.start()``(블록).
+6. 창이 닫히면 종료 순서(결정 7-4).
+
+**모듈 최상단은 표준 라이브러리와 ``ctypes``만 불러온다.** ``yakdong_rx.config``는 불러오는
+순간 자료 폴더를 정하므로(``LOCALAPPDATA`` 부재·깨진 부트 설정) 그 예외도 기동 감싸기 안에서
+나야 상자로 보인다. 감싸기는 2단계부터 창이 처음 뜨기까지다 — 둘째 실행의 정상 종료(1단계)와
+창 닫은 뒤(6단계)는 감싸지 않는다.
+
+**토큰은 창 다리(``js_api``)로만 건넨다.** 디스크·명령행·환경 변수에 쓰지 않는다. 다리 객체는
+공개 메서드 둘(``get_token``·``set_dirty``)만 갖는다 — pywebview는 다리의 공개 속성에 달린 객체의
+메서드까지 노출하므로, 창·서버 참조는 밑줄 속성의 닫힌 함수 안에만 둔다.
+"""
+from __future__ import annotations
+
+import ctypes
+import logging
+import secrets
+import socket
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Callable
+from urllib.parse import urlsplit
+
+logger = logging.getLogger(__name__)
+
+#: 창 제목. 둘째 실행이 이 제목으로 첫 창을 찾는다 — 환자 정보를 싣지 않는 고정 문자열이다.
+APP_TITLE = "약동 처방전"
+
+#: 단일 실행 뮤텍스 이름. **판이 바뀌어도 바꾸지 않는다** — Inno ``AppMutex``가 같은 이름을 본다.
+MUTEX_NAME = "yakdong-rx-single-instance"
+
+#: 둘째 실행이 첫 창·뮤텍스를 기다리는 상한(종료 순서의 서버 합류 상한 30초 + 여유)과 간격.
+SECOND_INSTANCE_WAIT_SECONDS = 40.0
+SECOND_INSTANCE_POLL_SECONDS = 0.5
+
+SERVER_START_TIMEOUT_SECONDS = 30.0
+SERVER_JOIN_TIMEOUT_SECONDS = 30.0
+
+#: 저장하지 않은 편집이 있을 때 창을 닫으면 묻는 문구(디자인 사양서 2-12).
+CLOSE_CONFIRM_MESSAGE = "저장하지 않은 처방이 있습니다. 닫으면 넣은 내용이 사라집니다. 닫을까요?"
+
+#: WebView2 런타임(정식판)의 EdgeUpdate 클라이언트 키.
+WEBVIEW2_CLIENT_ID = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+
+_ERROR_ALREADY_EXISTS = 183
+_MB_OK_ICONERROR = 0x10
+_SW_RESTORE = 9
+
+
+class StartupError(Exception):
+    """이 앱이 문구를 정한 기동 실패. 메시지는 그대로 상자에 보인다 — 경로·값을 싣지 않는다."""
+
+
+# ── 기동 실패 표시 ───────────────────────────────────────────────────────────
+
+
+def _show_startup_error(message: str, log_dir: Path | None) -> None:
+    """기동 실패를 사람에게 보인다. 윈도우는 메시지 상자, 그 밖(맥 개발)은 표준 오류."""
+    text = message if log_dir is None else f"{message}\n\n로그: {log_dir}"
+    if sys.platform == "win32":
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32")
+        user32.MessageBoxW.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT]
+        user32.MessageBoxW(None, text, APP_TITLE, _MB_OK_ICONERROR)
+    elif sys.stderr is not None:
+        print(f"{APP_TITLE}: {text}", file=sys.stderr)
+
+
+def startup_error_message(exc: BaseException) -> str:
+    """기동 예외를 상자 문구로 바꾼다. **예외 메시지를 싣지 않는다** — 값이 실릴 수 있다.
+
+    이 앱이 정한 안내문과 예외 종류 이름만 쓴다. ``StartupError``만은 이 모듈이 문구를 정했으므로
+    그대로 보인다.
+    """
+    if isinstance(exc, StartupError):
+        return str(exc)
+    names = {cls.__name__ for cls in type(exc).__mro__}
+    if "BootSettingsError" in names:
+        return "부트 설정 파일(settings.json)을 읽을 수 없습니다. 파일을 고치거나 지운 뒤 다시 실행하세요."
+    if "SchemaTooNewError" in names:
+        return "이 자료는 더 새 판에서 만들어졌습니다. 새 판을 다시 설치하세요."
+    if "MigrationBackupError" in names:
+        return (
+            "자료를 새 판에 맞게 고치기 전에 백업하지 못해 시작하지 않았습니다. "
+            "백업 폴더의 여유 공간과 권한을 확인하세요."
+        )
+    if "NotADatabaseError" in names:
+        return "자료 파일이 처방 DB가 아닙니다."
+    if "SchemaError" in names:
+        return "자료 파일의 구조가 이 판과 맞지 않습니다."
+    if isinstance(exc, KeyError):
+        return "사용자 자료 폴더 위치를 찾을 수 없습니다."
+    return f"시작하지 못했습니다 ({type(exc).__name__})."
+
+
+# ── 단일 실행(윈도우) ────────────────────────────────────────────────────────
+
+
+def _win_try_claim_mutex() -> int | None:
+    """뮤텍스를 만든다. 이미 있으면(다른 실행이 쥐고 있음) ``None``, 아니면 핸들.
+
+    핸들은 프로세스가 끝날 때까지 닫지 않는다 — 프로세스가 죽으면 운영체제가 푼다.
+    """
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.restype = wintypes.HANDLE
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel32.CreateMutexW(None, False, MUTEX_NAME)
+    if not handle:
+        raise ctypes.WinError(ctypes.get_last_error())
+    if ctypes.get_last_error() == _ERROR_ALREADY_EXISTS:
+        kernel32.CloseHandle(handle)
+        return None
+    return handle
+
+
+def _win_focus_first_window() -> bool:
+    """첫 창을 찾아 앞으로 올린다. 최소화돼 있을 때만 복원한다(최대화 창을 줄이지 않는다)."""
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowW.restype = wintypes.HWND
+    user32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+    user32.IsIconic.argtypes = [wintypes.HWND]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    hwnd = user32.FindWindowW(None, APP_TITLE)
+    if not hwnd:
+        return False
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, _SW_RESTORE)
+    user32.SetForegroundWindow(hwnd)
+    return True
+
+
+def wait_for_first_instance(
+    try_claim: Callable[[], object | None],
+    focus_first: Callable[[], bool],
+    *,
+    timeout: float = SECOND_INSTANCE_WAIT_SECONDS,
+    poll: float = SECOND_INSTANCE_POLL_SECONDS,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> tuple[str, object | None]:
+    """둘째 실행의 대기(결정 7-3). 갈래 셋 중 하나를 ``(결과, 핸들)``로 돌려준다.
+
+    - ``("focused", None)`` — 첫 창을 앞으로 올렸다. 끝낸다.
+    - ``("claimed", 핸들)`` — 첫 실행이 종료 중이었다(닫은 직후 다시 누름). 첫 실행으로 기동한다.
+    - ``("timeout", None)`` — 둘 다 아니다. "응답하지 않습니다" 상자를 보이고 끝낸다.
+    """
+    deadline = clock() + timeout
+    while True:
+        if focus_first():
+            return "focused", None
+        handle = try_claim()
+        if handle is not None:
+            return "claimed", handle
+        if clock() >= deadline:
+            return "timeout", None
+        sleep(poll)
+
+
+def _claim_single_instance() -> tuple[bool, object | None]:
+    """1단계. ``(이어서 기동할지, 뮤텍스 핸들)``. 맥은 판정하지 않는다."""
+    if sys.platform != "win32":
+        return True, None
+    handle = _win_try_claim_mutex()
+    if handle is not None:
+        return True, handle
+    outcome, handle = wait_for_first_instance(_win_try_claim_mutex, _win_focus_first_window)
+    if outcome == "claimed":
+        return True, handle
+    if outcome == "timeout":
+        _show_startup_error("이미 실행 중인 앱이 응답하지 않습니다.", None)
+    return False, None
+
+
+# ── WebView2(윈도우) ─────────────────────────────────────────────────────────
+
+
+def _win_webview2_installed() -> bool:
+    """WebView2 런타임이 깔려 있는가 — EdgeUpdate 클라이언트 키의 ``pv`` 값으로 본다.
+
+    값이 없거나 비었거나 ``0.0.0.0``이면 없음이다. 설치기 ``[Code]``와 같은 판정이다.
+    """
+    import winreg
+
+    subkey = rf"Microsoft\EdgeUpdate\Clients\{WEBVIEW2_CLIENT_ID}"
+    places = (
+        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\{subkey}"),
+        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\{subkey}"),
+        (winreg.HKEY_CURRENT_USER, rf"SOFTWARE\{subkey}"),
+    )
+    for root, path in places:
+        try:
+            with winreg.OpenKey(root, path) as key:
+                version, _kind = winreg.QueryValueEx(key, "pv")
+        except OSError:
+            continue
+        if isinstance(version, str) and version.strip() and version != "0.0.0.0":
+            return True
+    return False
+
+
+_WEBVIEW2_MISSING = "화면 부품(WebView2)이 없습니다. 설치 프로그램을 다시 실행하세요."
+
+
+def _window_failure_message() -> str:
+    """창을 못 만들었을 때의 안내. WebView2를 다시 확인해 갈래를 나눈다(결정 1-2 ③).
+
+    재설치로 고쳐지지 않는 원인(.NET 적재 실패 등)을 재설치로 안내하지 않는다.
+    """
+    if sys.platform == "win32" and not _win_webview2_installed():
+        return _WEBVIEW2_MISSING
+    return "창을 만들지 못했습니다."
+
+
+# ── 창 크기(디자인 사양서 5절) ───────────────────────────────────────────────
+
+WINDOW_SIZE = (1440, 960)
+WINDOW_MIN_SIZE = (1280, 800)
+
+
+def initial_window_size(screen: tuple[int, int] | None) -> tuple[int, int]:
+    """첫 창 크기. 화면이 작으면 화면의 90%에 맞추되 최소 크기 아래로 내리지 않는다."""
+    if screen is None:
+        return WINDOW_SIZE
+    return tuple(  # type: ignore[return-value]
+        max(minimum, min(size, int(available * 0.9)))
+        for size, minimum, available in zip(WINDOW_SIZE, WINDOW_MIN_SIZE, screen)
+    )
+
+
+# ── 창 다리 ──────────────────────────────────────────────────────────────────
+
+
+def is_own_origin(url: str | None, origin: str) -> bool:
+    """창의 현재 주소가 자기 서버 출처(``http://127.0.0.1:<포트>``)인가.
+
+    ``scheme://netloc``을 글자 그대로 비교한다 — ``http://127.0.0.1:8600@evil.example/``처럼
+    출처를 흉내 낸 주소는 netloc이 달라 떨어진다.
+    """
+    if not url:
+        return False
+    parts = urlsplit(url)
+    return f"{parts.scheme}://{parts.netloc}" == origin
+
+
+class Bridge:
+    """창 안 스크립트에 노출되는 다리. **공개 메서드는 둘뿐이다.**
+
+    창·서버 참조를 공개 속성으로 두지 않는다 — 밑줄 속성은 pywebview가 노출하지 않는다.
+    """
+
+    def __init__(self, get_token: Callable[[], str], set_dirty: Callable[[bool], None]) -> None:
+        self._get_token = get_token
+        self._set_dirty = set_dirty
+
+    def get_token(self) -> str:
+        return self._get_token()
+
+    def set_dirty(self, dirty: bool) -> None:
+        self._set_dirty(bool(dirty))
+
+
+def make_bridge(token: str, origin: str, current_url: Callable[[], str | None],
+                set_confirm_close: Callable[[bool], None]) -> Bridge:
+    """다리를 만든다. 토큰은 창이 자기 서버 출처에 있을 때만 내준다(아니면 빈 문자열)."""
+
+    def get_token() -> str:
+        return token if is_own_origin(current_url(), origin) else ""
+
+    return Bridge(get_token, set_confirm_close)
+
+
+# ── 서버 ─────────────────────────────────────────────────────────────────────
+
+
+def bind_socket(host: str, port: int | None) -> socket.socket:
+    """서버 소켓을 묶는다. 포트가 없으면 운영체제가 고른다(결정 4-2).
+
+    설정한 포트가 이미 쓰이고 있으면 기동 실패다 — 다른 포트로 조용히 옮기지 않는다.
+    """
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if sys.platform == "win32":
+        # 다른 프로세스가 SO_REUSEADDR로 같은 주소에 끼어들지 못하게 한다.
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    # 맥·그 밖: 기본값(SO_REUSEADDR 없음)이 이미 듣고 있는 포트를 거절한다.
+    try:
+        sock.bind((host, port or 0))
+    except OSError as exc:
+        sock.close()
+        raise StartupError("설정한 포트를 쓸 수 없습니다. 다른 프로그램이 쓰고 있는지 확인하세요.") from exc
+    return sock
+
+
+def _start_server(app, sock: socket.socket):
+    """4단계 앞. 서버 스레드를 띄우고 ``(server, thread)``를 곧바로 돌려준다.
+
+    기다리기(``_wait_started``)와 나눈 것은, 기다리다 실패해도 호출자가 서버를 멈출 수 있게
+    하려는 것이다 — 기동 게이트(마이그레이션 등)가 도는 중에 프로세스를 끝내지 않는다.
+    """
+    import uvicorn
+
+    server = uvicorn.Server(
+        uvicorn.Config(
+            app,
+            log_config=None,
+            access_log=False,
+            lifespan="on",
+            proxy_headers=False,  # 프록시가 없다 — 같은 PC 프로그램의 X-Forwarded-* 를 믿지 않는다
+        )
+    )
+    thread = threading.Thread(
+        target=server.run, kwargs={"sockets": [sock]}, name="yakdong-rx-server", daemon=True
+    )
+    thread.start()
+    return server, thread
+
+
+def _wait_started(app, server, thread: threading.Thread) -> None:
+    """4단계. ``started``를 최대 30초 기다린다.
+
+    lifespan의 기동 게이트가 실패하면 스레드가 끝나고 ``started``가 오지 않는다 — 그 사유는
+    ``app.state.startup_error``에 있다.
+    """
+    deadline = time.monotonic() + SERVER_START_TIMEOUT_SECONDS
+    while not server.started:
+        if not thread.is_alive():
+            error = getattr(app.state, "startup_error", None)
+            if error is not None:
+                raise error
+            raise StartupError("서버를 시작하지 못했습니다.")
+        if time.monotonic() >= deadline:
+            raise StartupError("서버가 제시간에 시작되지 않았습니다.")
+        time.sleep(0.05)
+
+
+def _stop_server(server, thread: threading.Thread) -> None:
+    """종료 순서 3~5. 진행 중 요청을 마치고 lifespan 종료(종료 백업)를 지난다."""
+    server.should_exit = True
+    thread.join(SERVER_JOIN_TIMEOUT_SECONDS)
+    if thread.is_alive():
+        logger.warning("서버 스레드가 제시간에 끝나지 않음 — 프로세스를 끝낸다")
+
+
+# ── 진입점 ───────────────────────────────────────────────────────────────────
+
+
+def main() -> int:
+    try:
+        proceed, _mutex = _claim_single_instance()  # 핸들은 프로세스가 끝날 때까지 쥔다
+    except OSError as exc:
+        # 둘째 실행의 정상 종료와 달리 뮤텍스 API 자체의 실패다 — 조용히 끝내지 않는다.
+        _show_startup_error(startup_error_message(exc), None)
+        return 1
+    if not proceed:
+        return 0
+
+    log_dir: Path | None = None
+    server = thread = None
+    try:
+        from yakdong_rx import __version__, config, logsetup
+
+        file_log_dir = config.LOG_DIR if config.FROZEN else None
+        logsetup.configure(file_log_dir)
+        log_dir = file_log_dir
+        logger.info("기동 (version=%s)", __version__)
+
+        import webview
+
+        from yakdong_rx.app import app
+
+        if sys.platform == "win32" and not _win_webview2_installed():
+            raise StartupError(_WEBVIEW2_MISSING)
+
+        token = secrets.token_urlsafe(32)
+        app.state.api_token = token
+        sock = bind_socket(config.HOST, config.port())
+        port = sock.getsockname()[1]
+        origin = f"http://{config.HOST}:{port}"
+
+        server, thread = _start_server(app, sock)
+        _wait_started(app, server, thread)
+
+        window = None
+
+        def set_confirm_close(dirty: bool) -> None:
+            # 닫는 순간 pywebview가 이 속성을 읽어 확인 상자를 띄운다. closing 처리기에서 상자를
+            # 직접 띄우면 맥에서 교착된다(주 스레드에서 주 스레드 작업을 기다림).
+            window.confirm_close = dirty
+
+        bridge = make_bridge(token, origin, lambda: window.get_current_url(), set_confirm_close)
+        try:
+            first = webview.screens[0]
+            screen = (first.width, first.height)
+        except Exception:
+            screen = None
+        width, height = initial_window_size(screen)
+        window = webview.create_window(
+            APP_TITLE,
+            url=f"{origin}/",
+            js_api=bridge,
+            width=width,
+            height=height,
+            min_size=WINDOW_MIN_SIZE,
+            localization={
+                "global.quitConfirmation": CLOSE_CONFIRM_MESSAGE,
+                "global.quit": "확인",
+                "global.ok": "확인",
+                "global.cancel": "취소",
+            },
+        )
+
+        renderer_rejected = threading.Event()
+
+        def on_initialized(renderer: str):
+            # gui='edgechromium'을 줘도 pywebview 6.2.1은 WebView2를 못 찾으면 MSHTML(IE11)로
+            # 떨어진다. 그 창은 만들지 않는다.
+            if sys.platform == "win32" and renderer != "edgechromium":
+                renderer_rejected.set()
+                return False
+            return True
+
+        window.events.initialized += on_initialized
+    except Exception as exc:
+        logger.error("기동 실패", exc_info=True)
+        if server is not None:
+            _stop_server(server, thread)
+        _show_startup_error(startup_error_message(exc), log_dir)
+        return 1
+
+    exit_code = 0
+    try:
+        webview.start(
+            gui="edgechromium" if sys.platform == "win32" else None,
+            debug=False,
+            private_mode=True,
+            storage_path=str(config.APP_DIR / "webview"),
+        )
+    except Exception as exc:
+        exit_code = 1
+        logger.error("창 실행 실패", exc_info=True)
+        if not window.events.shown.is_set():
+            _show_startup_error(_window_failure_message(), log_dir)
+    finally:
+        _stop_server(server, thread)
+
+    if renderer_rejected.is_set():
+        exit_code = 1
+        _show_startup_error(_window_failure_message(), log_dir)
+    logger.info("종료")
+    return exit_code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

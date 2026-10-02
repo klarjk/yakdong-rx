@@ -22,6 +22,21 @@ dist/
 *.egg-info/
 .pytest_cache/
 
+# 화면(frontend) — 생성 타입은 커밋하지 않는다(ADR-002 2-3). 빌드 화면은 서버 패키지 안에 생긴다.
+/frontend/node_modules/
+/frontend/.generated/
+/frontend/src/api/schema.d.ts
+/frontend/test-results/
+/frontend/harness/test-results/
+/frontend/playwright-report/
+/src/yakdong_rx/web/
+
+# 설치본 빌드 산출물(GitHub 윈도우 빌드에서만 생긴다)
+/packaging/build/
+/packaging/dist/
+/packaging/Output/
+/packaging/MicrosoftEdgeWebview2Setup.exe
+
 # 엑셀 임시 파일 (열려 있는 통합문서의 잠금 사본)
 ~$*.xlsx
 

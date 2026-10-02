@@ -1,0 +1,101 @@
+# 윈도우 설치본(setup.exe) 빌드 — ADR-002 1-1·6-2·6-3.
+# 순서가 곧 검사다: 화면 빌드 → PyInstaller → 산출 폴더 확인 → ISCC. 뒤집히면 빈 화면이 실린 설치본이 나온다.
+name: windows-build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 설치기 스크립트가 자료 폴더를 건드리지 않는지 먼저 본다(제거해도 처방 자료가 남아야 한다).
+      - name: Check installer script has no delete sections or data-folder constants
+        shell: python
+        run: |
+          import sys
+          banned = ("[uninstalldelete]", "[installdelete]", "[dirs]", "{localappdata}", "{userappdata}")
+          bad = []
+          with open("packaging/yakdong-rx.iss", encoding="utf-8-sig") as f:
+              for number, line in enumerate(f, 1):
+                  text = line.strip().lower()
+                  if text.startswith(";") or text.startswith("//"):
+                      continue
+                  bad += [f"{number}: {word}" for word in banned if word in text]
+          if bad:
+              sys.exit("installer script must not contain: " + ", ".join(bad))
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"
+
+      - uses: astral-sh/setup-uv@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Python dependencies (lock file must match)
+        run: uv sync --locked --extra dev --extra desktop --extra build
+
+      # 윈도우 분기 코드가 윈도우에서 시험되는 유일한 자리다.
+      - name: Test server
+        run: uv run python -m pytest -q
+
+      - name: Test and build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Bundle with PyInstaller
+        run: uv run pyinstaller packaging/yakdong-rx.spec --noconfirm --distpath packaging/dist --workpath packaging/build
+
+      - name: Check bundle contains schema, template and built screen
+        shell: python
+        run: |
+          import sys
+          from pathlib import Path
+          root = Path("packaging/dist/yakdong-rx")
+          need = ("yakdong_rx/resources/schema.sql", "yakdong_rx/resources/처방전.xlsx", "yakdong_rx/web/index.html")
+          found = {p.as_posix() for p in root.rglob("*") if p.is_file()}
+          missing = [n for n in need if not any(f.endswith("/" + n) for f in found)]
+          if not (root / "yakdong-rx.exe").is_file():
+              missing.append("yakdong-rx.exe")
+          if missing:
+              sys.exit("bundle is missing: " + ", ".join(missing))
+
+      - name: Download WebView2 bootstrapper and verify Microsoft signature
+        shell: pwsh
+        run: |
+          $out = "packaging/MicrosoftEdgeWebview2Setup.exe"
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile $out
+          $sig = Get-AuthenticodeSignature $out
+          # 서명자 주체의 칸을 하나씩 나눠 조직(O)이 정확히 Microsoft Corporation인지 본다(부분 일치 금지).
+          $fields = $sig.SignerCertificate.Subject -split ",\s*"
+          if ($sig.Status -ne "Valid" -or -not ($fields -ccontains "O=Microsoft Corporation")) {
+            throw "bootstrapper signature check failed: $($sig.Status) $($sig.SignerCertificate.Subject)"
+          }
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $version = uv run python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging/yakdong-rx.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: yakdong-rx-setup
+          path: packaging/Output/*.exe
+          if-no-files-found: error

@@ -1,0 +1,74 @@
+// 앱 껍데기가 화면들에 나눠 주는 상태 — 기동 사실·편집 상태 표시·토큰 실패. 001-N18 소유.
+//
+// - 기동 사실(`GET /api/common/boot`)은 껍데기가 한 번 읽는다. 새 DB 알림을 첫 화면에 보이는 것은
+//   처방전 화면(001-N7)이 `useBoot()`로 읽어서 한다.
+// - 편집 상태(사양서 2-9)는 처방전 화면이 `useEditStatus().set(...)`으로 알린다. 상단 띠가 그것을 보이고,
+//   창 다리에 "저장 안 한 편집 있음"을 알린다(ADR-002 7-4 set_dirty). 서버 응답 전에는 「저장됨」으로
+//   바꾸지 않는다(ADR-002 3-7) — 그 판단은 부르는 쪽 몫이다.
+import { useQuery } from "@tanstack/react-query";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+
+import { setDirty } from "@/api/bridge";
+import { api, onAuthFailure } from "@/api/client";
+import type { components } from "@/api/schema";
+
+export type BootInfo = components["schemas"]["BootInfo"];
+
+export type EditStatus =
+  | { kind: "none" } // 새 처방, 아무것도 안 넣음 — 표시 없음
+  | { kind: "dirty" } // 저장 안 한 편집 있음 — 「저장 전」
+  | { kind: "saved"; at: string }; // 저장됨 — 「저장됨 HH:MM」. 시각 문자열은 서버 응답에서 온다
+
+type Session = {
+  boot: BootInfo | undefined;
+  authFailed: boolean;
+  editStatus: EditStatus;
+  setEditStatus: (status: EditStatus) => void;
+};
+
+const SessionContext = createContext<Session | null>(null);
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [authFailed, setAuthFailed] = useState(false);
+  const [editStatus, setEditStatus] = useState<EditStatus>({ kind: "none" });
+
+  useEffect(() => onAuthFailure(() => setAuthFailed(true)), []);
+  useEffect(() => setDirty(editStatus.kind === "dirty"), [editStatus.kind]);
+
+  const bootQuery = useQuery({
+    queryKey: ["common", "boot"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/common/boot");
+      if (error !== undefined || data === undefined) throw new Error("boot");
+      return data;
+    },
+    staleTime: Infinity,
+    retry: false,
+  });
+
+  const value = useMemo<Session>(
+    () => ({ boot: bootQuery.data, authFailed, editStatus, setEditStatus }),
+    [bootQuery.data, authFailed, editStatus],
+  );
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+function useSession(): Session {
+  const session = useContext(SessionContext);
+  if (session === null) throw new Error("SessionProvider 밖에서 불렸습니다");
+  return session;
+}
+
+/** 기동 사실. 아직 못 받았으면 undefined. */
+export function useBoot(): BootInfo | undefined {
+  return useSession().boot;
+}
+
+export function useEditStatus(): { status: EditStatus; set: (status: EditStatus) => void } {
+  const session = useSession();
+  return { status: session.editStatus, set: session.setEditStatus };
+}
+
+export function useAuthFailed(): boolean {
+  return useSession().authFailed;
+}

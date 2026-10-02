@@ -41,12 +41,22 @@ React 화면을 띄운다(ADR-002).
 
 ## 명령
 
-전부 저장소 루트에서 실행한다.
+전부 저장소 루트에서 실행한다. 파이썬은 3.12 고정, Node는 24 LTS.
 
 ```bash
-uv sync --extra dev                    # 환경 구성
-.venv/bin/python -m pytest             # 테스트
+uv sync --extra dev                    # 파이썬 환경 (창까지 띄우려면 --extra desktop 추가)
+(cd frontend && npm ci)                # 화면 의존성 — 락 파일대로. package.json을 고치지 않는다
+.venv/bin/python -m pytest             # 서버 테스트
+(cd frontend && npm test)              # 화면 테스트 (typecheck·build도 타입 생성이 먼저 돈다)
+(cd frontend && npm run e2e)           # E2E — 화면을 빌드한 뒤 개발용 서버로 돈다
+(cd frontend && npm run test:ime)      # 한글 입력기 시험
+(cd frontend && npm run dev)           # 개발 실행 — 서버와 Vite를 함께 띄운다. 브라우저로 Vite 주소를 연다
+(cd frontend && npm run build)         # 화면 빌드 → src/yakdong_rx/web/
+uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — YAKDONG_RX_HOME으로 자료 폴더를 옮긴다
 ```
+
+생성 타입(`frontend/src/api/schema.d.ts`)은 커밋하지 않는다. `npm run gen:api`가 만든다.
+설치본 빌드는 GitHub 윈도우 빌드(`.github/workflows/windows-build.yml`)만 한다 — 로컬에서 PyInstaller·Inno Setup을 돌리지 않는다.
 
 ## 설계 규칙
 

@@ -1,0 +1,59 @@
+@import "tailwindcss";
+@import "./tokens.css";
+
+/*
+ * 글꼴은 설치본에 싣는다 — 앱은 인터넷 없이 돌고 CSP가 자기 출처만 허용한다(사양서 1-2).
+ * Gothic A1, SIL Open Font License 1.1 — 라이선스 전문은 public/licenses/GothicA1-OFL.txt
+ * (빌드 결과물 web/licenses/에 함께 실려 설치본에 들어간다).
+ * 원본 TTF를 woff2로 압축만 했다(글리프를 덜어내지 않았다).
+ */
+@font-face {
+  font-family: "Gothic A1";
+  font-weight: 400;
+  font-display: block;
+  src: url("../assets/fonts/GothicA1-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Gothic A1";
+  font-weight: 500;
+  font-display: block;
+  src: url("../assets/fonts/GothicA1-Medium.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Gothic A1";
+  font-weight: 700;
+  font-display: block;
+  src: url("../assets/fonts/GothicA1-Bold.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Gothic A1";
+  font-weight: 800;
+  font-display: block;
+  src: url("../assets/fonts/GothicA1-ExtraBold.woff2") format("woff2");
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    min-width: 1280px;
+  }
+  /* 포커스는 키보드에서만 보인다(사양서 2-1). 2px 테두리를 2px 띄워서. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
