@@ -288,7 +288,7 @@ flowchart TD
 | 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 완료 | — | nodes/001-N6.md |
 | 001-N13 | 조사 | 서브 | — | — | — | 완료 | — | docs/dev/research/desktop-packaging.md · nodes/001-N13.md |
 | 001-N14 | 조사 | 서브 | — | — | — | 완료 | — | docs/dev/research/frontend-toolchain.md · nodes/001-N14.md |
-| 001-N15 | 디자인 | 사용자 | — | — | — | 대기 | — | — |
+| 001-N15 | 디자인 | 사용자 | — | — | — | 진행 | 메인 | — |
 | 001-N16 | 설계 | 메인 | 001-N13·001-N14 | — | — | 완료 | — | docs/adr/ADR-002-desktop-shell-and-frontend.md · nodes/001-N16.md |
 | 001-N17 | 실행 | 메인 | — | — | — | 완료 | — | nodes/001-N17.md |
 | 001-N18 | 구현 | 서브 | 001-N15·001-N16·001-N17 | — | — | 대기 | — | — |
