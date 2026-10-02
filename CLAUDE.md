@@ -73,8 +73,8 @@ uv sync --extra dev                    # 환경 구성
   지금과 같을 때만 반영한다. 화면에 정규화·검증 규칙을 따로 두지 않는다.
 - **처방 저장에 낙관적 갱신을 쓰지 않는다.** 서버 응답이 오기 전에 저장된 것처럼 보이지 않는다.
 - **발행은 임시 파일에 완성한 뒤 덮지 않는 놓기(`export._place`)로만 쓴다.** 최종 이름에 직접 쓰지 않는다.
-- **설치기는 자료 폴더(`%LOCALAPPDATA%\yakdong-rx`)를 모른다.** 설치 스크립트에 지우는 절과 자료 폴더
-  계열 상수를 두지 않는다. Inno `AppId`와 단일 실행 뮤텍스 이름은 바꾸지 않는다.
+- **설치기는 자료 폴더(`%LOCALAPPDATA%\yakdong-rx`)를 모른다.** 설치 스크립트(`.iss`)에 `[UninstallDelete]`·
+  `[InstallDelete]`·`[Dirs]` 절을 두지 않고 `{localappdata}`·`{userappdata}`를 쓰지 않는다. Inno `AppId`와 단일 실행 뮤텍스 이름은 바꾸지 않는다.
 
 ## 윈도우·맥 분기
 
