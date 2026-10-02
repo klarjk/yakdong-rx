@@ -525,42 +525,26 @@ def remove_item(items: list[dict], index: int) -> list[dict]:
 
 # ====================================================================== 약종 프리셋
 #
-# 약종을 고르면 첩수·용량·포수가 프리셋 값으로 들어가고, 자동 추가 약재가 있으면 약재 목록에
-# 넣는다. 첩수를 계산하지 않는다 — 프리셋 값 그대로다.
+# 약종은 첩수·용량·포수만 채우는 템플릿이다. 약종을 고르면 세 칸이 프리셋 값으로 덮이고
+# **약재 목록은 건드리지 않는다.** 첩수를 계산하지 않는다 — 프리셋 값 그대로다.
 #
-# **약종을 다시 고를 때 앞 약종이 넣은 약재를 빼고 새 약종의 것을 넣어야 한다.** 서버가
-# 무상태라 "앱이 직전에 어느 행에 무엇을 넣었는가"를 폼 hidden 칸이 기억한다. 이것을 빠뜨리면
-# 앱이 자기가 넣은 행과 사람이 넣은 행을 구분하지 못해, 약종을 다시 고를 때마다 자동 추가
-# 약재가 쌓인다.
-
-#: 약종 추적 상태 — 화면이 hidden 칸으로 들고 다니다가 약종을 다시 고를 때 그대로 돌려보낸다.
-#: **저장 대상이 아니다.** 처방의 사실이 아니라 편집 중의 기억이다(ADR-001 §2-4).
-#:
-#: 원본의 4종 중 첩수·포수 제안값 둘은 첩수 자동 산정과 함께 사라졌다 — 프리셋은 사람이 고친
-#: 첩수를 보존할지 판정하지 않고 그대로 덮는다(약종을 고르는 것 자체가 사람의 선택이다).
-#: 대신 **돈수가 늘었다.** 원본은 자동 추가 돈수가 1로 고정이라 이름만 기억하면 됐지만,
-#: 공개판은 약종마다 돈수가 다르다. 행 번호·이름·돈수 셋 중 하나라도 빠지면 "사람이 손댄 행"과
-#: "앱이 넣은 그대로인 행"을 가를 수 없다(테스트가 셋 각각을 못박는다).
-KIND_STATE_FIELDS: tuple[str, ...] = ("auto_herb_row", "auto_herb_name", "auto_herb_don")
+# 원본의 약종별 자동 추가 약재(녹용)는 옮기지 않았다(원장님 결정 2026-10-02). 그것이 없으니
+# "앱이 넣은 행과 사람이 넣은 행을 가르는" 편집 중 추적 상태(원본의 hidden 칸)도 필요 없다 —
+# 약종을 몇 번 다시 골라도 세 칸을 덮을 뿐이라 누적될 것이 없다.
 
 
 @dataclass
 class KindApplied:
     """`apply_medicine_kind`의 반환값.
 
-    ``chub_count``·``dose_cc``·``po_count``와 약재 목록의 ``don``은 **입력칸으로 들어가는
-    문자열**이라 :func:`numfmt.format_exact`를 지난다 — 표시용 반올림을 쓰면 반재 8.75첩이
-    ``"8.8"``로 굳어 저장된다. ``None``은 "그 칸을 바꾸지 않는다"(약종을 알 수 없을 때)다.
-    ``auto_herb_*``는 다음 라운드의 hidden 칸이다.
+    ``chub_count``·``dose_cc``·``po_count``는 **입력칸으로 들어가는 문자열**이라
+    :func:`numfmt.format_exact`를 지난다 — 표시용 반올림을 쓰면 반재 8.75첩이 ``"8.8"``로
+    굳어 저장된다. ``None``은 "그 칸을 바꾸지 않는다"(약종을 알 수 없을 때)다.
     """
 
-    items: list[dict]
     chub_count: str | None
     dose_cc: str | None
     po_count: str | None
-    auto_herb_row: str
-    auto_herb_name: str
-    auto_herb_don: str
     warnings: list[str] = field(default_factory=list)
 
 
@@ -573,141 +557,23 @@ def _blank_item() -> dict:
     return {"herb_name": "", "processing": "", "don": "", "gram": ""}
 
 
-def _parse_row_index(raw, max_index: int) -> int | None:
-    """1-based 행 번호 문자열을 읽는다. 정수가 아니거나 ``[1, max_index]`` 밖이면 ``None``
-    (예외를 던지지 않는다)."""
-    value = parse_number(raw)
-    if value is None:
-        return None
-    index = int(value)
-    if index != value or index < 1 or index > max_index:
-        return None
-    return index
+def apply_medicine_kind(slot, kinds: Sequence[MedicineKind]) -> KindApplied:
+    """약종을 고르면 첩수·용량·포수를 그 프리셋 값으로 낸다. 예외를 던지지 않는다(모듈 규약).
 
+    ``slot``은 폼이 보낸 약종 슬롯 번호, ``kinds``는 요청 단위 스냅샷의 약종 5칸이다.
 
-def _match_auto_row(items: list[dict], prev: Mapping) -> int | None:
-    """``prev``가 가리키는 행이 앱이 넣은 값 **그대로**인지 본다.
+    사람이 먼저 넣은 첩수·용량·포수도 덮는다 — 약종을 고르는 것 자체가 사람의 선택이다.
 
-    **이름과 돈수 둘 다** 본다 — 이름만 보면 사람이 돈수를 고친 것을 앱이 되돌린다. 일치하면
-    그 1-based 행 번호를, 아니면(추적 없음·범위 밖·사람이 손댐) ``None``을 돌려준다.
+    슬롯이 없거나 이름이 빈 슬롯이면 세 칸을 ``None``(= 그 칸을 바꾸지 않는다)으로 두고
+    안내만 한다. 빈 문자열로 돌려주면 화면이 사람이 넣은 값을 지운다.
     """
-    index = _parse_row_index(prev.get("auto_herb_row"), len(items))
-    if index is None:
-        return None
-    auto_name = textnorm.clean(prev.get("auto_herb_name"))
-    auto_don = parse_number(prev.get("auto_herb_don"))
-    if not auto_name or auto_don is None:
-        return None
-    item = items[index - 1]
-    if textnorm.clean(item.get("herb_name")) == auto_name and parse_number(item.get("don")) == auto_don:
-        return index
-    return None
-
-
-def apply_medicine_kind(
-    items: list[dict],
-    slot,
-    kinds: Sequence[MedicineKind],
-    prev: Mapping,
-) -> KindApplied:
-    """약종을 고를 때의 판정을 전부 끝낸다. 예외를 던지지 않는다(모듈 규약).
-
-    ``slot``은 폼이 보낸 약종 슬롯 번호, ``kinds``는 요청 단위 스냅샷의 약종 5칸,
-    ``prev``는 :data:`KIND_STATE_FIELDS` hidden 칸이다.
-
-    1. **첩수·용량·포수** — 프리셋 값을 그대로 넣는다.
-    2. **자동 추가 약재** — 판정은 다섯 갈래다.
-
-       - 직전에 넣은 행이 그대로 있다 → 새 약종의 약재로 바꾸거나(이름·돈수), 새 약종에
-         자동 추가 약재가 없으면 그 행을 비운다. **뒤 행을 당기지 않는다** — 당기면 행 번호로
-         짚는 추적이 다음 라운드에서 어긋난다.
-       - 추적은 있는데 그 행이 바뀌었다(사람이 지우거나 고침) → 손대지 않고, 새 약종에 약재가
-         있으면 직접 넣으라고 안내한다. 추적값도 그대로 잇는다.
-       - 추적이 없고, 어느 약종의 자동 추가 약재든 이미 목록에 있다 → 사람이 넣은 것이므로
-         입양하지 않고 안내만 한다.
-       - 추적이 없고 목록에 없다 → 마지막 약재 다음 행에 넣고 추적을 시작한다.
-       - 30행이 가득 찼다 → 넣지 못했다고 안내한다(차단하지 않는다).
-
-    슬롯이 없거나 이름이 빈 슬롯이면 아무것도 바꾸지 않고 안내만 한다 — 첩수·용량·포수는
-    ``None``(= 그 칸을 바꾸지 않는다)이다. 빈 문자열로 돌려주면 화면이 사람이 넣은 값을
-    지운다.
-    """
-    items = [dict(item) for item in items]
-    warnings: list[str] = []
-    prev_row = str(prev.get("auto_herb_row") or "")
-    prev_name = str(prev.get("auto_herb_name") or "")
-    prev_don = str(prev.get("auto_herb_don") or "")
-
     kind = find_kind(kinds, slot)
     if kind is None:
         return KindApplied(
-            items=items, chub_count=None, dose_cc=None, po_count=None,
-            auto_herb_row=prev_row, auto_herb_name=prev_name, auto_herb_don=prev_don,
-            warnings=["약종을 알 수 없습니다."],
+            chub_count=None, dose_cc=None, po_count=None, warnings=["약종을 알 수 없습니다."]
         )
-
-    # ── 1. 첩수·용량·포수 — 프리셋 그대로 ───────────────────────────────────────
-    chub_text = numfmt.format_exact(kind.chub_count)
-    dose_text = numfmt.format_exact(kind.dose_cc)
-    po_text = numfmt.format_exact(kind.po_count)
-
-    # ── 2. 자동 추가 약재 ────────────────────────────────────────────────────────
-    required_name = textnorm.clean(kind.auto_herb_name)
-    required_don = numfmt.format_exact(kind.auto_herb_don)
-    matched_index = _match_auto_row(items, prev)
-    tracked_index = _parse_row_index(prev.get("auto_herb_row"), len(items))
-    new_row, new_name, new_don = prev_row, prev_name, prev_don
-
-    if matched_index is not None:
-        # 직전에 넣은 행이 그대로다.
-        if required_name:
-            items[matched_index - 1] = dict(
-                items[matched_index - 1], herb_name=required_name, don=required_don
-            )
-            new_name, new_don = required_name, required_don
-        else:
-            items[matched_index - 1] = _blank_item()
-            new_row, new_name, new_don = "", "", ""
-    elif tracked_index is not None:
-        # 추적은 있으나 그 행이 바뀌었다 — 사람이 손댄 행을 앱이 건드리지 않는다.
-        if required_name:
-            warnings.append(
-                f"자동으로 넣었던 약재 행이 바뀌어 {required_name}을(를) 넣지 않았습니다 "
-                "— 필요하면 직접 넣어 주세요."
-            )
-    elif required_name:
-        auto_names = {
-            textnorm.clean(other.auto_herb_name)
-            for other in kinds
-            if textnorm.clean(other.name) and textnorm.clean(other.auto_herb_name)
-        }
-        present = [
-            name for name in (textnorm.clean(item.get("herb_name")) for item in items)
-            if name in auto_names
-        ]
-        if present:
-            warnings.append(f"{present[0]}이(가) 이미 있어 자동으로 넣지 않았습니다.")
-        else:
-            last_row = 0
-            for i, item in enumerate(items, start=1):
-                if textnorm.clean(item.get("herb_name")):
-                    last_row = i
-            target = last_row + 1
-            if target > len(items):
-                warnings.append(
-                    f"약재 행이 가득 차 {required_name}을(를) 넣지 못했습니다 — 한 줄을 비워 주세요."
-                )
-            else:
-                items[target - 1] = dict(_blank_item(), herb_name=required_name, don=required_don)
-                new_row, new_name, new_don = str(target), required_name, required_don
-
     return KindApplied(
-        items=items,
-        chub_count=chub_text,
-        dose_cc=dose_text,
-        po_count=po_text,
-        auto_herb_row=new_row,
-        auto_herb_name=new_name,
-        auto_herb_don=new_don,
-        warnings=warnings,
+        chub_count=numfmt.format_exact(kind.chub_count),
+        dose_cc=numfmt.format_exact(kind.dose_cc),
+        po_count=numfmt.format_exact(kind.po_count),
     )

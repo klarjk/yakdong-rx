@@ -4,7 +4,7 @@
 
 1. 기본값 스냅샷으로 돌린 계산이 원본 식과 **정확히 같다**(원본 동일성).
 2. 계수·상수·환산은 설정 스냅샷에서 오고, 환산 1돈 `0`은 기본값으로 바뀌지 않는다.
-3. 약종을 다시 골라도 자동 추가 약재가 쌓이지 않는다(hidden 3필드 왕복).
+3. 약종은 첩수·용량·포수를 프리셋 값 그대로(반올림 없이) 채우고 약재 목록을 건드리지 않는다.
 
 계산 함수는 설정을 스스로 읽지 않으므로 스냅샷을 직접 만들어 넘긴다. 환자 정보는 전부
 가짜 값이다.
@@ -46,8 +46,8 @@ def _settings(**overrides) -> settings.Settings:
 def _kinds() -> list[settings.MedicineKind]:
     return [
         settings.MedicineKind(1, "한재", 20, 120, 42, "", 0),
-        settings.MedicineKind(2, "중대", 20, 120, 42, "녹용중대", 1),
-        settings.MedicineKind(3, "분골", 20, 120, 42, "녹용분골", 1.5),
+        settings.MedicineKind(2, "중대", 20, 120, 42, "", 0),
+        settings.MedicineKind(3, "분골", 22.5, 120, 47, "", 0),
         settings.MedicineKind(4, "반재", 8.75, 112.5, 21, "", 0),
         settings.MedicineKind(5, "", 0, 0, 0, "", 0),  # 이름이 빈 슬롯 = 없는 약종
     ]
@@ -57,30 +57,6 @@ def _base_form(**overrides):
     data = {"chub_count": "20", "dose_cc": "120", "po_count": "42", "don_to_gram": "4.0"}
     data.update(overrides)
     return data
-
-
-def _blank_row() -> dict:
-    return {"herb_name": "", "processing": "", "don": "", "gram": ""}
-
-
-def _blank_items(count: int = 6) -> list[dict]:
-    return [_blank_row() for _ in range(count)]
-
-
-def _herb_items(count: int = 6) -> list[dict]:
-    """첫 행에 사람이 넣은 약재 하나("황기")가 있는 목록."""
-    items = _blank_items(count)
-    items[0] = {"herb_name": "황기", "processing": "", "don": "4", "gram": ""}
-    return items
-
-
-def _next_prev(applied: rules.KindApplied) -> dict:
-    """반환된 추적 상태를 다음 라운드의 prev로 돌려보낸다(화면 hidden 칸의 왕복)."""
-    return {name: getattr(applied, name) for name in rules.KIND_STATE_FIELDS}
-
-
-def _count_name(items: list[dict], name: str) -> int:
-    return sum(1 for item in items if item["herb_name"] == name)
 
 
 # ── compute: 원본 동일성 ─────────────────────────────────────────────────────
@@ -749,7 +725,7 @@ def test_parse_amount_rejects_values_that_only_cross_the_cap_by_rounding():
 def test_apply_kind_fills_chub_dose_po_from_preset_through_format_exact():
     """프리셋 값이 입력칸 문자열로 들어간다 — 반올림하면 8.75가 "8.8"로 굳는다."""
     # Act
-    result = rules.apply_medicine_kind(_herb_items(), 4, _kinds(), {})
+    result = rules.apply_medicine_kind(4, _kinds())
 
     # Assert
     assert result.chub_count == "8.75"
@@ -761,389 +737,48 @@ def test_apply_kind_fills_chub_dose_po_from_preset_through_format_exact():
 
 def test_apply_kind_accepts_slot_given_as_form_string():
     # Act
-    result = rules.apply_medicine_kind(_herb_items(), "4", _kinds(), {})
+    result = rules.apply_medicine_kind("4", _kinds())
 
     # Assert
     assert result.chub_count == "8.75"
 
 
-def test_apply_kind_signature_takes_no_current_chub_so_preset_always_wins():
-    """사람이 넣은 기존 첩수를 받는 인자가 없다 — 어떤 prev를 넘겨도 프리셋이 반환된다."""
-    # Act
-    result = rules.apply_medicine_kind(
-        _herb_items(), 4, _kinds(), {"chub_count": "13", "dose_cc": "99", "po_count": "7"}
-    )
-
-    # Assert
-    assert (result.chub_count, result.dose_cc, result.po_count) == ("8.75", "112.5", "21")
-
-
 @pytest.mark.parametrize("slot", [5, 9, 0, "abc", "", None, "2.5"])
 def test_apply_kind_unknown_slot_changes_nothing_and_warns(slot):
-    """이름 빈 슬롯·없는 슬롯·숫자 아닌 값 → 안내 한 줄, 입력칸은 None(바꾸지 않음), 목록 불변."""
-    # Arrange
-    items = _herb_items()
-
+    """이름 빈 슬롯·없는 슬롯·숫자 아닌 값 → 안내 한 줄, 입력칸은 None(바꾸지 않음)."""
     # Act
-    result = rules.apply_medicine_kind(items, slot, _kinds(), {})
+    result = rules.apply_medicine_kind(slot, _kinds())
 
     # Assert
     assert result.warnings == ["약종을 알 수 없습니다."]
     assert result.chub_count is None
     assert result.dose_cc is None
     assert result.po_count is None
-    assert result.items == items
 
 
-def test_apply_kind_unknown_slot_keeps_existing_tracking():
-    """알 수 없는 약종이어도 직전 추적 상태를 지우지 않는다."""
-    # Arrange
-    first = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
+def test_apply_kind_has_no_herb_list_or_tracking_state():
+    """약종은 첩수·용량·포수만 채우는 템플릿이다 — 약재 목록을 받지도 돌려주지도 않는다.
 
-    # Act
-    result = rules.apply_medicine_kind(first.items, 5, _kinds(), _next_prev(first))
-
-    # Assert
-    assert _next_prev(result) == _next_prev(first)
-    assert result.items == first.items
-
-
-def test_apply_kind_does_not_mutate_the_input_items():
-    # Arrange
-    items = _herb_items()
-    snapshot = [dict(item) for item in items]
-
-    # Act
-    rules.apply_medicine_kind(items, 2, _kinds(), {})
-
-    # Assert
-    assert items == snapshot
-
-
-# ── apply_medicine_kind: 자동 추가 약재 ──────────────────────────────────────
-
-
-def test_apply_kind_inserts_auto_herb_after_last_herb_when_none_tracked_or_present():
-    """추적 없음 + 목록에 자동 약재 없음 → 마지막 약재 다음 행에 넣고 추적을 시작한다."""
-    # Act
-    result = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
-
-    # Assert
-    assert result.items[1] == {"herb_name": "녹용중대", "processing": "", "don": "1", "gram": ""}
-    assert result.auto_herb_row == "2"
-    assert result.auto_herb_name == "녹용중대"
-    assert result.auto_herb_don == "1"
-
-
-def test_apply_kind_inserts_after_the_last_herb_not_the_first_blank_row():
-    """중간에 빈 행이 있어도 마지막 약재 뒤에 넣는다."""
-    # Arrange
-    items = _blank_items(6)
-    items[0] = {"herb_name": "황기", "processing": "", "don": "4", "gram": ""}
-    items[3] = {"herb_name": "인삼", "processing": "", "don": "3", "gram": ""}
-
-    # Act
-    result = rules.apply_medicine_kind(items, 2, _kinds(), {})
-
-    # Assert
-    assert result.items[4]["herb_name"] == "녹용중대"
-    assert result.auto_herb_row == "5"
-    assert result.items[1]["herb_name"] == ""
-
-
-def test_apply_kind_writes_fractional_don_without_display_rounding():
-    """자동 약재 돈수 1.5도 `format_exact`를 지난다."""
-    # Act
-    result = rules.apply_medicine_kind(_herb_items(), 3, _kinds(), {})
-
-    # Assert
-    assert result.items[1]["don"] == "1.5"
-    assert result.auto_herb_don == "1.5"
-
-
-def test_apply_kind_without_auto_herb_does_nothing_to_the_list():
-    """자동 약재가 없는 약종은 추적 없을 때 목록을 건드리지 않는다."""
-    # Act
-    result = rules.apply_medicine_kind(_herb_items(), 1, _kinds(), {})
-
-    # Assert
-    assert result.items == _herb_items()
-    assert result.auto_herb_row == ""
-    assert result.auto_herb_name == ""
-    assert result.auto_herb_don == ""
-    assert result.warnings == []
-
-
-def test_apply_kind_does_not_adopt_hand_added_auto_herb_already_in_the_list():
-    """손으로 넣은 녹용은 입양하지 않는다 — 안내만 하고 추적도 시작하지 않는다."""
-    # Arrange
-    items = _blank_items(5)
-    items[2] = {"herb_name": "녹용분골", "processing": "", "don": "1.5", "gram": ""}
-
-    # Act
-    result = rules.apply_medicine_kind(items, 3, _kinds(), {})
-
-    # Assert
-    assert result.items == items
-    assert result.auto_herb_row == ""
-    assert result.auto_herb_name == ""
-    assert result.auto_herb_don == ""
-    assert result.warnings == ["녹용분골이(가) 이미 있어 자동으로 넣지 않았습니다."]
-
-
-def test_apply_kind_does_not_add_a_second_auto_herb_when_another_kinds_herb_is_present():
-    """손으로 넣은 것이 다른 약종의 자동 약재여도 겹쳐 넣지 않는다."""
-    # Arrange
-    items = _blank_items(5)
-    items[0] = {"herb_name": "녹용중대", "processing": "", "don": "1", "gram": ""}
-
-    # Act
-    result = rules.apply_medicine_kind(items, 3, _kinds(), {})
-
-    # Assert
-    assert result.items == items
-    assert any("이미 있어" in w for w in result.warnings)
-
-
-def test_apply_kind_warns_without_blocking_when_the_grid_is_full():
-    """행이 가득 차면 넣지 못했다고 안내만 한다(예외·차단 없음)."""
-    # Arrange
-    items = [
-        {"herb_name": f"herb{i}", "processing": "", "don": "1", "gram": ""} for i in range(3)
-    ]
-
-    # Act
-    result = rules.apply_medicine_kind(items, 2, _kinds(), {})
-
-    # Assert
-    assert result.items == items
-    assert result.auto_herb_row == ""
-    assert any("가득 차" in w for w in result.warnings)
-    assert result.chub_count == "20"  # 프리셋은 그대로 들어간다
-
-
-def test_apply_kind_full_thirty_row_grid_warns():
-    """실제 서식의 30행이 전부 찬 경우."""
-    # Arrange
-    items = [
-        {"herb_name": f"약{i}", "processing": "", "don": "1", "gram": ""}
-        for i in range(ITEM_ROW_COUNT)
-    ]
-
-    # Act
-    result = rules.apply_medicine_kind(items, 2, _kinds(), {})
-
-    # Assert
-    assert result.items == items
-    assert any("가득 차" in w for w in result.warnings)
-
-
-# ── apply_medicine_kind: 누적 방지(핵심 함정) ────────────────────────────────
-
-
-def test_reselecting_the_same_kind_three_times_keeps_exactly_one_auto_row():
-    """반환된 추적 상태를 prev로 돌려보내면 같은 약종을 몇 번 골라도 행이 하나뿐이다."""
-    # Arrange
-    items = _herb_items()
-    prev: dict = {}
-
-    # Act
-    for _ in range(3):
-        applied = rules.apply_medicine_kind(items, 2, _kinds(), prev)
-        items, prev = applied.items, _next_prev(applied)
-
-    # Assert
-    assert _count_name(items, "녹용중대") == 1
-    assert sum(1 for item in items if item["herb_name"]) == 2
-    assert items[1] == {"herb_name": "녹용중대", "processing": "", "don": "1", "gram": ""}
-    assert prev["auto_herb_row"] == "2"
-
-
-def test_switching_between_auto_herb_kinds_relabels_the_same_row_including_don():
-    """돈수가 다른 약종 간 전환 — 녹용중대 1돈 → 녹용분골 1.5돈, 행은 그대로 하나."""
-    # Arrange
-    first = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
-
-    # Act
-    second = rules.apply_medicine_kind(first.items, 3, _kinds(), _next_prev(first))
-
-    # Assert
-    assert second.items[1] == {"herb_name": "녹용분골", "processing": "", "don": "1.5", "gram": ""}
-    assert _count_name(second.items, "녹용중대") == 0
-    assert sum(1 for item in second.items if item["herb_name"]) == 2
-    assert second.auto_herb_row == "2"
-    assert second.auto_herb_name == "녹용분골"
-    assert second.auto_herb_don == "1.5"
-    assert second.warnings == []
-
-
-def test_switching_back_and_forth_does_not_accumulate_rows():
-    """중대 → 분골 → 중대 → 분골을 오가도 약재 행은 계속 둘(황기 + 자동 약재)이다."""
-    # Arrange
-    items = _herb_items()
-    prev: dict = {}
-
-    # Act
-    for slot in (2, 3, 2, 3, 3, 2):
-        applied = rules.apply_medicine_kind(items, slot, _kinds(), prev)
-        items, prev = applied.items, _next_prev(applied)
-        # Assert — 매 라운드
-        assert sum(1 for item in items if item["herb_name"]) == 2
-        assert applied.warnings == []
-
-
-def test_switching_to_kind_without_auto_herb_blanks_the_row_without_pulling_rows_up():
-    """자동 약재 없는 약종으로 바꾸면 그 행이 비고 뒤 행이 당겨지지 않는다."""
-    # Arrange — 2번 행에 자동 녹용, 3번 행에 사람이 넣은 약재
-    first = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
-    items = [dict(item) for item in first.items]
-    items[2] = {"herb_name": "인삼", "processing": "", "don": "3", "gram": ""}
-
-    # Act
-    result = rules.apply_medicine_kind(items, 1, _kinds(), _next_prev(first))
-
-    # Assert
-    assert result.items[1] == _blank_row()
-    assert result.items[2]["herb_name"] == "인삼"
-    assert result.auto_herb_row == ""
-    assert result.auto_herb_name == ""
-    assert result.auto_herb_don == ""
-
-
-def test_after_blanking_a_later_auto_herb_kind_inserts_again_without_leftovers():
-    """한재로 비운 뒤 다시 중대를 고르면 행이 하나만 생긴다."""
-    # Arrange
-    first = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
-    cleared = rules.apply_medicine_kind(first.items, 1, _kinds(), _next_prev(first))
-
-    # Act
-    again = rules.apply_medicine_kind(cleared.items, 2, _kinds(), _next_prev(cleared))
-
-    # Assert
-    assert _count_name(again.items, "녹용중대") == 1
-    assert sum(1 for item in again.items if item["herb_name"]) == 2
-
-
-def test_hand_edited_don_on_the_auto_row_is_left_alone_with_notice():
-    """사람이 돈수를 2로 고친 자동 행은 다시 골라도(이름이 같아도) 건드리지 않고 안내한다."""
-    # Arrange
-    first = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
-    edited = [dict(item) for item in first.items]
-    edited[1]["don"] = "2"
-
-    # Act
-    result = rules.apply_medicine_kind(edited, 3, _kinds(), _next_prev(first))
-
-    # Assert
-    assert result.items[1] == {"herb_name": "녹용중대", "processing": "", "don": "2", "gram": ""}
-    assert _count_name(result.items, "녹용분골") == 0
-    assert any("녹용분골" in w and "넣지 않았습니다" in w for w in result.warnings)
-    # 추적값은 그대로 잇는다
-    assert _next_prev(result) == _next_prev(first)
-
-
-def test_hand_edited_don_is_left_alone_even_when_reselecting_the_same_kind():
-    # Arrange
-    first = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
-    edited = [dict(item) for item in first.items]
-    edited[1]["don"] = "2"
-
-    # Act
-    result = rules.apply_medicine_kind(edited, 2, _kinds(), _next_prev(first))
-
-    # Assert
-    assert result.items[1]["don"] == "2"
-    assert _count_name(result.items, "녹용중대") == 1
-    assert result.warnings != []
-
-
-def test_hand_edited_name_on_the_auto_row_is_left_alone():
-    """이름을 고친 행도 앱이 넣은 그대로가 아니다."""
-    # Arrange
-    first = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
-    edited = [dict(item) for item in first.items]
-    edited[1]["herb_name"] = "인삼"
-
-    # Act
-    result = rules.apply_medicine_kind(edited, 3, _kinds(), _next_prev(first))
-
-    # Assert
-    assert result.items[1]["herb_name"] == "인삼"
-    assert result.items[1]["don"] == "1"
-
-
-def test_hand_edited_row_is_left_untouched_silently_when_new_kind_needs_no_auto_herb():
-    """손댄 행이 있어도 새 약종에 자동 약재가 없으면 아무 일도 하지 않고 안내도 없다."""
-    # Arrange
-    first = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
-    edited = [dict(item) for item in first.items]
-    edited[1]["don"] = "2"
-
-    # Act
-    result = rules.apply_medicine_kind(edited, 1, _kinds(), _next_prev(first))
-
-    # Assert
-    assert result.items[1] == {"herb_name": "녹용중대", "processing": "", "don": "2", "gram": ""}
-    assert result.warnings == []
-
-
-# ── hidden 3필드의 필요성 ────────────────────────────────────────────────────
-
-
-@pytest.mark.parametrize("missing", rules.KIND_STATE_FIELDS)
-def test_dropping_any_one_tracking_field_breaks_the_relabel(missing):
-    """세 필드 중 하나라도 빠지면 앱이 넣은 행을 알아보지 못한다.
-
-    같은 약종을 다시 골라도 행이 늘지는 않지만(이미 있다는 안내), 다른 약종으로 바꿀 때
-    그 행을 갈아 끼우지 못해 옛 약재가 남는다. 세 필드가 모두 있어야 행이 갈린다.
+    원장님 결정(2026-10-02)으로 자동 추가 약재와 그 추적 상태(hidden 칸)를 없앴다.
     """
-    # Arrange
-    first = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), {})
-    full_prev = _next_prev(first)
-    partial_prev = {k: v for k, v in full_prev.items() if k != missing}
-
     # Act
-    with_all = rules.apply_medicine_kind(first.items, 3, _kinds(), full_prev)
-    with_partial = rules.apply_medicine_kind(first.items, 3, _kinds(), partial_prev)
-
-    # Assert — 세 필드 모두: 같은 행이 분골로 바뀐다
-    assert with_all.items[1]["herb_name"] == "녹용분골"
-    assert with_all.warnings == []
-    # 하나 빠짐: 행이 갈리지 않고 안내가 나온다(새 행이 생기지도 않는다)
-    assert with_partial.items[1]["herb_name"] == "녹용중대"
-    assert with_partial.items[1]["don"] == "1"
-    assert with_partial.warnings != []
-    assert sum(1 for item in with_partial.items if item["herb_name"]) == 2
-
-
-def test_all_three_tracking_fields_present_means_no_accumulation_across_rounds():
-    """세 필드를 모두 왕복시키면 몇 번을 골라도 누적이 없다(반례 쪽은 위 테스트)."""
-    # Arrange
-    items, prev = _herb_items(), {}
-
-    # Act
-    for slot in (2, 2, 3, 3, 2):
-        applied = rules.apply_medicine_kind(items, slot, _kinds(), prev)
-        items, prev = applied.items, _next_prev(applied)
+    result = rules.apply_medicine_kind(2, _kinds())
 
     # Assert
-    assert set(prev) == set(rules.KIND_STATE_FIELDS)
-    assert sum(1 for item in items if item["herb_name"]) == 2
-    assert all(prev.values())
+    assert set(vars(result)) == {"chub_count", "dose_cc", "po_count", "warnings"}
+    assert not hasattr(rules, "KIND_STATE_FIELDS")
 
 
-def test_tracking_row_out_of_range_is_ignored_without_raising():
-    """위조·손상된 추적값(범위 밖·숫자 아님)이 와도 예외 없이 처리한다."""
-    # Arrange
-    for row in ("99", "0", "-1", "abc", "1.5"):
-        prev = {"auto_herb_row": row, "auto_herb_name": "녹용중대", "auto_herb_don": "1"}
+def test_reselecting_kinds_only_overwrites_the_three_fields():
+    """몇 번을 다시 골라도 매번 그 약종의 세 값이 나올 뿐 누적될 것이 없다."""
+    # Act
+    results = [rules.apply_medicine_kind(slot, _kinds()) for slot in (2, 4, 2, 2, 4)]
 
-        # Act
-        result = rules.apply_medicine_kind(_herb_items(), 2, _kinds(), prev)
-
-        # Assert — 범위 밖 추적은 "추적 없음"과 같게 다룬다
-        assert result.items[1]["herb_name"] == "녹용중대", row
-        assert result.auto_herb_row == "2", row
+    # Assert
+    assert [(r.chub_count, r.dose_cc, r.po_count) for r in results] == [
+        ("20", "120", "42"), ("8.75", "112.5", "21"), ("20", "120", "42"),
+        ("20", "120", "42"), ("8.75", "112.5", "21"),
+    ]
 
 
 def test_second_liquid_line_keeps_the_original_term_order_with_fractional_dose():
