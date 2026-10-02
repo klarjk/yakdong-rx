@@ -281,7 +281,7 @@ flowchart TD
 | 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app,templating,shell,routes_common,sheetmap}.py · routes_{patient,settings,formula,rx}.py(빈 선언) · templates/base.html | 완료 | — | nodes/001-N3.md |
 | 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,numfmt,textnorm}.py | 완료 | — | node/001-n4 · nodes/001-N4.md(워크트리 안) |
 | 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · src/yakdong_rx/resources/처방전.xlsx | 완료 | — | node/001-n5 · nodes/001-N5.md(워크트리 안) |
-| 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 대기 | — | — |
+| 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 진행 | 메인 | — |
 | 001-N13 | 조사 | 서브 | — | — | — | 완료 | — | docs/dev/research/desktop-packaging.md · nodes/001-N13.md |
 | 001-N14 | 조사 | 서브 | — | — | — | 완료 | — | docs/dev/research/frontend-toolchain.md · nodes/001-N14.md |
 | 001-N15 | 디자인 | 사용자 | — | — | — | 대기 | — | — |
