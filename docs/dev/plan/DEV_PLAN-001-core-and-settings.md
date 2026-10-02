@@ -276,7 +276,7 @@ flowchart TD
 | 001-N2 | 설계 | 메인 | 001-N1 | — | — | 완료 | — | docs/adr/ADR-001-portable-core.md · nodes/001-N2.md |
 | 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app,templating,shell,routes_common,sheetmap}.py · routes_{patient,settings,formula,rx}.py(빈 선언) · templates/base.html | 완료 | — | nodes/001-N3.md |
 | 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,numfmt,textnorm}.py | 진행 | tmux dev-yakdong-rx-001n4 · /Users/klar/Projects/yakdong-rx-nodes/001-n4 | — |
-| 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · resources/처방전.xlsx | 진행 | tmux dev-yakdong-rx-001n5 · /Users/klar/Projects/yakdong-rx-nodes/001-n5 | — |
+| 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · src/yakdong_rx/resources/처방전.xlsx | 진행 | tmux dev-yakdong-rx-001n5 · /Users/klar/Projects/yakdong-rx-nodes/001-n5 | — |
 | 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 대기 | — | — |
 | 001-N13 | 조사 | 서브 | — | — | — | 진행 | 서브에이전트(researcher) | — |
 | 001-N14 | 조사 | 서브 | — | — | — | 진행 | 서브에이전트(researcher) | — |
