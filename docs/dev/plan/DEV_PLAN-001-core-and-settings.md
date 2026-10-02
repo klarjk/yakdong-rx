@@ -291,7 +291,7 @@ flowchart TD
 | 001-N15 | 디자인 | 사용자 | — | — | — | 완료 | — | docs/design/DESIGN-SPEC.md · nodes/001-N15.md |
 | 001-N16 | 설계 | 메인 | 001-N13·001-N14 | — | — | 완료 | — | docs/adr/ADR-002-desktop-shell-and-frontend.md · nodes/001-N16.md |
 | 001-N17 | 실행 | 메인 | — | — | — | 완료 | — | nodes/001-N17.md |
-| 001-N18 | 구현 | 서브 | 001-N15·001-N16·001-N17 | — | — | 대기 | — | — |
+| 001-N18 | 구현 | 서브 | 001-N15·001-N16·001-N17 | — | — | 진행 | 메인 | — |
 | 001-N19 | 연구 | 사용자 | 001-N18 | — | — | 대기 | — | — |
 | 001-N7 | 구현 | 서브 | 001-N6·001-N18 | — | — | 대기 | — | — |
 | 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · frontend/src/features/patients/** | 대기 | — | — |
