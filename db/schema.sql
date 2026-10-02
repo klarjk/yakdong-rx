@@ -222,9 +222,7 @@ CREATE TABLE IF NOT EXISTS medicine_kind (
     name           TEXT    NOT NULL DEFAULT '',
     chub_count     REAL    NOT NULL DEFAULT 0,
     dose_cc        REAL    NOT NULL DEFAULT 0,
-    po_count       INTEGER NOT NULL DEFAULT 0,
-    auto_herb_name TEXT    NOT NULL DEFAULT '',
-    auto_herb_don  REAL    NOT NULL DEFAULT 0
+    po_count       INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_pres_patient    ON prescription(patient_no, patient_name);

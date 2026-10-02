@@ -69,15 +69,13 @@ class Settings:
 
 @dataclass(frozen=True)
 class MedicineKind:
-    """약종 슬롯 한 칸. 첩수·용량·포수·자동 추가 약재를 **고정값으로** 정하는 프리셋이다."""
+    """약종 슬롯 한 칸. 첩수·용량·포수를 **고정값으로** 정하는 프리셋이다. 약재 목록은 건드리지 않는다."""
 
     slot: int
     name: str
     chub_count: float
     dose_cc: float
     po_count: int
-    auto_herb_name: str
-    auto_herb_don: float
 
 
 @dataclass(frozen=True)
@@ -144,7 +142,7 @@ def medicine_kinds(conn: sqlite3.Connection) -> tuple[MedicineKind, ...]:
     설정 화면은 빈 칸도 보여야 채울 수 있다.
     """
     rows = conn.execute(
-        "SELECT slot, name, chub_count, dose_cc, po_count, auto_herb_name, auto_herb_don "
+        "SELECT slot, name, chub_count, dose_cc, po_count "
         "FROM medicine_kind ORDER BY slot"
     ).fetchall()
     return tuple(
@@ -154,8 +152,6 @@ def medicine_kinds(conn: sqlite3.Connection) -> tuple[MedicineKind, ...]:
             chub_count=row["chub_count"],
             dose_cc=row["dose_cc"],
             po_count=row["po_count"],
-            auto_herb_name=row["auto_herb_name"],
-            auto_herb_don=row["auto_herb_don"],
         )
         for row in rows
     )

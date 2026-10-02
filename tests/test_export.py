@@ -1,6 +1,4 @@
 """처방전 발행(export) 테스트 — 발행물 zip을 열어 lxml로 좌표별 대조한다."""
-import _textnorm_stand_in  # noqa: F401 — 001-N4 합류 때 삭제
-
 import unicodedata
 import zipfile
 from pathlib import Path

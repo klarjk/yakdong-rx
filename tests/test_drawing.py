@@ -1,6 +1,4 @@
 """도형 파트 공용 접근(drawing) 테스트 — 판독 키 일치와 XML 파서 안전."""
-import _textnorm_stand_in  # noqa: F401 — 001-N4 합류 때 삭제
-
 import unicodedata
 import zipfile
 from pathlib import Path

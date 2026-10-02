@@ -45,11 +45,11 @@ def _settings(**overrides) -> settings.Settings:
 
 def _kinds() -> list[settings.MedicineKind]:
     return [
-        settings.MedicineKind(1, "한재", 20, 120, 42, "", 0),
-        settings.MedicineKind(2, "중대", 20, 120, 42, "", 0),
-        settings.MedicineKind(3, "분골", 22.5, 120, 47, "", 0),
-        settings.MedicineKind(4, "반재", 8.75, 112.5, 21, "", 0),
-        settings.MedicineKind(5, "", 0, 0, 0, "", 0),  # 이름이 빈 슬롯 = 없는 약종
+        settings.MedicineKind(1, "한재", 20, 120, 42),
+        settings.MedicineKind(2, "중대", 20, 120, 42),
+        settings.MedicineKind(3, "분골", 22.5, 120, 47),
+        settings.MedicineKind(4, "반재", 8.75, 112.5, 21),
+        settings.MedicineKind(5, "", 0, 0, 0),  # 이름이 빈 슬롯 = 없는 약종
     ]
 
 
