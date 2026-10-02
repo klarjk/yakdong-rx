@@ -279,7 +279,7 @@ flowchart TD
 | 001-N1 | 조사 | 서브 | — | — | — | 완료 | — | nodes/001-N1.md |
 | 001-N2 | 설계 | 메인 | 001-N1 | — | — | 완료 | — | docs/adr/ADR-001-portable-core.md · nodes/001-N2.md |
 | 001-N3 | 구현 | 서브 | 001-N2 | — | db/schema.sql · src/yakdong_rx/{db,config,settings,backup,app,templating,shell,routes_common,sheetmap}.py · routes_{patient,settings,formula,rx}.py(빈 선언) · templates/base.html | 완료 | — | nodes/001-N3.md |
-| 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,numfmt,textnorm}.py | 진행 | tmux dev-yakdong-rx-001n4 · /Users/klar/Projects/yakdong-rx-nodes/001-n4 | 1차 완료 73b572e(node/001-n4) → 자동 추가 약재 폐기 재작업 중 |
+| 001-N4 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{rules,herbs,numfmt,textnorm}.py | 완료 | — | node/001-n4 · nodes/001-N4.md(워크트리 안) |
 | 001-N5 | 구현 | 서브 | 001-N3 | — | src/yakdong_rx/{export,drawing}.py · src/yakdong_rx/resources/처방전.xlsx | 완료 | — | node/001-n5 · nodes/001-N5.md(워크트리 안) |
 | 001-N6 | 실행 | 메인 | 001-N4·001-N5 | — | — | 대기 | — | — |
 | 001-N13 | 조사 | 서브 | — | — | — | 완료 | — | docs/dev/research/desktop-packaging.md · nodes/001-N13.md |
@@ -340,9 +340,12 @@ flowchart TD
   어긋나므로 이식하면서 하나로 합친다 — 옮겨 온 뒤 고치지 않는다.
 - **001-N6 (합류)** — `node/001-n4`·`node/001-n5`를 머지한 뒤 셋을 치운다. ① N5의 임시
   정규화 대역(`tests/_textnorm_stand_in.py`)과 그것을 부르는 테스트의 import 두 곳을 지운다
-  (`nodes/001-N5.md` 체크리스트) ② 설정 저장(001-N3 산출)에 남은 약종 자동 추가 약재 칸을
-  걷어낸다(N4 재작업 보고의 발견 사항) ③ 위 「001-N5 (발행)」 문단을 머지돼 들어온
-  `nodes/001-N5.md`로 옮긴다 — 노드 파일이 브랜치에만 있어 머지 전에 옮기면 충돌한다.
+  (`nodes/001-N5.md` 체크리스트) ② 001-N3 산출에 남은 약종 자동 추가 약재를 걷어낸다 —
+  `settings.py`의 약종 자료형 두 칸과 그 조회·생성·독스트링, `db/schema.sql`의 약종 표 두
+  컬럼(정확한 행은 `nodes/001-N4.md` 발견 사항) ③ 위 「001-N4 (계산)」·「001-N5 (발행)」
+  문단을 머지돼 들어온 각 노드 파일로 옮긴다 — 노드 파일이 브랜치에만 있어 머지 전에
+  옮기면 충돌한다. ADR-001 §2-4·`nodes/001-N1.md` §5-1의 자동 추가 약재 서술은 고치지
+  않는다 — ADR-001 Status 줄에 "자동 추가 약재 폐기(2026-10-02)" 한 줄만 단다.
 - **001-N9 (설정 화면)** — 설정 화면이 담을 것 전부다(다른 절에 흩어진 것을 모은다).
 
   | 항목 | 비고 |
@@ -433,6 +436,8 @@ flowchart TD
   이어 붙이는 것이 목적이다. 이미 있으면 `-2`·`-3`을 붙이고, 같은 처방을 다시 발행해도 새
   파일을 만든다(덮어쓰기 경로 없음). 이름·차트번호의 경로 문자는 `_`로 바꾼다. 이 노드는
   형식 문자열을 받아 파일 이름을 만드는 함수와 기본값을 갖고, 설정 칸은 001-N9가 단다.
+  **약종 추적 hidden 칸을 만들지 않는다** — 자동 추가 약재를 폐기해 기억할 상태가 없다
+  (ADR-001·`nodes/001-N1.md`의 hidden 4종 서술은 옛 전제다, `nodes/001-N4.md` 판정 1).
 - **001-N4·001-N5 약속** — `textnorm.nfc(value) -> str`(NFC만, 공백 자르기 없음)을 N4가
   공개 함수로 유지하고 N5의 발행·도형 모듈이 그것을 import한다. N5 워크트리 테스트의 임시
   대역은 001-N6 합류 때 지운다.
