@@ -298,7 +298,7 @@ flowchart TD
 | 001-N19 | 연구 | 사용자 | 001-N18 | — | — | 완료 | — | nodes/001-N19.md |
 | 001-N7 | 구현 | 서브 | 001-N6·001-N18 | — | — | 완료 | 메인 | nodes/001-N7.md |
 | 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · frontend/src/features/patients/** | 완료 | dev-yakdong-rx-001n8 · /Users/klar/Projects/yakdong-rx-nodes/001-n8 | nodes/001-N8.md · node/001-n8 |
-| 001-N9 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{routes_settings,settings,db,publish}.py · src/yakdong_rx/resources/schema.sql · routes_rx.py의 발행 호출 한 줄 · frontend/src/features/settings/** | 진행 | dev-yakdong-rx-001n9 · /Users/klar/Projects/yakdong-rx-nodes/001-n9 | — |
+| 001-N9 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{routes_settings,settings,db,publish}.py · src/yakdong_rx/resources/schema.sql · routes_rx.py의 발행 호출 한 줄 · frontend/src/features/settings/** | 완료 | dev-yakdong-rx-001n9 · /Users/klar/Projects/yakdong-rx-nodes/001-n9 | nodes/001-N9.md · node/001-n9 |
 | 001-N10 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{formulary,userformula,routes_formula}.py · frontend/src/features/formula/** | 완료 | dev-yakdong-rx-001n10 · /Users/klar/Projects/yakdong-rx-nodes/001-n10 | nodes/001-N10.md · node/001-n10 |
 | 001-N11 | 실행 | 메인 | 001-N8·001-N9·001-N10 | — | — | 대기 | — | — |
 | 001-N20 | 실행 | 메인 | 001-N11·001-N19 | — | — | 대기 | — | — |
@@ -350,7 +350,8 @@ flowchart TD
   **부트 설정 항목(원장님 결정 2026-10-04).** DB 위치는 읽기 전용 표시(바꾸면 빈 DB가 생겨 기동이 막힌다).
   포트도 읽기 전용 표시("자동 — 빈 포트를 매번 고름") — 기본이 빈 포트 자동 선택이라 겹침이 없고, 정한 포트가
   막히면 앱이 안 떠 화면에서 되돌릴 수 없다(ADR-002 4-2). 백업 폴더·보존 개수·서식·발행 폴더는 편집 + 앱
-  기본값으로 되돌리기.
+  기본값으로 되돌리기. 경로 칸은 네트워크 공유 경로(`\\host\share`)를 **허용**한다(원장님 결정 2026-10-04 — 원내 NAS에
+  발행물을 모으는 병원용).
 - **001-N12 (육안 대조)** — 같은 입력으로 원본과 공개판이 만든 발행물을 원장님이 눈으로
   맞춰 본다. 사람만 할 수 있는 확인이라 노드로 세운다. **공개판 쪽은 001-N20의 설치본을
   윈도우 PC에 깔아서 발행한다** — 맥 개발판 발행물로 갈음하지 않는다. ADR-001 Status의
@@ -380,6 +381,11 @@ flowchart TD
   `PrescriptionDraft`는 동결됐다. 진행 중 공유 파일 수정 보고가 두 번째로 나오면 남은 노드를 직렬로 바꾼다.
 - **001-N11 (합류·E2E)** — E2E는 맥에서 개발용 서버에 대해 Playwright로 돈다. 설치본 위의
   확인은 001-N19·001-N12가 사람 손으로 한다. 병렬/직렬 판정은 ADR-002의 기준으로 한다.
+  머지 순서 제안: node/001-n8 → node/001-n10 → node/001-n9(스키마 v2·`routes_rx.py` 한 줄을 가진 쪽을 마지막에).
+  각 워크트리에 노드 전용 `.venv`·`frontend/node_modules`가 있다 — 제거 전에 지운다. 자기 시험
+  `frontend/e2e/{patients,formula,settings}.spec.ts`는 작성만 됐고 여기서 처음 돈다.
+  **머지 뒤 덜어내기:** 위 001-N9 지시 문단과 「001-N7·001-N8·001-N9·001-N10 약속」 문단을 `nodes/001-N9.md`로
+  옮긴다(노드 파일이 브랜치에 있어 회수 때 옮기면 머지가 부딪힌다).
 - **001-N20 (실행 — 릴리스 설치본)** — 합류된 메인에서 GitHub 빌드로 설치본을 만들고 판
   태그를 붙인다. **GitHub에 릴리스를 공개하는 것은 원장님 승인 뒤에만 한다.** 첫 실행
   경고 넘기는 법을 적은 설치 안내문(README의 한 절)을 함께 낸다.
@@ -404,8 +410,9 @@ flowchart TD
       가능성이 크지만 PDF는 실제 인쇄물 렌더일 수 있어, **내용에 병원 고유 정보·환자
       데이터가 없는지 확인하기 전에는 옮기지 않는다.** 001-N1이 열지 않고 남겨 뒀다.
 <!-- 2026-10-02 닫힌 항목 1건 제거 (로그 회전 — ADR-002 6-4가 1MB×3 회전으로 닫음) -->
-- [ ] 설정 화면의 경로 항목을 앱 기본값으로 되돌릴 통로가 없다(001-N3 발견). 001-N9
-      범위에서 함께 본다.
+<!-- 2026-10-04 닫힌 항목 1건 제거 (경로 기본값 되돌리기 — 001-N9 「앱 기본값으로」) -->
+- [ ] 부트 설정(`settings.json`) 읽기·쓰기를 `config.py` 공개 함수로 모은다 — 지금 `settings.py`가 `config._load_boot_settings`를 직접 부른다 (001-N9 코드 리뷰 C5)
+- [ ] 설정 화면 경로 칸의 「찾아보기」(폴더 고르기 창) — pywebview 창 다리(`desktop.py`·`api/bridge.ts`)가 필요 (001-N9 발견, 사양서 3-4)
 <!-- 2026-10-02 개편: 스키마 파일 패키징 항목은 001-N16(ADR-002 6번)으로 당겨 왔다 -->
 - [ ] ADR-002 Status에 001-N18 이탈 셋을 한 줄씩 단다(CSP `'unsafe-eval'`·IE 폴백 방어·TS 5.9.3) — `nodes/001-N18.md`.
 - [ ] 설치본 SHA256·빌드 증명(attestation)을 산출물에 더한다 — 001-N20 릴리스 전(001-N18 보안 리뷰 유보).
@@ -445,6 +452,8 @@ flowchart TD
 - [ ] 저장 요청이 pydantic 문턱(칸 1,000자·약재 100줄·태그 정원)을 넘으면 사유 없는 "저장하지 못했습니다"만 보인다 — 서버 문장으로 바꿀지 (001-N7 리뷰 C3)
 - [ ] 지운 처방을 처방전 화면에 열어 둔 채 되돌리기 화면에서 되살리면 편집기의 "지운 처방" 표시가 남는다 — 지운 처방을 여는 경로가 생길 때 함께 (001-N7 리뷰 C5)
 - [ ] 저장 응답의 판 불일치 갈래 화면 테스트 · 저장 뒤 약재 후보 질의가 줄 수만큼 한꺼번에 다시 나가는 것 (001-N7 리뷰 C7)
+- [ ] 윈도우에서 `settings.json` 교체(`os.replace`)가 백신·다른 읽기와 부딪히면 500 — 001-N12 윈도우 실측 뒤 재시도를 넣을지 (001-N9 보안 리뷰 M2)
+- [ ] 사용자가 지정한 서식 xlsx의 압축 해제 크기를 보지 않는다(`export.py`) (001-N9 보안 리뷰 참고)
 - [ ] 처방 서식 찾기에 SQL `LIMIT`이 없다 — 기본 서식을 대량 적재할 때 다시 본다 (001-N10 유보)
 - [ ] 영문 처방명은 찾기(`LIKE`, 대소문자 무시)와 접두 정렬(대소문자 구분)이 어긋난다 (001-N10 유보)
 - [ ] 환자 화면 시험에 고치기 거절(422)·네트워크 오류 갈래가 없다 (001-N8 유보)
