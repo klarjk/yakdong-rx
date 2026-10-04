@@ -299,7 +299,7 @@ flowchart TD
 | 001-N7 | 구현 | 서브 | 001-N6·001-N18 | — | — | 완료 | 메인 | nodes/001-N7.md |
 | 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · frontend/src/features/patients/** | 완료 | dev-yakdong-rx-001n8 · /Users/klar/Projects/yakdong-rx-nodes/001-n8 | nodes/001-N8.md · node/001-n8 |
 | 001-N9 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{routes_settings,settings,db,publish}.py · src/yakdong_rx/resources/schema.sql · routes_rx.py의 발행 호출 한 줄 · frontend/src/features/settings/** | 진행 | dev-yakdong-rx-001n9 · /Users/klar/Projects/yakdong-rx-nodes/001-n9 | — |
-| 001-N10 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{formulary,userformula,routes_formula}.py · frontend/src/features/formula/** | 진행 | dev-yakdong-rx-001n10 · /Users/klar/Projects/yakdong-rx-nodes/001-n10 | — |
+| 001-N10 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{formulary,userformula,routes_formula}.py · frontend/src/features/formula/** | 완료 | dev-yakdong-rx-001n10 · /Users/klar/Projects/yakdong-rx-nodes/001-n10 | nodes/001-N10.md · node/001-n10 |
 | 001-N11 | 실행 | 메인 | 001-N8·001-N9·001-N10 | — | — | 대기 | — | — |
 | 001-N20 | 실행 | 메인 | 001-N11·001-N19 | — | — | 대기 | — | — |
 | 001-N12 | 디자인 | 사용자 | 001-N20 | — | — | 대기 | — | — |
@@ -396,7 +396,7 @@ flowchart TD
 - [ ] 맥 배포판 — 이번 개편은 윈도우만 배포한다. 맥 앱(.app)·서명·공증은 수요가 생기면.
 - [ ] 자동 업데이트 — 새 판을 앱이 알아서 받는 기능. 지금은 설치본을 다시 받아 덮어 깐다.
 - [ ] 기본 탑재 처방 데이터 — 저작권 만료 고전에서 처방명·약재 구성만. `docs/DATA-SOURCES.md`
-      기준을 따른다. 별도 계획서.
+      기준을 따른다. 별도 계획서. 적재할 때 처방명을 `textnorm.clean`으로 넣어야 처방 서식 찾기에 걸린다(001-N10 발견).
 - [ ] 약재 자동완성의 기본 후보. 이명 대조표를 싣지 않기로 해서 새 사용자는 후보가 빈
       상태로 시작한다(결정 8). 출처가 분명한 약재명 목록을 따로 만들지, 이력만으로 두고
       말지는 실제로 써 본 뒤 판단한다.
@@ -445,5 +445,7 @@ flowchart TD
 - [ ] 저장 요청이 pydantic 문턱(칸 1,000자·약재 100줄·태그 정원)을 넘으면 사유 없는 "저장하지 못했습니다"만 보인다 — 서버 문장으로 바꿀지 (001-N7 리뷰 C3)
 - [ ] 지운 처방을 처방전 화면에 열어 둔 채 되돌리기 화면에서 되살리면 편집기의 "지운 처방" 표시가 남는다 — 지운 처방을 여는 경로가 생길 때 함께 (001-N7 리뷰 C5)
 - [ ] 저장 응답의 판 불일치 갈래 화면 테스트 · 저장 뒤 약재 후보 질의가 줄 수만큼 한꺼번에 다시 나가는 것 (001-N7 리뷰 C7)
+- [ ] 처방 서식 찾기에 SQL `LIMIT`이 없다 — 기본 서식을 대량 적재할 때 다시 본다 (001-N10 유보)
+- [ ] 영문 처방명은 찾기(`LIKE`, 대소문자 무시)와 접두 정렬(대소문자 구분)이 어긋난다 (001-N10 유보)
 - [ ] 환자 화면 시험에 고치기 거절(422)·네트워크 오류 갈래가 없다 (001-N8 유보)
 - [ ] API 번호 칸(`patient_id`·`prescription_id`·`medicine_kind_slot`)에 정수 범위가 없어 2^63 이상은 500 (001-N7 보안 리뷰 S4)
