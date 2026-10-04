@@ -32,6 +32,8 @@ test("처방전을 서식으로 저장하고 처방명으로 찾아 다시 얹�
   await page.getByLabel("약재 1 이름").fill("당귀");
   await page.getByLabel("약재 1 돈수").fill("2");
   await page.getByLabel("약재 3 이름").fill("천궁");
+  // 후보 목록이 열려 있는 동안 Base UI가 바깥을 aria-hidden으로 가린다 — 사람처럼 칸을 떠나 닫는다
+  await page.keyboard.press("Tab");
 
   await page.getByRole("button", { name: "서식 불러오기" }).click();
   await page.getByLabel("처방명으로 찾기").fill("보중");

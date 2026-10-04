@@ -43,6 +43,8 @@ export function TextField({
         onValueChange={(next) => onChange(next)}
         inputMode={numeric ? "decimal" : rest.inputMode}
         aria-invalid={error ? true : undefined}
+        // Field가 붙이는 aria-labelledby(보이는 이름표)가 aria-label보다 앞서므로, aria-label을 주면 끊는다
+        aria-labelledby={rest["aria-label"] ? undefined : rest["aria-labelledby"]}
         className={
           `h-11.5 px-3 rounded-field bg-surface text-ink ${border} ` +
           (numeric ? "text-right tabular text-data " : "text-body ") +
