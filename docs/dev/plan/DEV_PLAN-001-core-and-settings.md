@@ -296,7 +296,7 @@ flowchart TD
 | 001-N17 | 실행 | 메인 | — | — | — | 완료 | — | nodes/001-N17.md |
 | 001-N18 | 구현 | 서브 | 001-N15·001-N16·001-N17 | — | — | 완료 | 메인 | nodes/001-N18.md |
 | 001-N19 | 연구 | 사용자 | 001-N18 | — | — | 완료 | — | nodes/001-N19.md |
-| 001-N7 | 구현 | 서브 | 001-N6·001-N18 | — | — | 대기 | — | — |
+| 001-N7 | 구현 | 서브 | 001-N6·001-N18 | — | — | 진행 | 메인 | — |
 | 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · frontend/src/features/patients/** | 대기 | — | — |
 | 001-N9 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/routes_settings.py · frontend/src/features/settings/** | 대기 | — | — |
 | 001-N10 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{formulary,userformula,routes_formula}.py · frontend/src/features/formula/** | 대기 | — | — |
