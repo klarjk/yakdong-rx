@@ -445,7 +445,7 @@ def export_prescription(prescription_id: int, snapshot: SettingsSnapshot) -> Exp
     """저장된 처방을 발행하고 연결 프로그램으로 연다. 발행 실패는 409 ``{message}``."""
     with db.connect() as conn:
         try:
-            done = publish.publish(conn, prescription_id, snapshot)
+            done = publish.publish(conn, prescription_id, snapshot, name_format=snapshot.name_format)
         except publish.PublishRejected as exc:
             return _message(409, str(exc))  # type: ignore[return-value]
     return ExportOut(

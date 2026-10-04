@@ -73,7 +73,7 @@ def row_of(conn, rid):
 def test_publish_creates_file_records_it_and_keeps_revision(conn, snap, out_dir, opened, rx_id):
     before = row_of(conn, rx_id)
 
-    done = publish.publish(conn, rx_id, snap)
+    done = publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert done.file_name == "261001_0001_홍길동.xlsx"
     assert (out_dir / done.file_name).is_file()
@@ -89,12 +89,12 @@ def test_publish_creates_file_records_it_and_keeps_revision(conn, snap, out_dir,
 def test_same_name_gets_numbered_and_existing_file_is_not_overwritten(
     conn, snap, out_dir, opened, rx_id
 ):
-    first = publish.publish(conn, rx_id, snap)
+    first = publish.publish(conn, rx_id, snap, name_format=snap.name_format)
     marker = out_dir / first.file_name
     original = marker.read_bytes()
 
-    second = publish.publish(conn, rx_id, snap)
-    third = publish.publish(conn, rx_id, snap)
+    second = publish.publish(conn, rx_id, snap, name_format=snap.name_format)
+    third = publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert (second.file_name, third.file_name) == (
         "261001_0001_홍길동-2.xlsx", "261001_0001_홍길동-3.xlsx",
@@ -105,11 +105,11 @@ def test_same_name_gets_numbered_and_existing_file_is_not_overwritten(
 
 def test_blocked_beyond_max_suffix_is_rejected(conn, snap, out_dir, opened, rx_id, monkeypatch):
     monkeypatch.setattr(publish, "MAX_SUFFIX", 2)
-    publish.publish(conn, rx_id, snap)
-    publish.publish(conn, rx_id, snap)
+    publish.publish(conn, rx_id, snap, name_format=snap.name_format)
+    publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     with pytest.raises(publish.PublishRejected):
-        publish.publish(conn, rx_id, snap)
+        publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert sorted(p.name for p in out_dir.iterdir()) == [
         "261001_0001_홍길동-2.xlsx", "261001_0001_홍길동.xlsx",
@@ -128,7 +128,7 @@ def test_non_collision_rejection_stops_without_numbering(conn, snap, out_dir, op
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(export, "export_prescription", spy)
         with pytest.raises(publish.PublishRejected):
-            publish.publish(conn, rx_id, missing_template)
+            publish.publish(conn, rx_id, missing_template, name_format=snap.name_format)
 
     assert calls == ["261001_0001_홍길동.xlsx"]
     assert list(out_dir.iterdir()) == []
@@ -138,7 +138,7 @@ def test_non_collision_rejection_stops_without_numbering(conn, snap, out_dir, op
 # ── file_stem ────────────────────────────────────────────────────────────────
 
 
-def stem(fmt=publish.DEFAULT_NAME_FORMAT, *, name="홍길동", chart_no="0001", d=date(2026, 1, 5)):
+def stem(fmt="{날짜}_{차트번호}_{이름}", *, name="홍길동", chart_no="0001", d=date(2026, 1, 5)):
     return publish.file_stem(fmt, pres_date=d, chart_no=chart_no, name=name)
 
 
@@ -170,14 +170,14 @@ def test_deleted_prescription_is_rejected(conn, snap, out_dir, opened, rx_id):
     prescriptions.delete(conn, rx_id, patient_id=row_of(conn, rx_id)["patient_id"])
 
     with pytest.raises(publish.PublishRejected):
-        publish.publish(conn, rx_id, snap)
+        publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert list(out_dir.iterdir()) == [] and opened == []
 
 
 def test_unknown_prescription_is_rejected(conn, snap):
     with pytest.raises(publish.PublishRejected):
-        publish.publish(conn, 999, snap)
+        publish.publish(conn, 999, snap, name_format=snap.name_format)
 
 
 # ── 저장 폴더 ────────────────────────────────────────────────────────────────
@@ -187,7 +187,7 @@ def test_unset_export_dir_uses_and_creates_default_dir(conn, opened, rx_id, defa
     snap = dataclasses.replace(settings.load_snapshot(conn), export_dir=None)
     assert not default_dir.exists()
 
-    done = publish.publish(conn, rx_id, snap)
+    done = publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert (default_dir / done.file_name).is_file()
 
@@ -197,7 +197,7 @@ def test_missing_user_folder_is_not_created_and_is_rejected(conn, opened, rx_id,
     snap = dataclasses.replace(settings.load_snapshot(conn), export_dir=gone)
 
     with pytest.raises(publish.PublishRejected):
-        publish.publish(conn, rx_id, snap)
+        publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert not gone.exists()
 
@@ -212,7 +212,7 @@ def test_open_failure_keeps_file_and_logs_no_name(conn, snap, out_dir, rx_id, mo
     monkeypatch.setattr(opener, "open_path", boom)
 
     with caplog.at_level(logging.DEBUG):
-        done = publish.publish(conn, rx_id, snap)
+        done = publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert done.opened is False
     assert (out_dir / done.file_name).is_file()
@@ -240,3 +240,31 @@ def test_open_export_folder_false_when_open_fails(conn, snap, monkeypatch):
     monkeypatch.setattr(opener, "open_path", boom)
 
     assert publish.open_export_folder(snap) is False
+
+
+def test_stem_prefixes_underscore_on_windows_reserved_name():
+    assert stem("CON") == "_CON"
+
+
+def test_stem_prefixes_underscore_on_reserved_name_before_first_dot_ignoring_case():
+    assert stem("{이름}", name="com1.메모") == "_com1.메모"
+
+
+@pytest.mark.parametrize("reserved", ["COM0", "lpt0", "CONIN$", "conout$.메모"])
+def test_stem_prefixes_underscore_on_zero_ports_and_console_names(reserved):
+    assert stem("{이름}", name=reserved) == "_" + reserved
+
+
+def test_stem_does_not_prefix_name_that_only_starts_with_reserved_word():
+    assert stem("CONSOLE") == "CONSOLE"
+
+
+def test_stem_strips_trailing_dot_exposed_by_truncation():
+    # Arrange: 100자 경계 바로 앞이 점이라 자른 뒤 끝이 점이 된다
+    name = "a" * 99 + ".bc"
+
+    # Act
+    result = stem("{이름}", name=name)
+
+    # Assert
+    assert result == "a" * 99

@@ -18,6 +18,7 @@ def _settings(**overrides) -> Settings:
         don_to_gram=4.0, liquid1_coef=1.35, liquid1_const=800, liquid2_coef=2,
         liquid2_const=300, liquid2_enabled=True, auto_calc_default=True,
         payment_print=True, mono_print=False, export_dir=None, template_path=None,
+        name_format="{날짜}_{차트번호}_{이름}",
     )
     values.update(overrides)
     return Settings(**values)

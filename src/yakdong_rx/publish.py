@@ -19,20 +19,29 @@ from datetime import date
 from pathlib import Path
 
 from yakdong_rx import config, export, opener
-from yakdong_rx.settings import Settings
+from yakdong_rx.settings import NAME_PLACEHOLDERS, Settings
 
 logger = logging.getLogger(__name__)
 
-#: 발행 파일 이름 형식의 기본값. 자리표시 셋을 쓴다 — ``{날짜}``(yymmdd)·``{차트번호}``·``{이름}``.
-#: 사용자가 바꾸는 설정 칸은 001-N9가 단다.
-DEFAULT_NAME_FORMAT = "{날짜}_{차트번호}_{이름}"
+# 발행 파일 이름 형식은 설정(`app_setting.name_format`)에 있다. 기본값은 스키마 `DEFAULT`에만 둔다.
 
 #: 겹침 번호의 상한. 같은 이름 100개는 정상 사용에서 나오지 않는다(ADR-002 7-1).
 MAX_SUFFIX = 99
 
+#: 파일 이름(확장자·겹침 번호 앞)의 글자 수 상한. 윈도우의 경로 260자 한도 안에 저장 폴더 경로가
+#: 들어갈 자리를 남긴다 — 이름에 긴 메모가 들어가도 쓰기가 경로 길이로 실패하지 않게 한다.
+MAX_STEM = 100
+
 # 윈도우가 파일 이름에 허용하지 않는 문자와 제어문자. 맥에서도 같은 규칙을 쓴다 — 배포 대상이
 # 윈도우라 개발 기계에서만 통하는 이름을 만들지 않는다.
 _UNSAFE_NAME_RE = re.compile(r'[\\/:*?"<>|\x00-\x1f\x7f]')
+
+# 윈도우 예약 장치 이름. 확장자를 붙여도(`CON.xlsx`) 대소문자를 바꿔도 장치로 열린다.
+# `COM0`·`LPT0`과 위 첨자 숫자(`COM¹`), 콘솔 이름(`CONIN$`·`CONOUT$`)도 윈도우가 예약한다.
+_RESERVED_NAMES = frozenset(
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
+    | {f"{device}{digit}" for device in ("COM", "LPT") for digit in "0123456789¹²³"}
+)
 
 
 class PublishRejected(Exception):
@@ -53,15 +62,23 @@ def file_stem(name_format: str, *, pres_date: date, chart_no: str, name: str) ->
 
     ``str.format``을 쓰지 않는다 — 사용자가 바꾸는 형식 문자열이 속성 접근(``{0.__class__}``)
     자리가 되지 않게, 정해진 자리표시 셋만 글자 그대로 바꾼다. 경로 문자는 ``_``로 바꾸고,
-    윈도우가 지워 버리는 끝의 점·공백을 미리 걷는다.
+    :data:`MAX_STEM`자로 자른 뒤 윈도우가 지워 버리는 끝의 점·공백을 걷는다. 윈도우 예약 이름
+    (``CON``·``com1.x`` 등 첫 점 앞이 예약어)이면 앞에 ``_``를 붙인다.
     """
+    date_token, chart_token, name_token = NAME_PLACEHOLDERS
     stem = (
-        name_format.replace("{날짜}", pres_date.strftime("%y%m%d"))
-        .replace("{차트번호}", chart_no)
-        .replace("{이름}", name)
+        name_format.replace(date_token, pres_date.strftime("%y%m%d"))
+        .replace(chart_token, chart_no)
+        .replace(name_token, name)
     )
+    # 자른 뒤에 끝을 걷는다 — 자른 자리가 점·공백이면 윈도우가 그것을 지워 다른 이름이 된다.
+    stem = _UNSAFE_NAME_RE.sub("_", stem)[:MAX_STEM].rstrip(" .")
     # 다 걷어 내고 비면(이름이 `..` 등) 숨김 파일 `.xlsx`가 되지 않게 고정 이름을 쓴다.
-    return _UNSAFE_NAME_RE.sub("_", stem).rstrip(" .") or "처방전"
+    if not stem:
+        return "처방전"
+    if stem.split(".")[0].rstrip(" ").upper() in _RESERVED_NAMES:
+        return "_" + stem
+    return stem
 
 
 def _candidate(stem: str, number: int) -> str:
@@ -97,7 +114,7 @@ def publish(
     prescription_id: int,
     settings: Settings,
     *,
-    name_format: str = DEFAULT_NAME_FORMAT,
+    name_format: str,
 ) -> Published:
     """저장된 처방 1건을 발행하고 연결 프로그램으로 연다.
 

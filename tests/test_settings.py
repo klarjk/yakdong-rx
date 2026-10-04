@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from yakdong_rx import settings
+from yakdong_rx import config, settings
 
 
 # ── 정상 경로 ────────────────────────────────────────────────────────────────
@@ -249,11 +249,12 @@ def test_valid_template_path_is_stored(conn, tmp_path: Path):
 # ── 기본값 리터럴이 코드에 없다 ──────────────────────────────────────────────
 
 
-def test_module_holds_no_numeric_literals_other_than_the_range_bound():
+def test_module_holds_no_numeric_literals_other_than_the_range_bounds():
     """스키마 `DEFAULT`의 숫자가 코드에 다시 적혀 있으면 `or 기본값`의 재료가 생긴다.
 
-    코드에 남는 숫자는 환산 1돈의 하한 `0.0` 하나뿐이다 — 그것은 기본값이 아니라
-    **범위 경계**다(`or`가 아니라 범위 검증으로 막는다는 결정의 산물).
+    코드에 남는 숫자는 검증표의 **범위 경계**와 약종 슬롯 번호(1~5)·글자 수 상한뿐이다 —
+    기본값이 아니다(`or`가 아니라 범위 검증으로 막는다는 결정의 산물). 스키마 기본값
+    (4.0·1.35·800·2·300)과 부트 설정 기본 보존 개수(30)는 하나도 없어야 한다.
     """
     tree = ast.parse(Path(settings.__file__).read_text(encoding="utf-8"))
     numbers = {
@@ -263,4 +264,187 @@ def test_module_holds_no_numeric_literals_other_than_the_range_bound():
         and isinstance(node.value, (int, float))
         and not isinstance(node.value, bool)  # `frozen=True` 같은 데코레이터 인자
     }
-    assert numbers == {0.0}
+    assert numbers == {0.0, 1, 1.0, 5, 10.0, 20, 20.0, 100, 100.0, 200.0, 1000.0, 10000.0}
+    assert numbers.isdisjoint({4.0, 1.35, 800, 2, 300, 30})
+
+
+# ── save_all (설정 화면 저장) ────────────────────────────────────────────────
+
+
+def _kind(slot, name="", chub="", dose="", po=""):
+    return settings.KindInput(slot=slot, name=name, chub_count=chub, dose_cc=dose, po_count=po)
+
+
+def _save(conn, values=None, kinds=(), boot=None):
+    settings.save_all(conn, values=values or {}, kinds=list(kinds), boot=boot or {})
+
+
+def _kind_rows(conn):
+    return [tuple(row) for row in conn.execute(
+        "SELECT slot, name, chub_count, dose_cc, po_count FROM medicine_kind ORDER BY slot"
+    )]
+
+
+def test_save_all_saves_filled_kinds_and_leaves_empty_numbers_of_unnamed_kinds_untouched(conn):
+    # Arrange
+    before = {row[0]: row for row in _kind_rows(conn)}
+    kinds = [
+        _kind(1, "탕약", "20", "120", "3"),
+        _kind(2, "환약", "10", "30", "2"),
+        _kind(3), _kind(4), _kind(5),
+    ]
+
+    # Act
+    _save(conn, {"don_to_gram": "3.75"}, kinds)
+
+    # Assert
+    after = {row[0]: row for row in _kind_rows(conn)}
+    assert after[1] == (1, "탕약", 20.0, 120.0, 3)
+    assert after[2] == (2, "환약", 10.0, 30.0, 2)
+    for slot in (3, 4, 5):
+        assert after[slot][2:] == before[slot][2:]
+        assert after[slot][1] == ""
+    assert settings.load_snapshot(conn).don_to_gram == 3.75
+
+
+def test_save_all_reports_every_bad_field_and_saves_nothing(conn, boot_settings, tmp_path):
+    # Arrange
+    boot_file = boot_settings({"db_path": "x.db", "backup_keep": 7})
+    boot_before = boot_file.read_text(encoding="utf-8")
+    snapshot_before = settings.load_snapshot(conn)
+    kinds_before = _kind_rows(conn)
+
+    # Act
+    with pytest.raises(settings.SettingsRejected) as caught:
+        _save(
+            conn,
+            {"don_to_gram": "0", "liquid1_coef": "11", "name_format": "고정이름"},
+            [_kind(1, "탕약", "", "120", "3"), _kind(2, "환" * 21, "1", "1", "1")],
+            {"backup_keep": "0", "port": "80"},
+        )
+
+    # Assert
+    fields = {error.field for error in caught.value.errors}
+    assert fields == {
+        "don_to_gram", "liquid1_coef", "name_format",
+        "kind_1_chub_count", "kind_2_name", "backup_keep", "port",
+    }
+    assert settings.load_snapshot(conn) == snapshot_before
+    assert _kind_rows(conn) == kinds_before
+    assert boot_file.read_text(encoding="utf-8") == boot_before
+
+
+def test_save_all_accepts_conversion_20_but_rejects_just_above(conn):
+    # Act
+    _save(conn, {"don_to_gram": "20"})
+    with pytest.raises(settings.SettingsRejected) as caught:
+        _save(conn, {"don_to_gram": "20.0001"})
+
+    # Assert
+    assert settings.load_snapshot(conn).don_to_gram == 20.0
+    assert caught.value.errors[0].reason == settings.REASON_OUT_OF_RANGE
+
+
+def test_save_all_accepts_zero_coefficient(conn):
+    # Act
+    _save(conn, {"liquid1_coef": "0"})
+
+    # Assert
+    assert settings.load_snapshot(conn).liquid1_coef == 0.0
+
+
+def test_save_all_rejects_fractional_po_count_as_not_an_integer(conn):
+    # Act
+    with pytest.raises(settings.SettingsRejected) as caught:
+        _save(conn, kinds=[_kind(1, "탕약", "20", "120", "1.5")])
+
+    # Assert
+    assert [(e.field, e.reason) for e in caught.value.errors] == [
+        ("kind_1_po_count", settings.REASON_NOT_AN_INTEGER)
+    ]
+
+
+def test_save_all_resets_path_to_app_default_with_none_but_rejects_empty_string(conn, tmp_path):
+    # Arrange
+    folder = tmp_path / "out"
+    folder.mkdir()
+    _save(conn, {"export_dir": str(folder)})
+    assert settings.load_snapshot(conn).export_dir is not None
+
+    # Act
+    with pytest.raises(settings.SettingsRejected) as caught:
+        _save(conn, {"export_dir": ""})
+    empty_reason = caught.value.errors[0].reason
+    still_saved = settings.load_snapshot(conn).export_dir
+    _save(conn, {"export_dir": None})
+
+    # Assert
+    assert empty_reason == settings.REASON_EMPTY
+    assert still_saved is not None
+    assert settings.load_snapshot(conn).export_dir is None
+
+
+def test_save_all_writes_backup_keep_and_keeps_other_boot_keys(conn, boot_settings):
+    # Arrange
+    boot_settings({"db_path": "x.db"})
+
+    # Act
+    _save(conn, boot={"backup_keep": "12"})
+
+    # Assert
+    assert config.backup_keep() == 12
+    assert config._load_boot_settings()["db_path"] == "x.db"
+
+
+def test_save_all_does_not_pin_an_unchanged_backup_keep(conn, boot_settings):
+    """화면은 늘 보존 개수를 보낸다 — 바뀌지 않았으면 파일에 쓰지 않아 기본값을 계속 따른다."""
+    # Arrange
+    boot_settings({"db_path": "x.db"})
+    current = str(config.backup_keep())
+
+    # Act
+    _save(conn, boot={"backup_keep": current})
+
+    # Assert
+    assert "backup_keep" not in config._load_boot_settings()
+
+
+def test_save_all_removes_backup_dir_key_with_none_and_keeps_db_path(conn, boot_settings, tmp_path):
+    # Arrange
+    folder = tmp_path / "bak"
+    folder.mkdir()
+    boot_settings({"db_path": "x.db", "backup_dir": str(folder)})
+
+    # Act
+    _save(conn, boot={"backup_dir": None})
+
+    # Assert
+    data = config._load_boot_settings()
+    assert "backup_dir" not in data
+    assert data["db_path"] == "x.db"
+
+
+def test_save_all_name_format_is_cleaned_before_saving(conn):
+    # Act
+    _save(conn, {"name_format": "  {날짜}_{이름}  "})
+
+    # Assert
+    assert settings.load_snapshot(conn).name_format == "{날짜}_{이름}"
+
+
+@pytest.mark.parametrize(
+    ("fmt", "reason"),
+    [
+        ("", settings.REASON_EMPTY),
+        ("{이름}" + "가" * 100, settings.REASON_TOO_LONG),
+        ("고정이름", settings.REASON_BAD_FORMAT),
+        ("{이름}_{성별}", settings.REASON_BAD_FORMAT),
+    ],
+)
+def test_save_all_rejects_bad_name_format(conn, fmt, reason):
+    # Act
+    with pytest.raises(settings.SettingsRejected) as caught:
+        _save(conn, {"name_format": fmt})
+
+    # Assert
+    assert caught.value.errors[0].reason == reason
