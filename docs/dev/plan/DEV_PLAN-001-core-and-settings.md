@@ -300,7 +300,7 @@ flowchart TD
 | 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · frontend/src/features/patients/** | 완료 | dev-yakdong-rx-001n8 · /Users/klar/Projects/yakdong-rx-nodes/001-n8 | nodes/001-N8.md · node/001-n8 |
 | 001-N9 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{routes_settings,settings,db,publish}.py · src/yakdong_rx/resources/schema.sql · routes_rx.py의 발행 호출 한 줄 · frontend/src/features/settings/** | 완료 | dev-yakdong-rx-001n9 · /Users/klar/Projects/yakdong-rx-nodes/001-n9 | nodes/001-N9.md · node/001-n9 |
 | 001-N10 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{formulary,userformula,routes_formula}.py · frontend/src/features/formula/** | 완료 | dev-yakdong-rx-001n10 · /Users/klar/Projects/yakdong-rx-nodes/001-n10 | nodes/001-N10.md · node/001-n10 |
-| 001-N11 | 실행 | 메인 | 001-N8·001-N9·001-N10 | — | — | 대기 | — | — |
+| 001-N11 | 실행 | 메인 | 001-N8·001-N9·001-N10 | — | — | 진행 | 메인 | — |
 | 001-N20 | 실행 | 메인 | 001-N11·001-N19 | — | — | 대기 | — | — |
 | 001-N12 | 디자인 | 사용자 | 001-N20 | — | — | 대기 | — | — |
 
