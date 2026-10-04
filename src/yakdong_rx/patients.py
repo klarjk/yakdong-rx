@@ -51,7 +51,14 @@ class Lookup:
 
 
 class PatientRejected(ValueError):
-    """등록할 수 없다. 메시지는 화면 표시 전용이며 값(이름·번호)을 담지 않는다."""
+    """등록할 수 없다. 메시지는 화면 표시 전용이며 값(이름·번호)을 담지 않는다.
+
+    ``field``는 사유가 걸린 칸(``chart_no``·``name``)이다 — 화면이 그 칸 아래에 문장을 단다(사양서 2-1).
+    """
+
+    def __init__(self, message: str, field: str) -> None:
+        super().__init__(message)
+        self.field = field
 
 
 def _row_to_patient(row: sqlite3.Row) -> Patient:
@@ -90,20 +97,28 @@ def lookup_by_chart_no(
     return Lookup(status=FOUND, patient=patient)
 
 
+def _checked(chart_no: str | None, name: str | None) -> tuple[str, str]:
+    """등록·고치기가 함께 지나는 검사. 정규화한 (차트번호, 이름)을 돌려준다."""
+    key = textnorm.clean(chart_no)
+    clean_name = textnorm.clean(name)
+    if not key:
+        raise PatientRejected("차트번호를 넣어 주세요.", "chart_no")
+    if not clean_name:
+        raise PatientRejected("이름을 넣어 주세요.", "name")
+    if len(key) > MAX_CHART_NO:
+        raise PatientRejected(
+            f"차트번호가 너무 깁니다 — {MAX_CHART_NO}자 이내로 줄여 주세요.", "chart_no"
+        )
+    if len(clean_name) > MAX_NAME:
+        raise PatientRejected(f"이름이 너무 깁니다 — {MAX_NAME}자 이내로 줄여 주세요.", "name")
+    return key, clean_name
+
+
 def register(
     conn: sqlite3.Connection, chart_no: str | None, name: str | None, now: str | None = None
 ) -> Patient:
     """새 환자를 등록하고 커밋한다. 같은 차트번호가 이미 있으면 거절한다(덮지 않는다)."""
-    key = textnorm.clean(chart_no)
-    clean_name = textnorm.clean(name)
-    if not key:
-        raise PatientRejected("차트번호를 넣어 주세요.")
-    if not clean_name:
-        raise PatientRejected("이름을 넣어 주세요.")
-    if len(key) > MAX_CHART_NO:
-        raise PatientRejected(f"차트번호가 너무 깁니다 — {MAX_CHART_NO}자 이내로 줄여 주세요.")
-    if len(clean_name) > MAX_NAME:
-        raise PatientRejected(f"이름이 너무 깁니다 — {MAX_NAME}자 이내로 줄여 주세요.")
+    key, clean_name = _checked(chart_no, name)
     stamp = now or datetime.now().isoformat(timespec="seconds")
     try:
         cur = conn.execute(
@@ -112,6 +127,91 @@ def register(
         )
     except sqlite3.IntegrityError:
         conn.rollback()
-        raise PatientRejected("이미 등록된 차트번호입니다.") from None
+        raise PatientRejected("이미 등록된 차트번호입니다.", "chart_no") from None
     conn.commit()
     return Patient(id=int(cur.lastrowid), chart_no=key, name=clean_name)
+
+
+# --- 001-N8: 검색·목록·고치기 -------------------------------------------------------------
+
+#: 검색·목록 한 번에 돌려주는 최대 줄 수. 넘치면 ``Found.more``가 참이다.
+SEARCH_LIMIT = 50
+
+
+@dataclass(frozen=True)
+class Listed:
+    """검색·목록의 한 줄. ``last_date``는 지우지 않은 처방 중 가장 늦은 처방일(저장값 그대로)."""
+
+    patient: Patient
+    last_date: str | None
+
+
+@dataclass(frozen=True)
+class Found:
+    rows: list[Listed]
+    more: bool
+
+
+def _like_escape(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def search(conn: sqlite3.Connection, query: str | None, limit: int = SEARCH_LIMIT) -> Found:
+    """이름 또는 차트번호로 찾는다. 빈 질의는 최근 처방 순 목록이다.
+
+    **아무것도 확정하지 않는다** — 같은 이름이 여럿이면 모두 돌려주고 사람이 고른다(사양서 3-3).
+    질의어는 저장과 같은 :func:`textnorm.clean`을 지난다. 차트번호가 질의와 똑같은 환자가 맨 위다.
+    """
+    key = textnorm.clean(query)
+    # 처방일은 ISO 날짜로 저장되지만, 읽지 못한 입력은 원문 그대로 남는 길이 있다(`prescriptions._record`).
+    # 원문이 문자열 최댓값을 차지하지 않게 ISO 꼴만 센다.
+    last_date = (
+        "(SELECT MAX(date) FROM prescription r WHERE r.patient_id = p.id AND r.deleted_at IS NULL "
+        "AND r.date GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')"
+    )
+    sql = f"SELECT p.id, p.chart_no, p.name, {last_date} AS last_date FROM patient p "
+    params: list = []
+    if key:
+        pattern = f"%{_like_escape(key)}%"
+        sql += (
+            "WHERE p.chart_no LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\' "
+            "ORDER BY p.chart_no = ? DESC, p.name = ? DESC, last_date DESC NULLS LAST, p.chart_no "
+        )
+        params += [pattern, pattern, key, key]
+    else:
+        sql += "ORDER BY last_date DESC NULLS LAST, p.id DESC "
+    sql += "LIMIT ?"
+    params.append(limit + 1)
+    rows = conn.execute(sql, params).fetchall()
+    listed = [Listed(patient=_row_to_patient(row), last_date=row["last_date"]) for row in rows]
+    return Found(rows=listed[:limit], more=len(listed) > limit)
+
+
+def update(
+    conn: sqlite3.Connection,
+    patient_id: int,
+    chart_no: str | None,
+    name: str | None,
+    now: str | None = None,
+) -> Patient | None:
+    """차트번호·이름을 고치고 커밋한다. 없는 환자면 ``None``.
+
+    잘못 만든 환자를 바로잡는 길이다(ADR-001 §2-3 — 환자 삭제는 없다). **처방 행의 이름·번호는
+    건드리지 않는다** — 발행한 종이에 찍힌 값이 그 처방의 사실이다. 다른 환자의 차트번호로는
+    바꾸지 않는다(덮지 않는다).
+    """
+    key, clean_name = _checked(chart_no, name)
+    stamp = now or datetime.now().isoformat(timespec="seconds")
+    try:
+        cur = conn.execute(
+            "UPDATE patient SET chart_no = ?, name = ?, updated_at = ? WHERE id = ?",
+            (key, clean_name, stamp, patient_id),
+        )
+    except sqlite3.IntegrityError:
+        conn.rollback()
+        raise PatientRejected("이미 등록된 차트번호입니다.", "chart_no") from None
+    if cur.rowcount == 0:
+        conn.rollback()
+        return None
+    conn.commit()
+    return Patient(id=patient_id, chart_no=key, name=clean_name)
