@@ -137,6 +137,14 @@ class ExportRejected(Exception):
     """
 
 
+class ExportTargetExists(ExportRejected):
+    """대상 이름에 이미 파일이 있어 거절했다. 호출자는 이것만 잡아 다음 이름으로 다시 시도한다
+    — 메시지 문구로 가르지 않는다."""
+
+
+_TARGET_EXISTS_MESSAGE = "발행하려는 자리에 이미 파일이 있습니다 — 덮어쓰지 않았습니다."
+
+
 @dataclass(frozen=True)
 class ExportResult:
     warnings: list[str]          # 발행을 막지 않는 알림 — 화면에 그대로 보인다
@@ -537,15 +545,15 @@ def _place(tmp: Path, target: Path) -> None:
         os.link(tmp, target)
         return
     except FileExistsError:
-        raise ExportRejected("발행하려는 자리에 이미 파일이 있습니다 — 덮어쓰지 않았습니다.") from None
+        raise ExportTargetExists(_TARGET_EXISTS_MESSAGE) from None
     except OSError:
         pass
     if target.exists():
-        raise ExportRejected("발행하려는 자리에 이미 파일이 있습니다 — 덮어쓰지 않았습니다.")
+        raise ExportTargetExists(_TARGET_EXISTS_MESSAGE)
     try:
         tmp.rename(target)  # 윈도우는 대상이 있으면 여기서 실패한다
     except FileExistsError:
-        raise ExportRejected("발행하려는 자리에 이미 파일이 있습니다 — 덮어쓰지 않았습니다.") from None
+        raise ExportTargetExists(_TARGET_EXISTS_MESSAGE) from None
 
 
 # --------------------------------------------------------------------------- 진입점
@@ -581,7 +589,7 @@ def export_prescription(
     if not target.parent.is_dir():
         raise ExportRejected("발행물 저장 폴더를 찾지 못했습니다 — 설정의 저장 폴더를 확인해 주세요.")
     if target.exists():
-        raise ExportRejected("발행하려는 자리에 이미 파일이 있습니다 — 덮어쓰지 않았습니다.")
+        raise ExportTargetExists(_TARGET_EXISTS_MESSAGE)
 
     warnings: list[str] = []
     if len(items) > sheetmap.ITEM_ROW_COUNT:

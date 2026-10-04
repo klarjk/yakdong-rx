@@ -1,0 +1,696 @@
+"""처방 장부 — 미리보기·저장·열기·지우기·되살리기.
+
+화면이 보낸 **편집 상태**(사람이 친 문자열 그대로, :class:`Draft`)를 받아 기존 ``rules`` 입력
+모양으로 옮기고, 계산·검증은 ``rules``를 그대로 지난다(ADR-002 3-5). JSON용 계산·검증 경로를
+따로 두지 않는다.
+
+규칙 넷이 이 모듈의 존재 이유다.
+
+1. **클라이언트 계산값을 저장하지 않는다.** 그램·약재총량·총물량은 저장 시점에 서버가 다시
+   계산한 값이다. 편집 상태에는 그 칸이 아예 없다. 총물량을 사람이 직접 넣은 경우만 예외인데,
+   그것은 계산값이 아니라 사람의 입력이고 출처(``manual``)는 화면이 보낸 토글에서 나온다 —
+   값을 대조해 출처를 되추정하지 않는다(ADR-001 §3-3-1).
+2. **입력칸으로 돌아가는 숫자는 ``numfmt.format_exact``를 지난다.** 저장된 처방을 다시 열 때,
+   자동 → 직접 입력으로 바꿀 때 표시용 반올림이 끼면 ``3.75``가 ``3.8``로 굳는다.
+3. **물리 삭제가 없다.** 지우기는 ``deleted_at`` 묘비와 ``prescription_deletion`` 장부뿐이다.
+4. **이름·차트번호는 서버가 환자 마스터에서 복사한다.** 화면은 환자 번호만 보낸다(ADR-001 §2-3).
+
+예외 메시지·경고는 화면에 그대로 나가는 문자열이고 환자 정보·값을 담지 않는다.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+
+from yakdong_rx import numfmt, patients, rules, sheetmap, textnorm
+from yakdong_rx.settings import MedicineKind, Settings
+
+#: ``prescription_history.snapshot_json``의 포맷 버전. 스냅샷 구조를 바꾸면 올린다.
+HISTORY_SCHEMA_VERSION = 1
+
+#: 직접 넣은 총물량의 상한(cc). 탕약 한 제가 100리터를 넘을 수 없다 — 자릿수를 잘못 친 사고를
+#: 막는다(ADR-001 「확정하지 않은 것」 — 001-N7이 정한다).
+MAX_MANUAL_LIQUID_CC = 100_000
+
+#: 되돌리기 화면 목록의 상한. 잘렸다는 사실은 화면이 총 건수로 알린다.
+MAX_DELETED = 200
+
+LIQUID_AUTO = "auto"
+LIQUID_MANUAL = "manual"
+
+_CAUTION_KEYS = tuple(key for key, _ in sheetmap.CAUTION_ITEMS)
+_REFERENCE_KEYS = tuple(key for key, _ in sheetmap.REFERENCE_ITEMS)
+
+# 저장이 채우는 ``prescription`` 컬럼. INSERT·UPDATE 문 조립에 그대로 쓰이므로 **리터럴
+# 고정**이다(외부 입력이 컬럼명 자리에 닿는 경로를 두지 않는다).
+_RECORD_COLUMNS: tuple[str, ...] = (
+    "patient_id",
+    "patient_no",
+    "patient_name",
+    "date",
+    "formula_name",
+    "formula_source",
+    "chub_count",
+    "dose_cc",
+    "po_count",
+    "don_to_gram",
+    "total_herb_g",
+    "total_liquid_cc",
+    "total_liquid2_cc",
+    "total_liquid_source",
+    "medicine_kind_slot",
+    "reference",
+    "etc_caution",
+    "memo",
+    "caution_tags",
+    "reference_tags",
+    "payment_amount",
+    "payment_text",
+    "payment_date",
+    "payment_method",
+)
+
+
+# --------------------------------------------------------------------------- 편집 상태
+
+
+@dataclass(frozen=True)
+class DraftItem:
+    herb_name: str
+    processing: str
+    don: str
+
+
+@dataclass(frozen=True)
+class Draft:
+    """화면의 편집 상태. **사람이 친 문자열 그대로**이고 계산 결과 칸이 없다.
+
+    ``liquid_manual``은 ``liquid_source``가 ``manual``일 때만 뜻을 갖는다(두 줄).
+    """
+
+    pres_date: str
+    formula_name: str
+    formula_source: str
+    medicine_kind_slot: int | None
+    chub_count: str
+    dose_cc: str
+    po_count: str
+    don_to_gram: str
+    items: tuple[DraftItem, ...]
+    liquid_source: str
+    liquid_manual: tuple[str, str] | None
+    caution_tags: tuple[str, ...]
+    reference_tags: tuple[str, ...]
+    reference: str
+    etc_caution: str
+    memo: str
+    payment_amount: str
+    payment_date: str
+    payment_method: str | None
+
+
+def _form_data(draft: Draft) -> dict[str, str]:
+    """편집 상태 → ``rules``가 받는 폼 모양. 약재는 30줄까지만 옮긴다(넘침은 검증이 막는다)."""
+    data = {
+        "pres_date": draft.pres_date,
+        "formula_name": draft.formula_name,
+        "formula_source": draft.formula_source,
+        "chub_count": draft.chub_count,
+        "dose_cc": draft.dose_cc,
+        "po_count": draft.po_count,
+        "don_to_gram": draft.don_to_gram,
+        "medicine_kind_slot": "" if draft.medicine_kind_slot is None else str(draft.medicine_kind_slot),
+        "reference": draft.reference,
+        "etc_caution": draft.etc_caution,
+        "memo": draft.memo,
+        "payment_amount": draft.payment_amount,
+    }
+    for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
+        data[f"herb_name_{row_no}"] = item.herb_name
+        data[f"processing_{row_no}"] = item.processing
+        data[f"don_{row_no}"] = item.don
+    return data
+
+
+def _is_blank(value: str | None) -> bool:
+    return value is None or value.strip() == ""
+
+
+# --------------------------------------------------------------------------- 미리보기
+
+
+@dataclass(frozen=True)
+class Preview:
+    """미리보기 결과. **저장되지 않는다.**
+
+    표시 문자열(``format_display``)과, 직접 입력으로 바꿀 때 입력칸에 들어갈 폼 복귀 문자열
+    (``liquid_exact``, ``format_exact``)을 함께 낸다. 입력에 숫자로 읽히지 않는 칸이 있으면
+    계산값이 0으로 대체된 것이므로 ``liquid_exact``를 ``None``으로 둔다 — 그 0이 직접 입력
+    칸에 들어가 저장되는 길을 막는다(ADR-002 실패 모드 ⑭).
+    """
+
+    grams: list[str | None]
+    don_sum: str | None
+    total_herb_g: str
+    total_liquid_cc_1: str
+    total_liquid_cc_2: str
+    liquid_exact: tuple[str, str] | None
+    warnings: list[str]
+
+
+def preview(draft: Draft, settings: Settings) -> Preview:
+    computed = rules.compute(_form_data(draft), settings)
+    warnings = list(computed.warnings)
+    if len(draft.items) > sheetmap.ITEM_ROW_COUNT:
+        warnings.append(_too_many_items_message())
+
+    dons = [rules.parse_number(item.don) for item in draft.items[: sheetmap.ITEM_ROW_COUNT]]
+    parsed = [value for value in dons if value is not None]
+    count = min(len(draft.items), sheetmap.ITEM_ROW_COUNT)
+    return Preview(
+        grams=computed.grams[:count],
+        don_sum=numfmt.format_display(sum(parsed)) if parsed else None,
+        total_herb_g=computed.total_herb_g,
+        total_liquid_cc_1=computed.total_liquid_cc_1,
+        total_liquid_cc_2=computed.total_liquid_cc_2,
+        liquid_exact=(
+            None
+            if computed.warnings
+            else (
+                numfmt.format_exact(computed.raw_total_liquid_cc_1),
+                numfmt.format_exact(computed.raw_total_liquid_cc_2),
+            )
+        ),
+        warnings=warnings,
+    )
+
+
+def _too_many_items_message() -> str:
+    return f"약재는 {sheetmap.ITEM_ROW_COUNT}줄까지 넣을 수 있습니다 — 줄을 줄여 주세요."
+
+
+# --------------------------------------------------------------------------- 저장
+
+
+class SaveBlocked(Exception):
+    """막는 사유가 있다 — 저장하지 않았다(422)."""
+
+    def __init__(self, blocking: list[str], warnings: list[str]) -> None:
+        super().__init__("blocked")
+        self.blocking = blocking
+        self.warnings = warnings
+
+
+class NeedsConfirm(Exception):
+    """경고만 있고 사람이 아직 확인하지 않았다 — 저장하지 않았다(409)."""
+
+    def __init__(self, warnings: list[str]) -> None:
+        super().__init__("needs confirm")
+        self.warnings = warnings
+
+
+class Rejected(Exception):
+    """대상이 없거나 다른 환자의 것이다. 메시지는 화면 표시 전용이며 값을 담지 않는다."""
+
+
+@dataclass(frozen=True)
+class SaveOutcome:
+    prescription_id: int
+    revision: int
+    created: bool
+    saved_at: str
+
+
+def _manual_liquid(
+    raw: str, label: str, *, required: bool, blocking: list[str]
+) -> float | None:
+    """직접 넣은 총물량 한 줄을 검증한다 — 숫자인가·음수 아닌가·상한(ADR-001 §3-3)."""
+    if _is_blank(raw):
+        if required:
+            blocking.append(f"총물량 {label}이 비어 있습니다.")
+        return None
+    value = rules.parse_number(raw)
+    if value is None:
+        blocking.append(f"총물량 {label}을 숫자로 읽을 수 없습니다.")
+        return None
+    if value < 0:
+        blocking.append(f"총물량 {label}이 음수입니다.")
+        return None
+    if value > MAX_MANUAL_LIQUID_CC:
+        blocking.append(f"총물량 {label}이 너무 큽니다 — {MAX_MANUAL_LIQUID_CC:,}cc 이하로 넣어 주세요.")
+        return None
+    return value
+
+
+def _validate(
+    draft: Draft,
+    settings: Settings,
+    kinds: Sequence[MedicineKind],
+    today: date | None,
+) -> tuple[list[str], list[str], rules.Computed, tuple[float | None, float | None]]:
+    """``rules.validate_for_save``에 이 경로가 새로 연 칸의 검증을 더한다."""
+    form_data = _form_data(draft)
+    computed = rules.compute(form_data, settings)
+    blocking, warnings = rules.validate_for_save(form_data, computed, kinds, today)
+
+    if len(draft.items) > sheetmap.ITEM_ROW_COUNT:
+        blocking.append(_too_many_items_message())
+    # 이름 없는 줄의 돈수도 그램 합계(약재총량)에 들어가는데 약재 행으로는 저장되지 않는다 —
+    # 종이의 약재 목록과 총량이 어긋난다. 수치만 친 줄도 저장 없이 사라진다. 막는다.
+    for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
+        if _is_blank(item.herb_name) and not (_is_blank(item.don) and _is_blank(item.processing)):
+            blocking.append(f"{row_no}번 줄에 약재 이름이 없습니다.")
+
+    # 환산 1돈은 처방마다 저장되는 값이다. 빈 칸을 설정값으로 조용히 채우지 않고, 0은 범위
+    # 검증으로 막는다 — 두 실패를 다른 문장으로 가른다(ADR-001 §1-3).
+    if _is_blank(draft.don_to_gram):
+        blocking.append("환산 1돈이 비어 있습니다.")
+    else:
+        don_to_gram = rules.parse_number(draft.don_to_gram)
+        if don_to_gram is None:
+            blocking.append("환산 1돈을 숫자로 읽을 수 없습니다.")
+        elif don_to_gram <= 0:
+            blocking.append("환산 1돈은 0보다 커야 합니다.")
+
+    if not _is_blank(draft.payment_date) and rules.parse_pres_date(draft.payment_date) is None:
+        blocking.append("결제일을 2026-10-02 형식으로 읽을 수 없습니다.")
+
+    manual: tuple[float | None, float | None] = (None, None)
+    if draft.liquid_source == LIQUID_MANUAL:
+        first, second = draft.liquid_manual or ("", "")
+        manual = (
+            _manual_liquid(first, "첫째 줄", required=True, blocking=blocking),
+            _manual_liquid(second, "둘째 줄", required=settings.liquid2_enabled, blocking=blocking),
+        )
+    return blocking, warnings, computed, manual
+
+
+def _tags(selected: Sequence[str], allowed: tuple[str, ...]) -> str:
+    """태그 키를 화이트리스트로 거르고 **서식 목록 순서로** 잇는다(누른 순서가 아니다)."""
+    chosen = {textnorm.clean(key) for key in selected}
+    return ",".join(key for key in allowed if key in chosen)
+
+
+def _record(
+    draft: Draft,
+    patient: patients.Patient,
+    computed: rules.Computed,
+    manual: tuple[float | None, float | None],
+) -> tuple[dict[str, object], list[dict[str, object]]]:
+    """편집 상태 + 서버 계산 결과 → ``prescription`` 1행 + 약재 N행."""
+    items: list[dict[str, object]] = []
+    for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
+        herb_name = textnorm.clean(item.herb_name)
+        if not herb_name:
+            continue
+        items.append(
+            {
+                "item_no": len(items) + 1,
+                "herb_name": herb_name,
+                "processing": textnorm.clean(item.processing) or None,
+                "don": rules.parse_number(item.don),
+                "gram": computed.raw_grams[row_no - 1],
+            }
+        )
+
+    if draft.liquid_source == LIQUID_MANUAL:
+        liquid1, liquid2 = manual
+        source = LIQUID_MANUAL
+    else:
+        liquid1, liquid2 = computed.raw_total_liquid_cc_1, computed.raw_total_liquid_cc_2
+        source = LIQUID_AUTO
+
+    pres_date = rules.parse_pres_date_input(textnorm.clean(draft.pres_date))
+    payment_date = rules.parse_pres_date(textnorm.clean(draft.payment_date))
+    payment_amount, payment_text = rules.split_payment(draft.payment_amount)
+    record: dict[str, object] = {
+        "patient_id": patient.id,
+        "patient_no": patient.chart_no,
+        "patient_name": patient.name,
+        # 검증을 통과한 뒤에만 오므로 읽히지 않는 날짜는 오지 않는다. 그래도 빈 문자열로 바꾸지
+        # 않는다 — `date`는 NOT NULL이라 빈 문자열이 통과해 조용한 소실이 된다.
+        "date": pres_date.isoformat() if pres_date is not None else textnorm.clean(draft.pres_date),
+        "formula_name": textnorm.clean(draft.formula_name) or None,
+        "formula_source": textnorm.clean(draft.formula_source) or None,
+        "chub_count": rules.parse_number(draft.chub_count),
+        "dose_cc": rules.parse_number(draft.dose_cc),
+        "po_count": rules.parse_number(draft.po_count),
+        "don_to_gram": rules.parse_number(draft.don_to_gram),
+        "total_herb_g": computed.raw_total_herb_g,
+        "total_liquid_cc": liquid1,
+        "total_liquid2_cc": liquid2,
+        "total_liquid_source": source,
+        "medicine_kind_slot": draft.medicine_kind_slot,
+        "reference": textnorm.clean(draft.reference) or None,
+        "etc_caution": textnorm.clean(draft.etc_caution) or None,
+        "memo": textnorm.clean(draft.memo) or None,
+        "caution_tags": _tags(draft.caution_tags, _CAUTION_KEYS),
+        "reference_tags": _tags(draft.reference_tags, _REFERENCE_KEYS),
+        "payment_amount": payment_amount,
+        "payment_text": payment_text,
+        "payment_date": payment_date.isoformat() if payment_date is not None else None,
+        "payment_method": draft.payment_method,
+    }
+    return record, items
+
+
+def _insert_items(conn: sqlite3.Connection, prescription_id: int, items: list[dict]) -> None:
+    conn.executemany(
+        "INSERT INTO prescription_item (prescription_id, item_no, herb_name, processing, don, gram) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (prescription_id, it["item_no"], it["herb_name"], it["processing"], it["don"], it["gram"])
+            for it in items
+        ],
+    )
+
+
+def _snapshot_json(conn: sqlite3.Connection, prescription_id: int) -> str:
+    """갱신 **직전** 상태 전체(처방 행 + 약재 행). ``SELECT *``는 의도다 — 컬럼이 늘어도
+    스냅샷이 조용히 일부만 남지 않는다."""
+    row = conn.execute("SELECT * FROM prescription WHERE id = ?", (prescription_id,)).fetchone()
+    items = conn.execute(
+        "SELECT * FROM prescription_item WHERE prescription_id = ? ORDER BY item_no, id",
+        (prescription_id,),
+    ).fetchall()
+    return json.dumps(
+        {"prescription": dict(row), "items": [dict(item) for item in items]}, ensure_ascii=False
+    )
+
+
+def _now(now: str | None) -> str:
+    return now or datetime.now().isoformat(timespec="seconds")
+
+
+def save(
+    conn: sqlite3.Connection,
+    draft: Draft,
+    *,
+    patient_id: int,
+    prescription_id: int | None,
+    settings: Settings,
+    kinds: Sequence[MedicineKind],
+    confirm_warnings: bool,
+    today: date | None = None,
+    now: str | None = None,
+) -> SaveOutcome:
+    """처방 1건을 저장한다. ``prescription_id``가 없으면 새 행, 있으면 재저장.
+
+    순서: 환자 확인 → 검증(막는 사유면 :class:`SaveBlocked`, 확인 안 한 경고면
+    :class:`NeedsConfirm`) → 트랜잭션 1개. 재저장은 직전 상태를 ``prescription_history``에 남기고
+    ``revision``을 올린다. 어떤 예외에도 롤백한다 — 처방 행만 남고 약재가 사라진 반쪽
+    의무기록을 만들지 않는다.
+    """
+    patient = patients.get(conn, patient_id)
+    if patient is None:
+        raise Rejected("환자를 찾지 못했습니다 — 환자를 다시 골라 주세요.")
+
+    blocking, warnings, computed, manual = _validate(draft, settings, kinds, today)
+    if blocking:
+        raise SaveBlocked(blocking, warnings)
+    if warnings and not confirm_warnings:
+        raise NeedsConfirm(warnings)
+
+    record, items = _record(draft, patient, computed, manual)
+    stamp = _now(now)
+    columns = list(_RECORD_COLUMNS)
+    values = [record[column] for column in columns]
+
+    try:
+        if prescription_id is None:
+            placeholders = ", ".join("?" for _ in columns)
+            cur = conn.execute(
+                f"INSERT INTO prescription ({', '.join(columns)}, revision, created_at, updated_at) "
+                f"VALUES ({placeholders}, 1, ?, ?)",
+                (*values, stamp, stamp),
+            )
+            new_id = int(cur.lastrowid)
+            _insert_items(conn, new_id, items)
+            conn.commit()
+            return SaveOutcome(prescription_id=new_id, revision=1, created=True, saved_at=stamp)
+
+        target = conn.execute(
+            "SELECT patient_id, revision, deleted_at FROM prescription WHERE id = ?",
+            (prescription_id,),
+        ).fetchone()
+        if target is None:
+            raise Rejected("저장할 처방을 찾지 못했습니다 — 새 처방으로 다시 써 주세요.")
+        if target["deleted_at"] is not None:
+            raise Rejected("지운 처방입니다 — 되돌리기 화면에서 되살린 뒤 저장해 주세요.")
+        # 이 대조가 없으면 화면에서 환자만 바꿔 저장했을 때 남의 처방이 통째로 덮인다.
+        if target["patient_id"] != patient.id:
+            raise Rejected("다른 환자의 처방을 덮어쓰려 했습니다 — 새 처방으로 다시 써 주세요.")
+
+        current_revision = int(target["revision"])
+        conn.execute(
+            "INSERT INTO prescription_history "
+            "(prescription_id, revision, schema_version, snapshot_json, saved_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (
+                prescription_id,
+                current_revision,
+                HISTORY_SCHEMA_VERSION,
+                _snapshot_json(conn, prescription_id),
+                stamp,
+            ),
+        )
+        assignments = ", ".join(f"{column} = ?" for column in columns)
+        conn.execute(
+            f"UPDATE prescription SET {assignments}, revision = revision + 1, updated_at = ? "
+            "WHERE id = ?",
+            (*values, stamp, prescription_id),
+        )
+        # 약재 줄은 통째로 갈아끼운다. 처방 행이 아니라 그 내용이고, 직전 줄들은 바로 위 이력
+        # 스냅샷에 같은 트랜잭션으로 남았다 — 「처방 장부에 물리 삭제를 두지 않는다」의 대상이 아니다.
+        conn.execute("DELETE FROM prescription_item WHERE prescription_id = ?", (prescription_id,))
+        _insert_items(conn, prescription_id, items)
+        conn.commit()
+        return SaveOutcome(
+            prescription_id=prescription_id,
+            revision=current_revision + 1,
+            created=False,
+            saved_at=stamp,
+        )
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+# --------------------------------------------------------------------------- 열기
+
+
+@dataclass(frozen=True)
+class Loaded:
+    """저장된 처방 1건. ``draft``의 숫자는 전부 ``format_exact`` 문자열이다.
+
+    ``patient``는 마스터의 현재 값이고, ``patient_no``·``patient_name``은 그 처방 행의 값(종이에
+    찍힌 사실)이다. 둘이 다르면 화면이 "등록된 이름이 바뀌었습니다"를 **표시만** 한다.
+    """
+
+    id: int
+    revision: int
+    updated_at: str | None
+    deleted: bool
+    patient: patients.Patient
+    patient_no: str
+    patient_name: str
+    name_changed: bool
+    draft: Draft
+
+
+def _exact(value) -> str:
+    return "" if value is None else numfmt.format_exact(value)
+
+
+def _tag_keys(raw: str | None, allowed: tuple[str, ...]) -> tuple[str, ...]:
+    chosen = {key.strip() for key in (raw or "").split(",")}
+    return tuple(key for key in allowed if key in chosen)
+
+
+def load(conn: sqlite3.Connection, prescription_id: int) -> Loaded | None:
+    """처방 1건을 읽는다. 없으면 ``None``. 묘비 행도 읽는다(``deleted``로 알린다)."""
+    row = conn.execute("SELECT * FROM prescription WHERE id = ?", (prescription_id,)).fetchone()
+    if row is None:
+        return None
+    patient = patients.get(conn, row["patient_id"])
+    item_rows = conn.execute(
+        "SELECT herb_name, processing, don FROM prescription_item "
+        "WHERE prescription_id = ? ORDER BY item_no, id",
+        (prescription_id,),
+    ).fetchall()
+
+    manual = row["total_liquid_source"] == LIQUID_MANUAL
+    draft = Draft(
+        pres_date=rules.format_pres_date(row["date"]),
+        formula_name=row["formula_name"] or "",
+        formula_source=row["formula_source"] or "",
+        medicine_kind_slot=row["medicine_kind_slot"],
+        chub_count=_exact(row["chub_count"]),
+        dose_cc=_exact(row["dose_cc"]),
+        po_count=_exact(row["po_count"]),
+        don_to_gram=_exact(row["don_to_gram"]),
+        items=tuple(
+            DraftItem(
+                herb_name=item["herb_name"],
+                processing=item["processing"] or "",
+                don=_exact(item["don"]),
+            )
+            for item in item_rows
+        ),
+        liquid_source=LIQUID_MANUAL if manual else LIQUID_AUTO,
+        liquid_manual=(
+            (_exact(row["total_liquid_cc"]), _exact(row["total_liquid2_cc"])) if manual else None
+        ),
+        caution_tags=_tag_keys(row["caution_tags"], _CAUTION_KEYS),
+        reference_tags=_tag_keys(row["reference_tags"], _REFERENCE_KEYS),
+        reference=row["reference"] or "",
+        etc_caution=row["etc_caution"] or "",
+        memo=row["memo"] or "",
+        payment_amount=rules.format_payment(row["payment_amount"], row["payment_text"]),
+        payment_date=row["payment_date"] or "",
+        payment_method=row["payment_method"],
+    )
+    return Loaded(
+        id=row["id"],
+        revision=row["revision"],
+        updated_at=row["updated_at"],
+        deleted=row["deleted_at"] is not None,
+        patient=patient,
+        patient_no=row["patient_no"],
+        patient_name=row["patient_name"],
+        name_changed=(
+            textnorm.clean(row["patient_name"]) != textnorm.clean(patient.name)
+            or row["patient_no"] != patient.chart_no
+        ),
+        draft=draft,
+    )
+
+
+def new_draft(settings: Settings, today: date | None = None) -> Draft:
+    """새 처방의 처음 편집 상태 — 설정은 새 처방의 기본값이다(ADR-001 §1-5)."""
+    return Draft(
+        pres_date=rules.format_pres_date(today or date.today()),
+        formula_name="",
+        formula_source="",
+        medicine_kind_slot=None,
+        chub_count="",
+        dose_cc="",
+        po_count="",
+        don_to_gram=numfmt.format_exact(settings.don_to_gram),
+        items=(),
+        liquid_source=LIQUID_AUTO if settings.auto_calc_default else LIQUID_MANUAL,
+        liquid_manual=None if settings.auto_calc_default else ("", ""),
+        caution_tags=(),
+        reference_tags=(),
+        reference="",
+        etc_caution="",
+        memo="",
+        payment_amount="",
+        payment_date="",
+        payment_method=None,
+    )
+
+
+# --------------------------------------------------------------------------- 지우기·되살리기
+
+
+def delete(
+    conn: sqlite3.Connection, prescription_id: int, *, patient_id: int, now: str | None = None
+) -> None:
+    """처방 1건을 묘비로 만든다. **행을 지우지 않는다.**
+
+    환자 번호를 함께 받아 대조한다 — 화면이 다른 환자의 처방 번호를 실어 보내도 지워지지
+    않는다. 이미 묘비면 멱등하게 성공하고 장부를 겹쳐 쌓지 않는다.
+
+    ``revision``을 올리지 않고 이력 스냅샷도 남기지 않는다 — 내용이 바뀌지 않는다. 조작
+    사실은 ``prescription_deletion``이 받는다.
+    """
+    target = conn.execute(
+        "SELECT patient_id FROM prescription WHERE id = ?", (prescription_id,)
+    ).fetchone()
+    if target is None:
+        raise Rejected("지울 처방을 찾지 못했습니다.")
+    if target["patient_id"] != patient_id:
+        raise Rejected("다른 환자의 처방을 지우려 했습니다 — 화면을 다시 열어 주세요.")
+    _set_tombstone(conn, prescription_id, deleted=True, now=now)
+
+
+def restore(conn: sqlite3.Connection, prescription_id: int, *, now: str | None = None) -> None:
+    """묘비를 되돌린다. 이미 살아 있으면 멱등하게 성공한다.
+
+    환자 대조를 걸지 않는다 — 되돌리기 화면은 모든 환자의 묘비를 보여 주므로 대조할 값을
+    화면 스스로 대게 되어 실효가 없다. 되살리기는 자료를 지우지 않는 방향이다.
+    """
+    exists = conn.execute(
+        "SELECT 1 FROM prescription WHERE id = ?", (prescription_id,)
+    ).fetchone()
+    if exists is None:
+        raise Rejected("되살릴 처방을 찾지 못했습니다.")
+    _set_tombstone(conn, prescription_id, deleted=False, now=now)
+
+
+def _set_tombstone(
+    conn: sqlite3.Connection, prescription_id: int, *, deleted: bool, now: str | None
+) -> None:
+    stamp = _now(now)
+    try:
+        if deleted:
+            changed = conn.execute(
+                "UPDATE prescription SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
+                (stamp, prescription_id),
+            ).rowcount
+        else:
+            changed = conn.execute(
+                "UPDATE prescription SET deleted_at = NULL WHERE id = ? AND deleted_at IS NOT NULL",
+                (prescription_id,),
+            ).rowcount
+        if changed:
+            conn.execute(
+                "INSERT INTO prescription_deletion (prescription_id, action, acted_at) "
+                "VALUES (?, ?, ?)",
+                (prescription_id, "delete" if deleted else "restore", stamp),
+            )
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+@dataclass(frozen=True)
+class DeletedEntry:
+    id: int
+    deleted_at: str
+    date: str
+    patient_no: str
+    patient_name: str
+    formula_name: str
+
+
+def deleted_entries(conn: sqlite3.Connection, limit: int = MAX_DELETED) -> tuple[list[DeletedEntry], int]:
+    """묘비 목록(최근 지운 것이 위)과 총 건수. 같은 초에 지운 둘의 순서는 ``id``로 정한다."""
+    rows = conn.execute(
+        "SELECT id, deleted_at, date, patient_no, patient_name, formula_name "
+        "FROM prescription WHERE deleted_at IS NOT NULL "
+        "ORDER BY deleted_at DESC, id DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    total = conn.execute(
+        "SELECT COUNT(*) FROM prescription WHERE deleted_at IS NOT NULL"
+    ).fetchone()[0]
+    return (
+        [
+            DeletedEntry(
+                id=row["id"],
+                deleted_at=row["deleted_at"],
+                date=rules.format_pres_date(row["date"]),
+                patient_no=row["patient_no"],
+                patient_name=row["patient_name"],
+                formula_name=row["formula_name"] or "",
+            )
+            for row in rows
+        ],
+        int(total),
+    )

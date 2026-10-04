@@ -1,9 +1,4 @@
-"""공통 API · 처방전/처방 서식 라우터가 나눠 쓰는 헬퍼 · 요청 스코프 설정 스냅샷.
-
-``confirmed``·``saved_prescription_id``는 원본 `main.py`의 `_confirmed`·
-`_saved_prescription_id`를 그대로 옮긴다(값·경로 없는 순수 판독 함수). HTML 폼을 읽던
-도우미라 JSON API에서는 고아가 된다 — 고아로 만든 노드(001-N7)가 지운다(ADR-002 5-2).
-"""
+"""공통 API · 요청 스코프 설정 스냅샷."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
@@ -41,23 +36,6 @@ def _boot_notices(request: Request) -> list[BootNotice]:
 def boot(request: Request) -> BootInfo:
     """첫 화면이 읽는 기동 사실. 새 DB 알림이 여기 실린다(ADR-002 5-1)."""
     return BootInfo(notices=_boot_notices(request))
-
-
-def confirmed(value: str | None) -> bool:
-    """"1"·"true"·"on"만 참이다. 그 밖은 전부 거짓(빈 값·오타·다른 문자열)."""
-    return str(value or "").strip() in ("1", "true", "on")
-
-
-def saved_prescription_id(raw) -> int | None:
-    """hidden ``prescription_id``를 정수로 읽는다. 비었거나 숫자가 아니면 ``None``.
-
-    ``isdigit()``이 아니라 ``isdecimal()``을 쓴다 — 윗첨자류(``"²"``)는
-    ``isdigit()``을 통과시키지만 ``int()``가 ``ValueError``로 터진다.
-    """
-    text = "" if raw is None else str(raw).strip()
-    if not text.isdecimal():
-        return None
-    return int(text)
 
 
 def settings_snapshot() -> settings.Settings:

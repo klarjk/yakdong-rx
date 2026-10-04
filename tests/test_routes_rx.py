@@ -1,0 +1,376 @@
+"""처방전·환자 HTTP API — 토큰·출처 검사를 지나는 왕복. 가짜 값만 쓴다."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from starlette.testclient import TestClient
+
+from yakdong_rx import app as app_module
+from yakdong_rx import db, rules, settings
+
+TOKEN = "test-token-0123456789"
+HEADERS = {"x-yakdong-token": TOKEN, "sec-fetch-site": "same-origin"}
+
+
+@pytest.fixture
+def db_path(tmp_path: Path) -> Path:
+    return tmp_path / "rx.db"
+
+
+@pytest.fixture
+def client(tmp_path: Path, boot_settings, db_path: Path):
+    """임시 DB로 기동한 앱의 `TestClient`. 모든 경로가 `tmp_path` 아래다."""
+    backup_dir = tmp_path / "backups"
+    backup_dir.mkdir()
+    boot_settings({"db_path": str(db_path), "backup_dir": str(backup_dir)})
+    application = app_module.create_app(frozen=False, web_dir=tmp_path / "no-build")
+    application.state.api_token = TOKEN
+    with TestClient(application, base_url="http://127.0.0.1") as test_client:
+        yield test_client
+
+
+def post(client, path, body):
+    return client.post(path, json=body, headers=HEADERS)
+
+
+def get(client, path, **params):
+    return client.get(path, params=params, headers=HEADERS)
+
+
+def register(client, chart_no="0001", name="홍길동") -> int:
+    response = post(client, "/api/patients", {"chart_no": chart_no, "name": name})
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def draft_body(**overrides) -> dict:
+    body = {
+        "pres_date": "2026.1.5",
+        "chub_count": "2",
+        "dose_cc": "100",
+        "po_count": "3",
+        "don_to_gram": "4",
+        "items": [
+            {"herb_name": "황기", "processing": "", "don": "3.75"},
+            {"herb_name": "감초", "processing": "", "don": "1"},
+        ],
+        "liquid": {"liquid_source": "auto"},
+    }
+    body.update(overrides)
+    return body
+
+
+def save_body(patient_id, draft=None, **extra) -> dict:
+    return {"patient_id": patient_id, "draft": draft or draft_body(), **extra}
+
+
+def query(db_path, sql, params=()):
+    with db.connect(db_path) as conn:
+        return conn.execute(sql, params).fetchall()
+
+
+# ── 저장 왕복 ────────────────────────────────────────────────────────────────
+
+
+def test_save_stores_server_recomputed_values_and_returns_form_strings(client, db_path):
+    pid = register(client)
+    expected = rules.compute(
+        {"chub_count": "2", "dose_cc": "100", "po_count": "3", "don_to_gram": "4",
+         "don_1": "3.75", "don_2": "1"},
+        _snapshot(db_path),
+    )
+
+    response = post(client, "/api/prescription", save_body(pid))
+
+    assert response.status_code == 200, response.text
+    saved = response.json()["prescription"]
+    assert saved["revision"] == 1
+    assert saved["patient_no"] == "0001" and saved["patient_name"] == "홍길동"
+    assert saved["draft"]["items"][0]["don"] == "3.75"  # 3.8이 아니다
+    assert saved["draft"]["don_to_gram"] == "4"
+    row = query(db_path, "SELECT * FROM prescription")[0]
+    assert row["total_herb_g"] == expected.raw_total_herb_g
+    assert row["total_liquid_cc"] == expected.raw_total_liquid_cc_1
+    assert row["total_liquid2_cc"] == expected.raw_total_liquid_cc_2
+    assert row["total_liquid_source"] == "auto"
+
+
+def _snapshot(db_path):
+    with db.connect(db_path) as conn:
+        return settings.load_snapshot(conn)
+
+
+def test_auto_mode_request_carrying_a_liquid_number_is_rejected_by_schema(client, db_path):
+    pid = register(client)
+    draft = draft_body(liquid={"liquid_source": "auto", "total_liquid_cc": "9999"})
+
+    response = post(client, "/api/prescription", save_body(pid, draft))
+
+    assert response.status_code == 422
+    assert "detail" in response.json()  # 스키마 거절 — 서버의 {blocking} 응답이 아니다
+    assert "blocking" not in response.json()
+    assert query(db_path, "SELECT COUNT(*) AS n FROM prescription")[0]["n"] == 0
+
+
+def test_manual_mode_stores_typed_values(client, db_path):
+    pid = register(client)
+    draft = draft_body(
+        liquid={"liquid_source": "manual", "total_liquid_cc": "1500", "total_liquid2_cc": "2000"}
+    )
+
+    response = post(client, "/api/prescription", save_body(pid, draft))
+
+    assert response.status_code == 200, response.text
+    row = query(db_path, "SELECT * FROM prescription")[0]
+    assert (row["total_liquid_cc"], row["total_liquid2_cc"]) == (1500.0, 2000.0)
+    assert row["total_liquid_source"] == "manual"
+    out = response.json()["prescription"]["draft"]
+    assert (out["liquid_source"], out["total_liquid_cc"], out["total_liquid2_cc"]) == (
+        "manual", "1500", "2000",
+    )
+
+
+def test_blocking_reason_returns_422_with_blocking_and_warnings_and_saves_nothing(client, db_path):
+    pid = register(client)
+    draft = draft_body(don_to_gram="0")
+
+    response = post(client, "/api/prescription", save_body(pid, draft))
+
+    assert response.status_code == 422
+    body = response.json()
+    assert "환산 1돈은 0보다 커야 합니다." in body["blocking"]
+    assert body["warnings"] == []
+    assert query(db_path, "SELECT COUNT(*) AS n FROM prescription")[0]["n"] == 0
+
+
+def test_warning_round_trip_returns_409_then_200_when_confirmed(client, db_path):
+    pid = register(client)
+    draft = draft_body(items=[
+        {"herb_name": "황기", "processing": "", "don": "3"},
+        {"herb_name": "황기", "processing": "", "don": "3"},
+    ])
+
+    first = post(client, "/api/prescription", save_body(pid, draft))
+    assert first.status_code == 409
+    assert any("같은 약재" in w for w in first.json()["warnings"])
+    assert query(db_path, "SELECT COUNT(*) AS n FROM prescription")[0]["n"] == 0
+
+    second = post(client, "/api/prescription", save_body(pid, draft, confirm_warnings=True))
+
+    assert second.status_code == 200
+    assert query(db_path, "SELECT COUNT(*) AS n FROM prescription")[0]["n"] == 1
+
+
+def test_resave_with_another_patient_is_422_and_original_row_is_untouched(client, db_path):
+    pid = register(client)
+    other = register(client, "0002", "김철수")
+    prescription_id = post(client, "/api/prescription", save_body(pid)).json()["prescription"]["id"]
+
+    response = post(
+        client, "/api/prescription", save_body(other, prescription_id=prescription_id)
+    )
+
+    assert response.status_code == 422
+    assert response.json()["blocking"]
+    row = query(db_path, "SELECT patient_id, revision FROM prescription")[0]
+    assert (row["patient_id"], row["revision"]) == (pid, 1)
+
+
+def test_resave_returns_revision_two(client):
+    pid = register(client)
+    first = post(client, "/api/prescription", save_body(pid)).json()["prescription"]["id"]
+
+    response = post(client, "/api/prescription", save_body(pid, prescription_id=first))
+
+    assert response.json()["prescription"]["revision"] == 2
+
+
+# ── 열기 · 지우기 · 되살리기 ─────────────────────────────────────────────────
+
+
+def test_get_unknown_prescription_is_404(client):
+    assert get(client, "/api/prescription/999").status_code == 404
+
+
+def test_delete_and_restore_round_trip_keeps_rows(client, db_path):
+    pid = register(client)
+    rid = post(client, "/api/prescription", save_body(pid)).json()["prescription"]["id"]
+
+    deleted = post(client, f"/api/prescription/{rid}/delete", {"patient_id": pid})
+    listed = get(client, "/api/prescription/deleted").json()
+    opened = get(client, f"/api/prescription/{rid}").json()
+
+    assert deleted.status_code == 200
+    assert listed["total"] == 1 and listed["entries"][0]["id"] == rid
+    assert opened["deleted"] is True
+    assert query(db_path, "SELECT COUNT(*) AS n FROM prescription_item")[0]["n"] == 2
+
+    restored = post(client, f"/api/prescription/{rid}/restore", {})
+
+    assert restored.status_code == 200
+    assert get(client, f"/api/prescription/{rid}").json()["deleted"] is False
+    assert [r["action"] for r in query(db_path, "SELECT action FROM prescription_deletion ORDER BY id")] == [
+        "delete", "restore",
+    ]
+
+
+def test_delete_with_another_patients_id_is_409_and_nothing_changes(client, db_path):
+    pid = register(client)
+    other = register(client, "0002", "김철수")
+    rid = post(client, "/api/prescription", save_body(pid)).json()["prescription"]["id"]
+
+    response = post(client, f"/api/prescription/{rid}/delete", {"patient_id": other})
+
+    assert response.status_code == 409
+    assert query(db_path, "SELECT deleted_at FROM prescription")[0]["deleted_at"] is None
+    assert query(db_path, "SELECT COUNT(*) AS n FROM prescription_deletion")[0]["n"] == 0
+
+
+def test_restore_of_unknown_prescription_is_409(client):
+    assert post(client, "/api/prescription/999/restore", {}).status_code == 409
+
+
+# ── 미리보기 ─────────────────────────────────────────────────────────────────
+
+
+def test_preview_returns_exact_strings_and_does_not_save(client, db_path):
+    draft = draft_body(don_to_gram="3.75", chub_count="1", dose_cc="0", po_count="0",
+                       items=[{"herb_name": "황기", "processing": "", "don": "3.75"}])
+
+    response = post(client, "/api/prescription/preview", draft)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert isinstance(body["liquid_exact"], list) and all(isinstance(v, str) for v in body["liquid_exact"])
+    assert body["total_herb_g"] == "14.1"  # 14.0625의 표시용 반올림
+    assert query(db_path, "SELECT COUNT(*) AS n FROM prescription")[0]["n"] == 0
+
+
+def test_preview_liquid_exact_is_null_when_a_don_cell_is_not_a_number(client):
+    draft = draft_body(items=[{"herb_name": "황기", "processing": "", "don": "abc"}])
+
+    body = post(client, "/api/prescription/preview", draft).json()
+
+    assert body["liquid_exact"] is None
+
+
+def test_options_new_draft_carries_setting_default_as_exact_string(client):
+    body = get(client, "/api/prescription/options").json()
+
+    assert body["new_draft"]["don_to_gram"] == "4"
+    assert [t["key"] for t in body["caution_items"]][:2] == ["alcohol", "coffee"]
+
+
+# ── 토큰·출처 ────────────────────────────────────────────────────────────────
+
+
+def test_save_without_token_is_401_and_without_origin_headers_is_403(client):
+    body = save_body(1)
+
+    no_token = client.post("/api/prescription", json=body, headers={"sec-fetch-site": "same-origin"})
+    no_origin = client.post("/api/prescription", json=body, headers={"x-yakdong-token": TOKEN})
+
+    assert no_token.status_code == 401
+    assert no_origin.status_code == 403
+
+
+# ── 환자 API ─────────────────────────────────────────────────────────────────
+
+
+def test_patient_lookup_register_round_trip_keeps_leading_zero(client, db_path):
+    assert get(client, "/api/patients/lookup", chart_no="0123").json() == {
+        "status": "not_found", "patient": None,
+    }
+    assert query(db_path, "SELECT COUNT(*) AS n FROM patient")[0]["n"] == 0
+
+    registered = post(client, "/api/patients", {"chart_no": "0123", "name": "홍길동"})
+    found = get(client, "/api/patients/lookup", chart_no="0123").json()
+    other = get(client, "/api/patients/lookup", chart_no="123").json()
+
+    assert registered.status_code == 201
+    assert found["status"] == "found" and found["patient"]["chart_no"] == "0123"
+    assert other["status"] == "not_found"
+
+
+def test_patient_lookup_with_different_name_is_name_mismatch(client):
+    register(client)
+
+    body = get(client, "/api/patients/lookup", chart_no="0001", name="김철수").json()
+
+    assert body["status"] == "name_mismatch"
+    assert body["patient"]["name"] == "홍길동"
+
+
+def test_patient_register_duplicate_is_422_and_unknown_get_is_404(client):
+    register(client)
+
+    duplicate = post(client, "/api/patients", {"chart_no": "0001", "name": "김철수"})
+
+    assert duplicate.status_code == 422
+    assert duplicate.json()["message"]
+    assert get(client, "/api/patients/999").status_code == 404
+
+
+# ── 발행 ─────────────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def opened_paths(monkeypatch):
+    """열기를 가로채 실제 앱이 뜨지 않게 하고 열려던 경로를 모은다."""
+    from yakdong_rx import opener
+
+    calls: list[Path] = []
+    monkeypatch.setattr(opener, "open_path", lambda path: calls.append(path))
+    return calls
+
+
+@pytest.fixture
+def export_dir(client, db_path, tmp_path) -> Path:
+    folder = tmp_path / "발행"
+    folder.mkdir()
+    with db.connect(db_path) as conn:
+        settings.save_settings(conn, {"export_dir": str(folder)})
+    return folder
+
+
+def test_export_returns_200_shape_and_places_file(client, db_path, export_dir, opened_paths):
+    pid = register(client)
+    rid = post(client, "/api/prescription", save_body(pid)).json()["prescription"]["id"]
+
+    response = post(client, f"/api/prescription/{rid}/export", {})
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert set(body) == {"file_name", "warnings", "missing_highlights", "opened"}
+    assert body["opened"] is True and body["warnings"] == []
+    assert (export_dir / body["file_name"]).is_file()
+    assert opened_paths == [export_dir / body["file_name"]]
+    assert query(db_path, "SELECT exported_file, revision FROM prescription")[0]["revision"] == 1
+
+
+def test_export_of_unknown_prescription_is_409_with_message(client, export_dir, opened_paths):
+    response = post(client, "/api/prescription/999/export", {})
+
+    assert response.status_code == 409
+    assert response.json()["message"]
+    assert opened_paths == []
+
+
+def test_export_of_deleted_prescription_is_409(client, export_dir, opened_paths):
+    pid = register(client)
+    rid = post(client, "/api/prescription", save_body(pid)).json()["prescription"]["id"]
+    post(client, f"/api/prescription/{rid}/delete", {"patient_id": pid})
+
+    response = post(client, f"/api/prescription/{rid}/export", {})
+
+    assert response.status_code == 409 and response.json()["message"]
+    assert list(export_dir.iterdir()) == []
+
+
+def test_export_folder_open_takes_no_path_and_opens_settings_folder(client, export_dir, opened_paths):
+    response = post(client, "/api/prescription/export-folder/open", {"path": "/etc"})
+
+    assert response.status_code == 200
+    assert response.json() == {"opened": True}
+    assert opened_paths == [export_dir]  # 본문의 경로는 무시된다

@@ -11,7 +11,6 @@ from fastapi.routing import APIRoute
 from starlette.testclient import TestClient
 
 from yakdong_rx import app as app_module
-from yakdong_rx.routes_common import confirmed, saved_prescription_id
 
 TOKEN = "test-token-0123456789"
 AUTH = {"x-yakdong-token": TOKEN}
@@ -332,31 +331,3 @@ def test_api_responses_are_not_stored_in_cache(client):
 
 def test_root_never_carries_the_token(client):
     assert TOKEN not in client.get("/").text
-
-
-# ── `confirmed` · `saved_prescription_id` ────────────────────────────────────
-
-
-@pytest.mark.parametrize("value", ["1", "true", "on"])
-def test_confirmed_accepts_only_the_three_truthy_strings(value):
-    assert confirmed(value) is True
-
-
-@pytest.mark.parametrize("value", [None, "", "0", "false", "yes"])
-def test_confirmed_rejects_everything_else(value):
-    assert confirmed(value) is False
-
-
-def test_confirmed_strips_surrounding_whitespace_before_matching():
-    assert confirmed(" 1 ") is True
-
-
-def test_saved_prescription_id_parses_decimal_digits():
-    assert saved_prescription_id("42") == 42
-
-
-def test_saved_prescription_id_rejects_non_decimal_digits_instead_of_raising():
-    """`isdigit()`이면 통과했을 윗첨자(`"²"`)가 `isdecimal()`에서는 `None`이 된다."""
-    assert saved_prescription_id("²") is None
-    assert saved_prescription_id(None) is None
-    assert saved_prescription_id("") is None

@@ -1,7 +1,456 @@
-"""처방전 API 라우터. 선언만 한다 — 001-N7이 이어받아 라우트를 더한다."""
+"""처방전 API 라우터 — 미리보기·저장·열기·지우기·되살리기·발행(001-N7).
+
+화면은 **편집 상태(사람이 친 문자열)만** 보낸다. 계산·정규화·검증은 서버가 한다(ADR-002 3).
+입력칸으로 돌아가는 숫자는 전부 ``format_exact`` 문자열이다 — 스키마에서 ``str``로 둬 화면이
+숫자를 문자열로 바꿀 일이 없게 한다(ADR-002 3-4).
+
+저장 응답의 모양(ADR-002 3-8):
+
+- ``422`` ``{blocking, warnings}`` — 막는 사유. 저장하지 않았다.
+- ``409`` ``{warnings}`` — 경고만 있고 ``confirm_warnings``가 거짓. 저장하지 않았다. 화면은 오류가
+  아니라 확인 대화상자로 보이고, 확인하면 같은 편집 상태에 ``confirm_warnings: true``를 붙여 다시 보낸다.
+"""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from datetime import date
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from yakdong_rx import (
+    db,
+    herbs,
+    numfmt,
+    prescriptions,
+    publish,
+    routes_common,
+    settings,
+    sheetmap,
+    textnorm,
+)
+from yakdong_rx.routes_patient import PatientRef, to_ref
 
 # 접두·태그 줄은 001-N18이 쓰고 이후 아무도 고치지 않는다(ADR-002 2-2).
 router = APIRouter(prefix="/api/prescription", tags=["prescription"])
+
+# 요청 크기의 문턱. 칸별 길이 규칙은 `rules.validate_for_save`가 문장으로 막고, 이 값들은
+# 터무니없이 큰 요청을 받지 않는 문턱일 뿐이다. 약재 줄 수는 30줄 넘침을 검증이 문장으로
+# 알릴 수 있게 넉넉히 둔다.
+_MAX_TEXT = 1000
+_MAX_ITEMS = 100
+
+SettingsSnapshot = Annotated[settings.Settings, Depends(routes_common.settings_snapshot)]
+Text = Annotated[str, Field(max_length=_MAX_TEXT)]
+
+
+# --------------------------------------------------------------------------- 모양
+
+
+class DraftItem(BaseModel):
+    herb_name: Text = ""
+    processing: Text = ""
+    don: Text = ""
+
+
+class LiquidAuto(BaseModel):
+    """자동 계산. **숫자 칸이 스키마에 없다** — 화면이 계산한 총물량을 받을 자리가 없다."""
+
+    model_config = ConfigDict(extra="forbid")
+    liquid_source: Literal["auto"]
+
+
+class LiquidManual(BaseModel):
+    """사람이 직접 넣은 총물량 두 줄. 서버가 검증·파싱한다(ADR-001 §3-3)."""
+
+    model_config = ConfigDict(extra="forbid")
+    liquid_source: Literal["manual"]
+    total_liquid_cc: Text
+    total_liquid2_cc: Text
+
+
+class DraftIn(BaseModel):
+    """처방전 편집 상태 — 사람이 친 문자열 그대로. 계산 결과 칸이 없다."""
+
+    pres_date: Text = ""
+    formula_name: Text = ""
+    formula_source: Text = ""
+    medicine_kind_slot: int | None = None
+    chub_count: Text = ""
+    dose_cc: Text = ""
+    po_count: Text = ""
+    don_to_gram: Text = ""
+    items: list[DraftItem] = Field(default_factory=list, max_length=_MAX_ITEMS)
+    liquid: Annotated[LiquidAuto | LiquidManual, Field(discriminator="liquid_source")]
+    caution_tags: list[Text] = Field(default_factory=list, max_length=len(sheetmap.CAUTION_ITEMS))
+    reference_tags: list[Text] = Field(
+        default_factory=list, max_length=len(sheetmap.REFERENCE_ITEMS)
+    )
+    reference: Text = ""
+    etc_caution: Text = ""
+    memo: Text = ""
+    payment_amount: Text = ""
+    payment_date: Text = ""
+    payment_method: Literal["cash", "card"] | None = None
+
+
+class DraftOut(BaseModel):
+    """서버가 화면에 돌려주는 편집 상태. 숫자는 전부 ``format_exact`` 문자열이다."""
+
+    pres_date: str
+    formula_name: str
+    formula_source: str
+    medicine_kind_slot: int | None
+    chub_count: str
+    dose_cc: str
+    po_count: str
+    don_to_gram: str
+    items: list[DraftItem]
+    liquid_source: Literal["auto", "manual"]
+    total_liquid_cc: str
+    total_liquid2_cc: str
+    caution_tags: list[str]
+    reference_tags: list[str]
+    reference: str
+    etc_caution: str
+    memo: str
+    payment_amount: str
+    payment_date: str
+    payment_method: Literal["cash", "card"] | None
+
+
+class KindOption(BaseModel):
+    """약종 한 칸. 고르면 세 칸이 이 문자열 그대로 채워진다(``format_exact``)."""
+
+    slot: int
+    name: str
+    chub_count: str
+    dose_cc: str
+    po_count: str
+
+
+class TagOption(BaseModel):
+    key: str
+    label: str
+
+
+class Options(BaseModel):
+    """처방전 화면이 처음 읽는 것 — 새 처방의 처음 상태 · 이름이 있는 약종 · 태그 12개 문구."""
+
+    new_draft: DraftOut
+    kinds: list[KindOption]
+    caution_items: list[TagOption]
+    reference_items: list[TagOption]
+
+
+class PreviewOut(BaseModel):
+    """미리보기 — 저장되지 않는다. ``grams``는 편집 상태의 약재 줄과 같은 순서다.
+
+    ``liquid_exact``는 직접 입력으로 바꿀 때 입력칸에 넣을 폼 복귀 문자열이다. 입력에 숫자로
+    읽히지 않는 칸이 있으면 ``null``이다.
+    """
+
+    grams: list[str | None]
+    don_sum: str | None
+    total_herb_g: str
+    total_liquid_cc_1: str
+    total_liquid_cc_2: str
+    liquid_exact: list[str] | None
+    warnings: list[str]
+
+
+class PrescriptionOut(BaseModel):
+    id: int
+    revision: int
+    deleted: bool
+    patient: PatientRef
+    patient_no: str
+    patient_name: str
+    name_changed: bool
+    draft: DraftOut
+
+
+class SaveIn(BaseModel):
+    prescription_id: int | None = None
+    patient_id: int
+    confirm_warnings: bool = False
+    draft: DraftIn
+
+
+class SavedOut(BaseModel):
+    prescription: PrescriptionOut
+    #: 상단 띠의 「저장됨 HH:MM」 — 서버 시각이다.
+    saved_at: str
+
+
+class SaveBlockedOut(BaseModel):
+    blocking: list[str]
+    warnings: list[str]
+
+
+class NeedsConfirmOut(BaseModel):
+    warnings: list[str]
+
+
+class MessageOut(BaseModel):
+    message: str
+
+
+class DeleteIn(BaseModel):
+    patient_id: int
+
+
+class DeletedEntryOut(BaseModel):
+    id: int
+    deleted_at: str
+    date: str
+    patient_no: str
+    patient_name: str
+    formula_name: str
+
+
+class DeletedListOut(BaseModel):
+    entries: list[DeletedEntryOut]
+    total: int
+
+
+class HerbSuggestions(BaseModel):
+    names: list[str]
+
+
+class ExportOut(BaseModel):
+    """발행 결과. ``opened``가 거짓이면 파일은 만들어졌고 열기만 실패했다(ADR-002 7-1)."""
+
+    file_name: str
+    warnings: list[str]
+    missing_highlights: int
+    opened: bool
+
+
+class OpenedOut(BaseModel):
+    opened: bool
+
+
+# --------------------------------------------------------------------------- 변환
+
+
+def _to_draft(body: DraftIn) -> prescriptions.Draft:
+    manual = body.liquid if isinstance(body.liquid, LiquidManual) else None
+    return prescriptions.Draft(
+        pres_date=body.pres_date,
+        formula_name=body.formula_name,
+        formula_source=body.formula_source,
+        medicine_kind_slot=body.medicine_kind_slot,
+        chub_count=body.chub_count,
+        dose_cc=body.dose_cc,
+        po_count=body.po_count,
+        don_to_gram=body.don_to_gram,
+        items=tuple(
+            prescriptions.DraftItem(herb_name=i.herb_name, processing=i.processing, don=i.don)
+            for i in body.items
+        ),
+        liquid_source=body.liquid.liquid_source,
+        liquid_manual=None if manual is None else (manual.total_liquid_cc, manual.total_liquid2_cc),
+        caution_tags=tuple(body.caution_tags),
+        reference_tags=tuple(body.reference_tags),
+        reference=body.reference,
+        etc_caution=body.etc_caution,
+        memo=body.memo,
+        payment_amount=body.payment_amount,
+        payment_date=body.payment_date,
+        payment_method=body.payment_method,
+    )
+
+
+def _draft_out(draft: prescriptions.Draft) -> DraftOut:
+    liquid1, liquid2 = draft.liquid_manual or ("", "")
+    return DraftOut(
+        pres_date=draft.pres_date,
+        formula_name=draft.formula_name,
+        formula_source=draft.formula_source,
+        medicine_kind_slot=draft.medicine_kind_slot,
+        chub_count=draft.chub_count,
+        dose_cc=draft.dose_cc,
+        po_count=draft.po_count,
+        don_to_gram=draft.don_to_gram,
+        items=[
+            DraftItem(herb_name=i.herb_name, processing=i.processing, don=i.don)
+            for i in draft.items
+        ],
+        liquid_source=draft.liquid_source,  # type: ignore[arg-type]
+        total_liquid_cc=liquid1,
+        total_liquid2_cc=liquid2,
+        caution_tags=list(draft.caution_tags),
+        reference_tags=list(draft.reference_tags),
+        reference=draft.reference,
+        etc_caution=draft.etc_caution,
+        memo=draft.memo,
+        payment_amount=draft.payment_amount,
+        payment_date=draft.payment_date,
+        payment_method=draft.payment_method,  # type: ignore[arg-type]
+    )
+
+
+def _prescription_out(loaded: prescriptions.Loaded) -> PrescriptionOut:
+    return PrescriptionOut(
+        id=loaded.id,
+        revision=loaded.revision,
+        deleted=loaded.deleted,
+        patient=to_ref(loaded.patient),
+        patient_no=loaded.patient_no,
+        patient_name=loaded.patient_name,
+        name_changed=loaded.name_changed,
+        draft=_draft_out(loaded.draft),
+    )
+
+
+def _message(status: int, text: str) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"message": text})
+
+
+# --------------------------------------------------------------------------- 라우트
+# 고정 경로(`/options`·`/preview`·`/deleted`·`/herbs`)를 번호 경로(`/{prescription_id}`)보다 먼저 둔다.
+
+
+@router.get("/options")
+def options(snapshot: SettingsSnapshot) -> Options:
+    with db.connect() as conn:
+        kinds = settings.medicine_kinds(conn)
+    return Options(
+        new_draft=_draft_out(prescriptions.new_draft(snapshot)),
+        kinds=[
+            KindOption(
+                slot=kind.slot,
+                name=kind.name,
+                # 약종 프리셋이 채우는 세 칸도 폼 복귀 경로다 — 표시용 반올림을 쓰지 않는다(ADR-001 §3-6).
+                chub_count=numfmt.format_exact(kind.chub_count),
+                dose_cc=numfmt.format_exact(kind.dose_cc),
+                po_count=numfmt.format_exact(kind.po_count),
+            )
+            for kind in kinds
+            if textnorm.clean(kind.name)
+        ],
+        caution_items=[TagOption(key=k, label=v) for k, v in sheetmap.CAUTION_ITEMS],
+        reference_items=[TagOption(key=k, label=v) for k, v in sheetmap.REFERENCE_ITEMS],
+    )
+
+
+@router.post("/preview")
+def preview(body: DraftIn, snapshot: SettingsSnapshot) -> PreviewOut:
+    """미리보기. 상태를 바꾸지 않지만 본문이 커서 POST다(토큰·출처 검사를 그대로 지난다)."""
+    result = prescriptions.preview(_to_draft(body), snapshot)
+    return PreviewOut(
+        grams=result.grams,
+        don_sum=result.don_sum,
+        total_herb_g=result.total_herb_g,
+        total_liquid_cc_1=result.total_liquid_cc_1,
+        total_liquid_cc_2=result.total_liquid_cc_2,
+        liquid_exact=None if result.liquid_exact is None else list(result.liquid_exact),
+        warnings=result.warnings,
+    )
+
+
+@router.get("/deleted")
+def deleted() -> DeletedListOut:
+    with db.connect() as conn:
+        entries, total = prescriptions.deleted_entries(conn)
+    return DeletedListOut(
+        entries=[DeletedEntryOut(**entry.__dict__) for entry in entries], total=total
+    )
+
+
+@router.get("/herbs")
+def herb_suggestions(q: str = "") -> HerbSuggestions:
+    """약재명 후보 — 과거 처방 이력에서만. 이명을 바꿔 넣지 않는다(결정 8)."""
+    with db.connect() as conn:
+        found = herbs.search_herbs(conn, q)
+    return HerbSuggestions(names=[s.name for s in found])
+
+
+@router.post("/export-folder/open")
+def open_export_folder(snapshot: SettingsSnapshot) -> OpenedOut:
+    """설정의 발행물 저장 폴더를 연다. 화면이 경로를 보내는 자리가 없다(ADR-002 7-1)."""
+    return OpenedOut(opened=publish.open_export_folder(snapshot))
+
+
+@router.post(
+    "",
+    responses={422: {"model": SaveBlockedOut}, 409: {"model": NeedsConfirmOut}},
+)
+def save(body: SaveIn, snapshot: SettingsSnapshot) -> SavedOut:
+    """저장. 서버가 다시 계산한 값을 저장하고, 저장된 처방을 폼 복귀 문자열로 돌려준다."""
+    with db.connect() as conn:
+        try:
+            outcome = prescriptions.save(
+                conn,
+                _to_draft(body.draft),
+                patient_id=body.patient_id,
+                prescription_id=body.prescription_id,
+                settings=snapshot,
+                kinds=settings.medicine_kinds(conn),
+                confirm_warnings=body.confirm_warnings,
+                today=date.today(),
+            )
+        except prescriptions.SaveBlocked as exc:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=422, content={"blocking": exc.blocking, "warnings": exc.warnings}
+            )
+        except prescriptions.NeedsConfirm as exc:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=409, content={"warnings": exc.warnings}
+            )
+        except prescriptions.Rejected as exc:
+            # 대상이 없거나 다른 환자의 것 — 화면에서는 막는 사유와 같은 자리에 보인다.
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=422, content={"blocking": [str(exc)], "warnings": []}
+            )
+        loaded = prescriptions.load(conn, outcome.prescription_id)
+    assert loaded is not None  # 방금 같은 커넥션으로 커밋한 행이다
+    return SavedOut(prescription=_prescription_out(loaded), saved_at=outcome.saved_at[11:16])
+
+
+@router.get("/{prescription_id}", responses={404: {"model": MessageOut}})
+def get_prescription(prescription_id: int) -> PrescriptionOut:
+    with db.connect() as conn:
+        loaded = prescriptions.load(conn, prescription_id)
+    if loaded is None:
+        return _message(404, "처방을 찾지 못했습니다.")  # type: ignore[return-value]
+    return _prescription_out(loaded)
+
+
+@router.post("/{prescription_id}/delete", responses={409: {"model": MessageOut}})
+def delete(prescription_id: int, body: DeleteIn) -> MessageOut:
+    """지우기 — 묘비 표시만 한다. 행을 지우는 경로는 없다."""
+    with db.connect() as conn:
+        try:
+            prescriptions.delete(conn, prescription_id, patient_id=body.patient_id)
+        except prescriptions.Rejected as exc:
+            return _message(409, str(exc))  # type: ignore[return-value]
+    return MessageOut(message="지웠습니다. 되돌리기 화면에서 되살릴 수 있습니다.")
+
+
+@router.post("/{prescription_id}/restore", responses={409: {"model": MessageOut}})
+def restore(prescription_id: int) -> MessageOut:
+    with db.connect() as conn:
+        try:
+            prescriptions.restore(conn, prescription_id)
+        except prescriptions.Rejected as exc:
+            return _message(409, str(exc))  # type: ignore[return-value]
+    return MessageOut(message="되살렸습니다.")
+
+
+@router.post("/{prescription_id}/export", responses={409: {"model": MessageOut}})
+def export_prescription(prescription_id: int, snapshot: SettingsSnapshot) -> ExportOut:
+    """저장된 처방을 발행하고 연결 프로그램으로 연다. 발행 실패는 409 ``{message}``."""
+    with db.connect() as conn:
+        try:
+            done = publish.publish(conn, prescription_id, snapshot)
+        except publish.PublishRejected as exc:
+            return _message(409, str(exc))  # type: ignore[return-value]
+    return ExportOut(
+        file_name=done.file_name,
+        warnings=done.warnings,
+        missing_highlights=done.missing_highlights,
+        opened=done.opened,
+    )

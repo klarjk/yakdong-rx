@@ -2,10 +2,34 @@
 // 001-N7(**001-N7 회수 때 동결**), 패널 본문은 001-N10. 동결 뒤 이 파일은 아무도 고치지 않는다.
 
 /**
- * 001-N7이 편집 상태 타입으로 바꿔 끼우는 자리표(사람이 친 문자열 그대로).
- * 지금은 빈 자리표다 — ADR-002 2-7 판정 2는 이것이 001-N7의 실제 타입일 때만 참이다.
+ * 처방전 편집 상태 — **사람이 친 문자열 그대로**(001-N7 확정). 계산 결과 칸(그램·약재총량·자동 총물량)이
+ * 없다 — 그것은 서버 미리보기 응답에만 있다(ADR-002 3-1). 숫자 칸도 전부 문자열이다(3-4).
  */
-export type PrescriptionDraft = Record<string, never>;
+export type PrescriptionDraft = {
+  pres_date: string;
+  formula_name: string;
+  formula_source: string;
+  /** 약종 슬롯 1~5. 고르지 않았으면 null. */
+  medicine_kind_slot: number | null;
+  chub_count: string;
+  dose_cc: string;
+  po_count: string;
+  don_to_gram: string;
+  items: ReadonlyArray<{ herb_name: string; processing: string; don: string }>;
+  /** 총물량 두 줄을 함께 지배하는 출처 하나(ADR-002 3-3). */
+  liquid_source: "auto" | "manual";
+  /** 직접 입력한 총물량 두 줄 — liquid_source가 manual일 때만 뜻을 갖는다. */
+  liquid_manual: readonly [string, string];
+  caution_tags: ReadonlyArray<string>;
+  reference_tags: ReadonlyArray<string>;
+  reference: string;
+  etc_caution: string;
+  memo: string;
+  payment_amount: string;
+  /** `2026-10-02` 꼴 문자열. */
+  payment_date: string;
+  payment_method: "cash" | "card" | null;
+};
 
 /**
  * 얹기: 서식 → 처방전. **모든 숫자는 서버가 format_exact로 만든 문자열**(ADR-002 3-4).
