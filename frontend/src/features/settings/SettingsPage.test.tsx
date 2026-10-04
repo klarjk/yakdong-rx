@@ -1,0 +1,231 @@
+// 설정 화면 — 친 문자열이 그대로 오가고, 서버의 422 사유가 칸 아래에 붙고, 경로 칸의 null(앱 기본값)과
+// 빈 문자열이 구분되며, 늦게 온 옛 파일 이름 예시가 반영되지 않는지를 본다.
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// jsdom의 Request는 상대 주소를 풀지 못한다 — 기준 주소를 둔 클라이언트로 바꿔 낀다. 토큰 다리는 뺀다.
+vi.mock("@/api/client", async () => {
+  const createClient = (await import("openapi-fetch")).default;
+  return {
+    api: createClient({ baseUrl: "http://127.0.0.1" }),
+    onAuthFailure: () => () => undefined,
+  };
+});
+vi.mock("@/api/bridge", () => ({ setDirty: vi.fn() }));
+
+const KINDS = [
+  { slot: 1, name: "탕약", chub_count: "20", dose_cc: "120", po_count: "40" },
+  { slot: 2, name: "환약", chub_count: "10", dose_cc: "0", po_count: "0" },
+  { slot: 3, name: "", chub_count: "", dose_cc: "", po_count: "" },
+  { slot: 4, name: "", chub_count: "", dose_cc: "", po_count: "" },
+  { slot: 5, name: "", chub_count: "", dose_cc: "", po_count: "" },
+];
+
+function settingsOut(patch: Record<string, unknown> = {}) {
+  return {
+    don_to_gram: "3.75",
+    liquid1_coef: "1.5",
+    liquid1_const: "0",
+    liquid2_coef: "0",
+    liquid2_const: "0",
+    liquid2_enabled: true,
+    auto_calc_default: true,
+    payment_print: true,
+    mono_print: false,
+    export_dir: "/home/hong/out",
+    default_export_dir: "/home/hong/default-out",
+    template_path: null,
+    name_format: "{날짜}_{이름}",
+    name_example: "20261004_홍길동",
+    kinds: KINDS,
+    boot: {
+      app_dir: "/home/hong/app",
+      db_path: "/home/hong/app/rx.db",
+      port: null,
+      backup_dir: "/home/hong/app/backups",
+      backup_dir_is_default: true,
+      backup_keep: "10",
+    },
+    ...patch,
+  };
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+const fetchMock = vi.fn<(request: Request) => Promise<Response>>();
+
+beforeEach(() => {
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** GET은 `loaded`를 주고, PUT·name-preview는 호출자가 준 응답기로 넘긴다. */
+function serve(handlers: {
+  put?: (body: Record<string, unknown>) => Promise<Response> | Response;
+  preview?: (body: { name_format: string }) => Promise<Response> | Response;
+  loaded?: Record<string, unknown>;
+}) {
+  fetchMock.mockImplementation(async (request: Request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/api/settings" && request.method === "GET") return json(handlers.loaded ?? settingsOut());
+    if (pathname === "/api/settings" && request.method === "PUT") {
+      return handlers.put!((await request.json()) as Record<string, unknown>);
+    }
+    if (pathname === "/api/settings/name-preview") {
+      return handlers.preview!((await request.json()) as { name_format: string });
+    }
+    return json({ message: "없음" }, 404);
+  });
+}
+
+async function renderPage() {
+  const { default: SettingsPage } = await import("./SettingsPage");
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <SettingsPage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByLabelText("환산 1돈 (g)");
+}
+
+describe("설정 화면", () => {
+  it("불러온 문자열을 그대로 보이고, 친 문자열을 그대로 저장한다", async () => {
+    const sent: Record<string, unknown>[] = [];
+    serve({
+      put: (body) => {
+        sent.push(body);
+        return json(settingsOut({ kinds: [{ ...KINDS[0], name: "물약", chub_count: "07.50" }, ...KINDS.slice(1)] }));
+      },
+    });
+    const user = userEvent.setup();
+    await renderPage();
+
+    expect(screen.getByLabelText("환산 1돈 (g)")).toHaveValue("3.75");
+    expect(screen.getByLabelText("약종 1")).toHaveValue("탕약");
+
+    await user.clear(screen.getByLabelText("약종 1"));
+    await user.type(screen.getByLabelText("약종 1"), "물약");
+    await user.clear(screen.getByLabelText("약종 1 첩수"));
+    await user.type(screen.getByLabelText("약종 1 첩수"), "07.50");
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+
+    expect(await screen.findByText("설정을 저장했습니다.")).toBeInTheDocument();
+    const kind1 = (sent[0]!.kinds as Record<string, unknown>[])[0]!;
+    expect(kind1).toMatchObject({ slot: 1, name: "물약", chub_count: "07.50" });
+    expect(sent[0]!.don_to_gram).toBe("3.75");
+  });
+
+  it("422면 칸별 사유를 그 칸 아래에 붙이고 편집 값을 지키며, 응답 전에는 저장 중이다", async () => {
+    let answer!: (r: Response) => void;
+    serve({
+      put: () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.clear(screen.getByLabelText("환산 1돈 (g)"));
+    await user.type(screen.getByLabelText("환산 1돈 (g)"), "abc");
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+
+    const saving = await screen.findByRole("button", { name: "저장 중…" });
+    expect(saving).toBeDisabled();
+    expect(screen.queryByText("설정을 저장했습니다.")).not.toBeInTheDocument();
+
+    answer(
+      json(
+        {
+          errors: [
+            { field: "don_to_gram", reason: "not_number", message: "숫자가 아닙니다." },
+            { field: "kind_1_po_count", reason: "negative", message: "0 이상이어야 합니다." },
+          ],
+        },
+        422,
+      ),
+    );
+
+    expect(await screen.findByText("숫자가 아닙니다.")).toBeInTheDocument();
+    expect(screen.getByLabelText("환산 1돈 (g)")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("환산 1돈 (g)")).toHaveValue("abc");
+    expect(screen.getByText("포수 — 0 이상이어야 합니다.")).toBeInTheDocument();
+    expect(screen.getByLabelText("약종 1 포수")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("button", { name: "설정 저장" })).toBeEnabled();
+    expect(screen.queryByText("설정을 저장했습니다.")).not.toBeInTheDocument();
+  });
+
+  it("「기본값으로」는 null을 보내고, 칸을 비우기만 하면 빈 문자열을 보낸다", async () => {
+    const sent: Record<string, unknown>[] = [];
+    serve({
+      put: (body) => {
+        sent.push(body);
+        return json(settingsOut());
+      },
+    });
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.clear(screen.getByLabelText("발행물 저장 폴더"));
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+    await screen.findByText("설정을 저장했습니다.");
+    expect(sent[0]!.export_dir).toBe("");
+
+    await user.click(screen.getByRole("button", { name: "발행물 저장 폴더 앱 기본값으로" }));
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.export_dir).toBeNull();
+  });
+
+  it("파일 이름 예시는 서버 응답을 보이고, 늦게 온 옛 응답은 버린다", async () => {
+    const pending: Record<string, (r: Response) => void> = {};
+    serve({
+      preview: ({ name_format }) =>
+        new Promise<Response>((resolve) => {
+          pending[name_format] = resolve;
+        }),
+    });
+    const user = userEvent.setup();
+    await renderPage();
+    const input = screen.getByLabelText("파일 이름 형식");
+
+    await user.type(input, "a");
+    await waitFor(() => expect(pending["{날짜}_{이름}a"]).toBeDefined());
+    await user.type(input, "b");
+    await waitFor(() => expect(pending["{날짜}_{이름}ab"]).toBeDefined());
+
+    pending["{날짜}_{이름}ab"]!(json({ example: "새예시-ab", error: null }));
+    expect(await screen.findByText("새예시-ab")).toBeInTheDocument();
+
+    pending["{날짜}_{이름}a"]!(json({ example: "옛예시-a", error: null }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("옛예시-a")).not.toBeInTheDocument();
+    expect(screen.getByText("새예시-ab")).toBeInTheDocument();
+    expect(screen.getByText(/이렇게 저장됩니다/)).toBeInTheDocument();
+  });
+
+  it("DB 파일과 포트는 입력칸이 아니라 글자로만 보이고, 포트가 null이면 「자동」이다", async () => {
+    serve({});
+    await renderPage();
+
+    expect(screen.getByText("/home/hong/app/rx.db")).toBeInTheDocument();
+    expect(screen.getByText("자동")).toBeInTheDocument();
+    expect(screen.queryByLabelText("처방 DB 파일")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("포트")).not.toBeInTheDocument();
+  });
+});

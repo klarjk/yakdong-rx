@@ -38,6 +38,7 @@ def _settings(**overrides) -> settings.Settings:
         mono_print=False,
         export_dir=None,
         template_path=None,
+        name_format="{날짜}_{차트번호}_{이름}",
     )
     values.update(overrides)
     return settings.Settings(**values)

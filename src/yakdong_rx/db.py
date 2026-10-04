@@ -24,7 +24,7 @@ from typing import NamedTuple
 from yakdong_rx import backup, config
 
 #: 이 판이 요구하는 스키마 버전. ``resources/schema.sql`` 끝의 ``PRAGMA user_version``과 같아야 한다.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class Migration(NamedTuple):
@@ -39,11 +39,22 @@ class Migration(NamedTuple):
     apply: Callable[[sqlite3.Connection], None]
 
 
-#: **이번 판은 비어 있다.** 새 DB는 ``resources/schema.sql`` 하나로 완전한 모양을 한 번에
-#: 만들므로 올릴 것이 없다. 장치만 만들고 항목이 0인 상태로 출발한다 — 이것이 없으면
-#: 첫 업데이트에서 사용자에게 "DB를 지우고 다시 시작하라"고 말해야 하고, 이 앱에서
-#: 그 말은 "처방 기록을 버려라"와 같다.
-MIGRATIONS: tuple[Migration, ...] = ()
+def _v2_name_format(conn: sqlite3.Connection) -> None:
+    """v1 → v2: 발행 파일 이름 형식 칸(001-N9). 001-N19로 깔린 v1 DB가 있다.
+
+    기본값 글자는 ``resources/schema.sql``의 같은 칸과 같아야 한다 — 새 DB와 올린 DB가 다른
+    이름으로 발행하지 않게.
+    """
+    conn.execute(
+        "ALTER TABLE app_setting ADD COLUMN name_format TEXT NOT NULL "
+        "DEFAULT '{날짜}_{차트번호}_{이름}'"
+    )
+
+
+#: 새 DB는 ``resources/schema.sql`` 하나로 완전한 모양을 한 번에 만들므로 이 목록을 지나지
+#: 않는다. 이미 쓰던 DB만 여기를 지난다 — 이것이 없으면 업데이트에서 사용자에게 "DB를 지우고
+#: 다시 시작하라"고 말해야 하고, 이 앱에서 그 말은 "처방 기록을 버려라"와 같다.
+MIGRATIONS: tuple[Migration, ...] = (Migration(2, _v2_name_format),)
 
 
 class SchemaError(Exception):

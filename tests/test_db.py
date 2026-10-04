@@ -348,7 +348,7 @@ def test_open_or_die_refuses_a_file_that_is_not_a_database(tmp_path: Path):
 
 
 def test_open_or_die_refuses_when_no_migration_path_reaches_current_version(db_file: Path):
-    """남의 SQLite 파일을 DB 자리로 지정한 경우가 여기 걸린다(이번 판 목록은 비어 있다)."""
+    """남의 SQLite 파일을 DB 자리로 지정한 경우가 여기 걸린다(0 → 1 단계는 없다)."""
     # Arrange
     db.open_or_die(db_file)
     _bump_version(db_file, 0)
@@ -358,8 +358,36 @@ def test_open_or_die_refuses_when_no_migration_path_reaches_current_version(db_f
         db.open_or_die(db_file)
 
 
-def test_migrations_list_is_empty_in_this_release():
-    assert db.MIGRATIONS == ()
+def _make_v1(path: Path) -> None:
+    """001-N19로 깔린 v1 DB의 모양 — v2의 `name_format` 칸이 없다."""
+    db.open_or_die(path)
+    with db.connect(path) as conn:
+        conn.execute("UPDATE app_setting SET don_to_gram = 3.75")
+        conn.execute("ALTER TABLE app_setting DROP COLUMN name_format")
+        conn.execute("PRAGMA user_version = 1")
+        conn.commit()
+
+
+def test_v1_database_is_migrated_to_v2_with_the_default_name_format(
+    db_file: Path, backup_root: Path
+):
+    # Arrange
+    _make_v1(db_file)
+
+    # Act
+    result = db.open_or_die(db_file)
+
+    # Assert — 백업을 뜬 뒤 칸이 스키마와 같은 기본값으로 생기고, 기존 설정은 그대로다.
+    assert result.migrated_from == 1
+    assert result.backup_path is not None and result.backup_path.exists()
+    with db.connect(db_file) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+        row = conn.execute("SELECT don_to_gram, name_format FROM app_setting").fetchone()
+    assert row["don_to_gram"] == 3.75
+    with db.connect(db_file.with_name("fresh.db")) as fresh:
+        fresh.executescript(config.SCHEMA_PATH.read_text(encoding="utf-8"))
+        expected = fresh.execute("SELECT name_format FROM app_setting").fetchone()[0]
+    assert row["name_format"] == expected == "{날짜}_{차트번호}_{이름}"
 
 
 # ── 기동 게이트: 마이그레이션(가짜 단계 주입) ────────────────────────────────
@@ -386,6 +414,8 @@ def test_migration_runs_after_a_backup_is_taken(
         seen.append(len(backup.list_backups(backup_root, backup.MIGRATION_LABEL)))
         conn.execute("ALTER TABLE patient ADD COLUMN memo TEXT")
 
+    # 가짜 단계 하나로 0 → 1을 시험한다 — 목표 버전도 1로 맞춘다.
+    monkeypatch.setattr(db, "SCHEMA_VERSION", 1)
     monkeypatch.setattr(db, "MIGRATIONS", (db.Migration(1, apply),))
 
     # Act
@@ -413,6 +443,8 @@ def test_migration_does_not_start_when_the_backup_fails(
     def apply(conn):
         called.append("applied")
 
+    # 가짜 단계 하나로 0 → 1을 시험한다 — 목표 버전도 1로 맞춘다.
+    monkeypatch.setattr(db, "SCHEMA_VERSION", 1)
     monkeypatch.setattr(db, "MIGRATIONS", (db.Migration(1, apply),))
 
     # Act
@@ -440,6 +472,8 @@ def test_failed_migration_leaves_version_and_data_untouched(
         conn.execute("INSERT INTO patient (chart_no, name) VALUES ('0002', '임꺽정')")
         raise RuntimeError("중간에 죽는다")
 
+    # 가짜 단계 하나로 0 → 1을 시험한다 — 목표 버전도 1로 맞춘다.
+    monkeypatch.setattr(db, "SCHEMA_VERSION", 1)
     monkeypatch.setattr(db, "MIGRATIONS", (db.Migration(1, apply),))
 
     # Act
@@ -453,7 +487,7 @@ def test_failed_migration_leaves_version_and_data_untouched(
     assert chart_nos == ["0001"]
 
 
-def test_apply_migrations_runs_steps_in_order(conn):
+def test_apply_migrations_runs_steps_in_order(conn, monkeypatch: pytest.MonkeyPatch):
     """마이그레이션 적용부는 따로 부를 수 있다 — `open_or_die`의 공개 인자를 늘리지 않는다."""
     # Arrange
     order: list[int] = []
@@ -461,6 +495,7 @@ def test_apply_migrations_runs_steps_in_order(conn):
         db.Migration(2, lambda c: order.append(2)),
         db.Migration(1, lambda c: order.append(1)),
     )
+    monkeypatch.setattr(db, "SCHEMA_VERSION", 1)
 
     # Act — 이번 판의 목표 버전을 넘는 단계(2)는 적용하지 않는다.
     reached = db._apply_migrations(conn, 0, steps)

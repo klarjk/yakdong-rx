@@ -1,4 +1,4 @@
--- yakdong-rx 스키마 v1 (공개 배포판).
+-- yakdong-rx 스키마 v2 (공개 배포판). v1 → v2는 `app_setting.name_format` 한 칸이다.
 --
 -- 테이블 11개다. 새 DB는 이 파일 하나로 **완전한 모양을 한 번에** 만든다 —
 -- 컬럼을 나중에 붙이는 `ALTER TABLE` 목록이 없다. 이미 쓰던 사용자의 DB에 컬럼이
@@ -211,7 +211,10 @@ CREATE TABLE IF NOT EXISTS app_setting (
     -- **NULL은 "앱이 정한 기본 경로를 쓴다"는 뜻**이고 읽는 자리는 `is None`만 쓴다.
     -- 빈 문자열은 저장 시점에 거절한다(빈 값·0을 삼키는 함정이 경로에는 없다).
     export_dir       TEXT,
-    template_path    TEXT
+    template_path    TEXT,
+    -- 발행 파일 이름 형식(v2). 자리표시는 `{날짜}`·`{차트번호}`·`{이름}` 셋이다(`publish.file_stem`).
+    -- 이 기본값은 `db.MIGRATIONS`의 v2 단계에도 같은 글자로 있다 — 한쪽을 고치면 다른 쪽도 고친다.
+    name_format      TEXT    NOT NULL DEFAULT '{날짜}_{차트번호}_{이름}'
 );
 
 -- 약종 슬롯 5행. 행을 지우거나 만들지 않고 **값만 고친다.**
@@ -250,4 +253,4 @@ CREATE INDEX IF NOT EXISTS idx_user_formula_item     ON user_formula_item(formul
 INSERT OR IGNORE INTO app_setting (id) VALUES (1);
 INSERT OR IGNORE INTO medicine_kind (slot) VALUES (1), (2), (3), (4), (5);
 
-PRAGMA user_version = 1;
+PRAGMA user_version = 2;
