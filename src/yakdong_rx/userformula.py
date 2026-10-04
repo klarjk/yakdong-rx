@@ -1,0 +1,214 @@
+"""내 서식(``user_formula``) — 처방전 화면에서 저장하고, 찾고, 얹고, 지운다.
+
+**이 모듈이 ``user_formula``·``user_formula_item``의 유일한 쓰기 경로다.** 다른 모듈이 두 테이블에
+직접 INSERT·UPDATE·DELETE하지 않는다.
+
+지키는 규약(원본 ``userformula``에서 옮김).
+
+1. **그램은 화면에서 받지 않는다.** 저장 요청에 그램 칸이 없고, ``rules.compute``의 서버 재계산분만
+   저장한다. 얹기 경로는 저장된 그램을 읽지 않는다.
+2. **사람이 친 글자는 ``textnorm.clean``만 지난다.** 저장·이름 대조·찾기가 같은 함수를 지난다 —
+   ``UNIQUE(formula_name)``은 바이트 비교라, 분해형(NFD) 이름을 그대로 넣으면 눈에 같은 이름이 두
+   행이 되고 덮어쓰기가 조용히 실패한다.
+3. **UPSERT를 쓰지 않는다.** 덮어쓰기는 지우고 다시 넣는다 — 약재가 줄어든 서식을 덮을 때 옛 약재
+   행이 남는 경로를 없앤다. 약재 행은 ``ON DELETE CASCADE``로 함께 사라진다.
+4. **환자 관련 검증을 두지 않는다.** ``rules.validate_for_save``를 부르지 않는다 — 차트번호·처방일을
+   막아 "환자 없는 빈 처방전에서도 서식은 저장된다"를 깬다. 저장 입력에 환자 칸 자체가 없다.
+5. 복용주의 ``''``은 "전부 해제"라는 값이다(컬럼이 ``NOT NULL``) — 얹을 때 언제나 목록(빈 목록 포함)이다.
+"""
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+
+from yakdong_rx import formulary, rules, sheetmap, textnorm
+from yakdong_rx.prescriptions import DraftItem
+from yakdong_rx.settings import Settings
+
+# 찾기 한 번에 내 서식이 차지하는 최대 자리. 남는 자리는 기본 서식이 채운다.
+USER_LIMIT = 10
+
+
+class Blocked(Exception):
+    """저장하지 않았다 — 막는 사유 문장 목록."""
+
+    def __init__(self, reasons: list[str]):
+        super().__init__("; ".join(reasons))
+        self.reasons = reasons
+
+
+class NameTaken(Exception):
+    """같은 이름의 내 서식이 있다 — 덮어쓸지 물어야 한다."""
+
+
+@dataclass(frozen=True)
+class Draft:
+    """서식으로 저장할 처방전 칸 — 사람이 친 문자열 그대로."""
+
+    formula_name: str
+    formula_source: str
+    chub_count: str
+    dose_cc: str
+    po_count: str
+    don_to_gram: str
+    items: tuple[DraftItem, ...]
+    caution_tags: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Saved:
+    id: int
+    formula_name: str
+    replaced: bool
+
+
+# --------------------------------------------------------------------------- 저장
+
+
+def _validate(draft: Draft, computed: rules.Computed) -> list[str]:
+    reasons: list[str] = []
+    name = textnorm.clean(draft.formula_name)
+    if not name:
+        reasons.append("처방명 칸이 비어 있습니다 — 서식 이름이 됩니다.")
+    if not any(textnorm.clean(item.herb_name) for item in draft.items):
+        reasons.append("약재가 한 줄도 없습니다.")
+    if len(draft.items) > sheetmap.ITEM_ROW_COUNT:
+        reasons.append(f"약재는 {sheetmap.ITEM_ROW_COUNT}줄까지 넣을 수 있습니다 — 줄을 줄여 주세요.")
+
+    def too_long(value: str) -> bool:
+        return len(textnorm.clean(value)) > rules.MAX_SHORT_TEXT
+
+    limit = f"{rules.MAX_SHORT_TEXT}자 이내로 줄여 주세요."
+    if too_long(draft.formula_name):
+        reasons.append(f"처방명 칸이 너무 깁니다 — {limit}")
+    if too_long(draft.formula_source):
+        reasons.append(f"출전 칸이 너무 깁니다 — {limit}")
+    for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
+        if too_long(item.herb_name):
+            reasons.append(f"{row_no}번째 약재명 칸이 너무 깁니다 — {limit}")
+        if too_long(item.processing):
+            reasons.append(f"{row_no}번째 수치 칸이 너무 깁니다 — {limit}")
+    # 숫자로 읽히지 않는 칸은 막는다 — 그대로 두면 빈 값(NULL)으로 조용히 저장된다.
+    reasons.extend(computed.warnings)
+    return reasons
+
+
+def _compute(draft: Draft, settings: Settings) -> rules.Computed:
+    form: dict[str, str] = {
+        "chub_count": draft.chub_count,
+        "dose_cc": draft.dose_cc,
+        "po_count": draft.po_count,
+        "don_to_gram": draft.don_to_gram,
+    }
+    for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
+        form[f"don_{row_no}"] = item.don
+    return rules.compute(form, settings)
+
+
+def save(conn: sqlite3.Connection, draft: Draft, *, settings: Settings, overwrite: bool) -> Saved:
+    """처방전 칸을 내 서식으로 저장한다.
+
+    같은 이름이 있고 ``overwrite``가 거짓이면 :class:`NameTaken` — 아무것도 바꾸지 않는다. 막는
+    사유가 있으면 :class:`Blocked`. 어떤 예외에도 롤백한다 — 서식 행만 남고 약재가 빈 반쪽 저장을
+    만들지 않는다.
+    """
+    computed = _compute(draft, settings)
+    reasons = _validate(draft, computed)
+    if reasons:
+        raise Blocked(reasons)
+
+    name = textnorm.clean(draft.formula_name)
+    exists = conn.execute("SELECT 1 FROM user_formula WHERE formula_name = ?", (name,)).fetchone()
+    if exists is not None and not overwrite:
+        # 예외에 처방명을 싣지 않는다 — 누가 이 예외를 로그로 남겨도 이름이 새지 않게.
+        raise NameTaken()
+
+    items = [
+        (
+            textnorm.clean(item.herb_name),
+            textnorm.clean(item.processing) or None,
+            rules.parse_number(item.don),
+            # 줄 번호는 편집 상태의 원래 줄이다 — 빈 줄을 건너뛴 번호로 읽으면 그램이 어긋난다.
+            computed.raw_grams[row_no - 1],
+        )
+        for row_no, item in enumerate(draft.items, start=1)
+        if textnorm.clean(item.herb_name)
+    ]
+    selected = {textnorm.clean(key) for key in draft.caution_tags}
+    caution_tags = ",".join(key for key, _ in sheetmap.CAUTION_ITEMS if key in selected)
+
+    try:
+        if exists is not None:
+            conn.execute("DELETE FROM user_formula WHERE formula_name = ?", (name,))
+        cur = conn.execute(
+            "INSERT INTO user_formula "
+            "(formula_name, formula_source, chub_count, dose_cc, po_count, don_to_gram, caution_tags) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                name,
+                textnorm.clean(draft.formula_source) or None,
+                rules.parse_number(draft.chub_count),
+                rules.parse_number(draft.dose_cc),
+                rules.parse_number(draft.po_count),
+                # 환산 1돈 기본값을 박지 않는다 — 칸이 비었으면 NULL이고, 얹을 때 화면 값을 그대로 둔다.
+                rules.parse_number(draft.don_to_gram),
+                caution_tags,
+            ),
+        )
+        formula_id = int(cur.lastrowid)
+        conn.executemany(
+            "INSERT INTO user_formula_item (formula_id, item_no, herb_name, processing, don, gram) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            [(formula_id, item_no, *item) for item_no, item in enumerate(items, start=1)],
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        # 확인과 넣기 사이에 같은 이름이 생겼다 — 덮어쓸지 다시 묻는다.
+        conn.rollback()
+        raise NameTaken() from None
+    except BaseException:
+        conn.rollback()
+        raise
+    return Saved(id=formula_id, formula_name=name, replaced=exists is not None)
+
+
+# --------------------------------------------------------------------------- 찾기·얹기·지우기
+
+
+def search(conn: sqlite3.Connection, query: str | None, limit: int = USER_LIMIT) -> list[formulary.Suggestion]:
+    """처방명에 ``query``가 들어 있는 내 서식. 질의어 정규화·정렬은 기본 서식 찾기와 같다."""
+    normalized = formulary.normalize_query(query)
+    if not normalized:
+        return []
+    rows = conn.execute(
+        "SELECT id, formula_name, formula_source FROM user_formula "
+        "WHERE formula_name LIKE ? ESCAPE '\\'",
+        (f"%{formulary.escape_like(normalized)}%",),
+    ).fetchall()
+    return formulary.rank(rows, normalized, limit)
+
+
+def applied(conn: sqlite3.Connection, formula_id: int) -> formulary.Applied | None:
+    """내 서식 1건을 얹기 모양으로 읽는다. 없는 번호는 ``None``."""
+    row = conn.execute("SELECT * FROM user_formula WHERE id = ?", (formula_id,)).fetchone()
+    if row is None:
+        return None
+    items = conn.execute(
+        "SELECT herb_name, processing, don FROM user_formula_item "
+        "WHERE formula_id = ? ORDER BY item_no, id",
+        (formula_id,),
+    ).fetchall()
+    return formulary.to_applied(row, items, formulary.caution_keys(row["caution_tags"] or ""))
+
+
+def delete(conn: sqlite3.Connection, formula_id: int) -> str | None:
+    """내 서식을 지우고 그 이름을 돌려준다. 없으면 ``None``(아무것도 바꾸지 않는다).
+
+    처방 장부가 아니라 사용자가 만든 서식이라 행을 지운다 — 「물리 삭제 금지」는 처방 장부의 규칙이다.
+    """
+    row = conn.execute("SELECT formula_name FROM user_formula WHERE id = ?", (formula_id,)).fetchone()
+    if row is None:
+        return None
+    conn.execute("DELETE FROM user_formula WHERE id = ?", (formula_id,))
+    conn.commit()
+    return row["formula_name"]
