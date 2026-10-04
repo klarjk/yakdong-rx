@@ -297,7 +297,7 @@ flowchart TD
 | 001-N18 | 구현 | 서브 | 001-N15·001-N16·001-N17 | — | — | 완료 | 메인 | nodes/001-N18.md |
 | 001-N19 | 연구 | 사용자 | 001-N18 | — | — | 완료 | — | nodes/001-N19.md |
 | 001-N7 | 구현 | 서브 | 001-N6·001-N18 | — | — | 완료 | 메인 | nodes/001-N7.md |
-| 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · frontend/src/features/patients/** | 진행 | dev-yakdong-rx-001n8 · /Users/klar/Projects/yakdong-rx-nodes/001-n8 | — |
+| 001-N8 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{patients,routes_patient}.py · frontend/src/features/patients/** | 완료 | dev-yakdong-rx-001n8 · /Users/klar/Projects/yakdong-rx-nodes/001-n8 | nodes/001-N8.md · node/001-n8 |
 | 001-N9 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{routes_settings,settings,db,publish}.py · src/yakdong_rx/resources/schema.sql · routes_rx.py의 발행 호출 한 줄 · frontend/src/features/settings/** | 진행 | dev-yakdong-rx-001n9 · /Users/klar/Projects/yakdong-rx-nodes/001-n9 | — |
 | 001-N10 | 구현 | 서브 | 001-N7 | — | src/yakdong_rx/{formulary,userformula,routes_formula}.py · frontend/src/features/formula/** | 진행 | dev-yakdong-rx-001n10 · /Users/klar/Projects/yakdong-rx-nodes/001-n10 | — |
 | 001-N11 | 실행 | 메인 | 001-N8·001-N9·001-N10 | — | — | 대기 | — | — |
@@ -411,6 +411,10 @@ flowchart TD
 - [ ] 설치본 SHA256·빌드 증명(attestation)을 산출물에 더한다 — 001-N20 릴리스 전(001-N18 보안 리뷰 유보).
 - [ ] GitHub 액션을 커밋 해시로 고정하고 Node 24 판으로 올린다·setup-uv 판 고정 — 러너가 Node 20 지원 종료를
       경고 중(001-N18 빌드 run 37067504057).
+- [ ] 디자인 사양서 3-3 정리 — 환자 화면의 「고치기」 단추 추가, 찾기 칸 이름표가 2-3 「이름표는 칸 위」와 어긋남 (001-N8 발견)
+- [ ] FastAPI 기본 422 응답이 입력값(`input`)을 되돌려 준다 — `app.py` 오류 처리에서 걷어낼지 (001-N8 발견)
+- [ ] 처방전 화면 결제수단 단추 「현금 / 카드」가 1440 폭에서 두 줄로 꺾임 (001-N8 발견, 001-N7 화면)
+- [ ] 공통 `ConfirmDialog`가 요청 중(`busy`)에도 Esc·바깥 누름으로 닫힌다 — 처방전의 환자 찾기 대화상자에 같은 구멍 (001-N8 발견)
 - [ ] 저장된 처방의 갱신 이력을 볼 수 있는 화면. 이력을 쌓기만 하고 열람 경로가 원본에도
       없어, 공개판도 같은 상태로 출발한다.
 
@@ -441,4 +445,5 @@ flowchart TD
 - [ ] 저장 요청이 pydantic 문턱(칸 1,000자·약재 100줄·태그 정원)을 넘으면 사유 없는 "저장하지 못했습니다"만 보인다 — 서버 문장으로 바꿀지 (001-N7 리뷰 C3)
 - [ ] 지운 처방을 처방전 화면에 열어 둔 채 되돌리기 화면에서 되살리면 편집기의 "지운 처방" 표시가 남는다 — 지운 처방을 여는 경로가 생길 때 함께 (001-N7 리뷰 C5)
 - [ ] 저장 응답의 판 불일치 갈래 화면 테스트 · 저장 뒤 약재 후보 질의가 줄 수만큼 한꺼번에 다시 나가는 것 (001-N7 리뷰 C7)
+- [ ] 환자 화면 시험에 고치기 거절(422)·네트워크 오류 갈래가 없다 (001-N8 유보)
 - [ ] API 번호 칸(`patient_id`·`prescription_id`·`medicine_kind_slot`)에 정수 범위가 없어 2^63 이상은 500 (001-N7 보안 리뷰 S4)
