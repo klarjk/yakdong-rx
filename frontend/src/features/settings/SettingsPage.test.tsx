@@ -6,6 +6,8 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { canChooseFolder, chooseFolder } from "@/api/bridge";
+
 // jsdom의 Request는 상대 주소를 풀지 못한다 — 기준 주소를 둔 클라이언트로 바꿔 낀다. 토큰 다리는 뺀다.
 vi.mock("@/api/client", async () => {
   const createClient = (await import("openapi-fetch")).default;
@@ -14,7 +16,7 @@ vi.mock("@/api/client", async () => {
     onAuthFailure: () => () => undefined,
   };
 });
-vi.mock("@/api/bridge", () => ({ setDirty: vi.fn() }));
+vi.mock("@/api/bridge", () => ({ setDirty: vi.fn(), canChooseFolder: vi.fn(() => false), chooseFolder: vi.fn() }));
 
 const KINDS = [
   { slot: 1, name: "탕약", chub_count: "20", dose_cc: "120", po_count: "40" },
@@ -69,6 +71,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.mocked(canChooseFolder).mockReturnValue(false);
 });
 
 /** GET은 `loaded`를 주고, PUT·name-preview는 호출자가 준 응답기로 넘긴다. */
@@ -217,6 +220,36 @@ describe("설정 화면", () => {
     expect(screen.queryByText("옛예시-a")).not.toBeInTheDocument();
     expect(screen.getByText("새예시-ab")).toBeInTheDocument();
     expect(screen.getByText(/이렇게 저장됩니다/)).toBeInTheDocument();
+  });
+
+  it("폴더 고르기 창을 쓸 수 있으면 고른 경로가 칸에 채워져 저장 요청에 실린다", async () => {
+    vi.mocked(canChooseFolder).mockReturnValue(true);
+    vi.mocked(chooseFolder).mockResolvedValue("/home/hong/picked");
+    const sent: Record<string, unknown>[] = [];
+    serve({
+      put: (body) => {
+        sent.push(body);
+        return json(settingsOut());
+      },
+    });
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.click(screen.getByRole("button", { name: "발행물 저장 폴더 찾아보기" }));
+    await waitFor(() => expect(screen.getByLabelText("발행물 저장 폴더")).toHaveValue("/home/hong/picked"));
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+
+    await screen.findByText("설정을 저장했습니다.");
+    expect(sent[0]!.export_dir).toBe("/home/hong/picked");
+    expect(screen.queryByRole("button", { name: "서식 파일 찾아보기" })).not.toBeInTheDocument();
+  });
+
+  it("폴더 고르기 창을 쓸 수 없으면 찾아보기 단추가 없다", async () => {
+    vi.mocked(canChooseFolder).mockReturnValue(false);
+    serve({});
+    await renderPage();
+
+    expect(screen.queryByRole("button", { name: /찾아보기/ })).not.toBeInTheDocument();
   });
 
   it("DB 파일과 포트는 입력칸이 아니라 글자로만 보이고, 포트가 null이면 「자동」이다", async () => {

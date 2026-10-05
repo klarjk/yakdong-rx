@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getToken, resetTokenForTests, setDirty, TokenUnavailableError } from "./bridge";
+import { canChooseFolder, chooseFolder, getToken, resetTokenForTests, setDirty, TokenUnavailableError } from "./bridge";
 
 function makeApi(token = "tok-1") {
   return {
@@ -102,6 +102,38 @@ describe("getToken 개발 갈래", () => {
     vi.stubEnv("VITE_YAKDONG_DEV_TOKEN", "");
 
     await expect(getToken()).rejects.toBeInstanceOf(TokenUnavailableError);
+  });
+});
+
+describe("폴더 고르기", () => {
+  function withChooser(result: string) {
+    const choose_folder = vi.fn<() => Promise<string>>().mockResolvedValue(result);
+    window.pywebview = { api: { ...makeApi(), choose_folder } };
+    return choose_folder;
+  }
+
+  it("canChooseFolder는 choose_folder가 있을 때만 참이다", () => {
+    expect(canChooseFolder()).toBe(false);
+    window.pywebview = { api: makeApi() };
+    expect(canChooseFolder()).toBe(false);
+    withChooser("/x");
+    expect(canChooseFolder()).toBe(true);
+  });
+
+  it("고른 경로를 그대로 돌려준다", async () => {
+    withChooser("/home/hong/out");
+
+    await expect(chooseFolder()).resolves.toBe("/home/hong/out");
+  });
+
+  it("취소(빈 문자열)면 null이다", async () => {
+    withChooser("");
+
+    await expect(chooseFolder()).resolves.toBeNull();
+  });
+
+  it("다리가 없으면 null이다", async () => {
+    await expect(chooseFolder()).resolves.toBeNull();
   });
 });
 

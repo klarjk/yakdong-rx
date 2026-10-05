@@ -1,9 +1,11 @@
 // pywebview 창 다리 — 화면이 토큰을 받는 유일한 길(ADR-002 4-3·4-5). 001-N18 소유.
-// 다리가 노출하는 메서드는 둘뿐이다: get_token · set_dirty.
+// 다리가 노출하는 메서드는 셋뿐이다: get_token · set_dirty · choose_folder.
 
 type BridgeApi = {
   get_token: () => Promise<string>;
   set_dirty: (dirty: boolean) => Promise<void>;
+  /** 폴더 고르기 창. 취소하면 빈 문자열. */
+  choose_folder?: () => Promise<string>;
 };
 
 declare global {
@@ -71,6 +73,19 @@ export function getToken(timeoutMs: number = BRIDGE_WAIT_MS): Promise<string> {
 export function setDirty(dirty: boolean): void {
   const api = window.pywebview?.api;
   if (api) void api.set_dirty(dirty);
+}
+
+/** 폴더 고르기 창을 쓸 수 있는가. 다리가 없는 개발 실행(브라우저)에서는 거짓이다. */
+export function canChooseFolder(): boolean {
+  return typeof window.pywebview?.api?.choose_folder === "function";
+}
+
+/** 폴더 고르기 창을 띄운다. 고른 경로를 돌려주고, 취소했거나 다리가 없으면 `null`. */
+export async function chooseFolder(): Promise<string | null> {
+  const choose = window.pywebview?.api?.choose_folder;
+  if (!choose) return null;
+  const path = await choose();
+  return path || null;
 }
 
 /** 시험 전용 — 붙잡아 둔 토큰을 비운다. */

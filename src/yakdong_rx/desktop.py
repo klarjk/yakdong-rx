@@ -19,7 +19,8 @@
 창 닫은 뒤(6단계)는 감싸지 않는다.
 
 **토큰은 창 다리(``js_api``)로만 건넨다.** 디스크·명령행·환경 변수에 쓰지 않는다. 다리 객체는
-공개 메서드 둘(``get_token``·``set_dirty``)만 갖는다 — pywebview는 다리의 공개 속성에 달린 객체의
+공개 메서드 셋(``get_token``·``set_dirty``·``choose_folder``)만 갖는다 —
+pywebview는 다리의 공개 속성에 달린 객체의
 메서드까지 노출하므로, 창·서버 참조는 밑줄 속성의 닫힌 함수 안에만 둔다.
 """
 from __future__ import annotations
@@ -264,14 +265,16 @@ def is_own_origin(url: str | None, origin: str) -> bool:
 
 
 class Bridge:
-    """창 안 스크립트에 노출되는 다리. **공개 메서드는 둘뿐이다.**
+    """창 안 스크립트에 노출되는 다리. **공개 메서드는 셋뿐이다.**
 
     창·서버 참조를 공개 속성으로 두지 않는다 — 밑줄 속성은 pywebview가 노출하지 않는다.
     """
 
-    def __init__(self, get_token: Callable[[], str], set_dirty: Callable[[bool], None]) -> None:
+    def __init__(self, get_token: Callable[[], str], set_dirty: Callable[[bool], None],
+                 choose_folder: Callable[[], str]) -> None:
         self._get_token = get_token
         self._set_dirty = set_dirty
+        self._choose_folder = choose_folder
 
     def get_token(self) -> str:
         return self._get_token()
@@ -279,15 +282,28 @@ class Bridge:
     def set_dirty(self, dirty: bool) -> None:
         self._set_dirty(bool(dirty))
 
+    def choose_folder(self) -> str:
+        return self._choose_folder()
+
 
 def make_bridge(token: str, origin: str, current_url: Callable[[], str | None],
-                set_confirm_close: Callable[[bool], None]) -> Bridge:
-    """다리를 만든다. 토큰은 창이 자기 서버 출처에 있을 때만 내준다(아니면 빈 문자열)."""
+                set_confirm_close: Callable[[bool], None],
+                pick_folder: Callable[[], str | None] = lambda: None) -> Bridge:
+    """다리를 만든다. 토큰과 폴더 고르기는 창이 자기 서버 출처에 있을 때만 내준다(아니면 빈 문자열).
+
+    폴더 고르기는 인자를 받지 않는다 — 화면이 보낸 경로로 창을 열지 않는다. 고른 경로는 칸에
+    채워질 뿐이고 저장 때 서버 검증을 지난다.
+    """
 
     def get_token() -> str:
         return token if is_own_origin(current_url(), origin) else ""
 
-    return Bridge(get_token, set_confirm_close)
+    def choose_folder() -> str:
+        if not is_own_origin(current_url(), origin):
+            return ""
+        return pick_folder() or ""
+
+    return Bridge(get_token, set_confirm_close, choose_folder)
 
 
 # ── 서버 ─────────────────────────────────────────────────────────────────────
@@ -407,7 +423,12 @@ def main() -> int:
             # 직접 띄우면 맥에서 교착된다(주 스레드에서 주 스레드 작업을 기다림).
             window.confirm_close = dirty
 
-        bridge = make_bridge(token, origin, lambda: window.get_current_url(), set_confirm_close)
+        def pick_folder() -> str | None:
+            # 취소하면 None, 고르면 경로 하나가 든 목록(윈도우)이나 튜플(맥)이 온다.
+            chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
+            return chosen[0] if chosen else None
+
+        bridge = make_bridge(token, origin, lambda: window.get_current_url(), set_confirm_close, pick_folder)
         try:
             first = webview.screens[0]
             screen = (first.width, first.height)

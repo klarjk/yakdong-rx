@@ -1,5 +1,6 @@
 // 설정 화면의 카드 넷 — 사양서 3-4. 약종 · 환산과 총물량 · 인쇄와 발행 파일 · 자료 위치.
 // 값은 전부 편집 상태의 문자열이고, 칸 아래 오류 문장은 서버가 준 사유다(사양서 2-1).
+import { canChooseFolder, chooseFolder } from "@/api/bridge";
 import { Button, Card, CheckboxField, Inset, TextField } from "@/components/ui";
 
 import { kindField, type KindForm, type SettingsForm, type SettingsOut } from "./form";
@@ -174,20 +175,33 @@ function Formula({
   );
 }
 
-/** 경로 칸 — 비었을 때(`null`)는 앱 기본값을 자리표시로 보이고, 「기본값으로」가 `null`로 되돌린다. */
+/**
+ * 경로 칸 — 비었을 때(`null`)는 앱 기본값을 자리표시로 보이고, 「기본값으로」가 `null`로 되돌린다.
+ * `folder`면 「찾아보기」(폴더 고르기 창)를 둔다 — 창 다리가 없는 개발 실행에서는 숨긴다.
+ */
 function PathField({
   label,
   value,
   defaultLabel,
   error,
+  folder = false,
   onChange,
 }: {
   label: string;
   value: string | null;
   defaultLabel: string;
   error?: string;
+  folder?: boolean;
   onChange: (value: string | null) => void;
 }) {
+  const browse = () => {
+    // 다리 호출이 실패하면 칸을 그대로 둔다 — 직접 적는 길이 남아 있다.
+    chooseFolder()
+      .then((path) => {
+        if (path) onChange(path);
+      })
+      .catch(() => {});
+  };
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-start gap-2">
@@ -199,6 +213,11 @@ function PathField({
           onChange={(next) => onChange(next)}
           className="min-w-0 flex-1"
         />
+        {folder && canChooseFolder() ? (
+          <Button variant="round" className="mt-7.5 h-11.5" aria-label={`${label} 찾아보기`} onClick={browse}>
+            찾아보기
+          </Button>
+        ) : null}
         <Button
           variant="soft"
           className="mt-7.5 h-11.5"
@@ -253,6 +272,7 @@ export function PrintCard({
           value={form.export_dir}
           defaultLabel={defaultExportDir}
           error={errors.export_dir}
+          folder
           onChange={(value) => update("export_dir", value)}
         />
         <PathField
@@ -310,6 +330,7 @@ export function DataCard({
           value={form.backup_dir}
           defaultLabel="자료 폴더 안의 backups"
           error={errors.backup_dir}
+          folder
           onChange={(value) => update("backup_dir", value)}
         />
         <p className="m-0 -mt-2 text-small text-muted">

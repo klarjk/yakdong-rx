@@ -89,7 +89,42 @@ def test_bridge_set_dirty_passes_bool(given, expected: bool):
     assert type(received[0]) is bool
 
 
-def test_bridge_exposes_exactly_two_public_names():
+def test_bridge_choose_folder_returns_picked_path_on_own_origin():
+    # Arrange
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None, lambda: "/home/hong/out")
+
+    # Act / Assert
+    assert bridge.choose_folder() == "/home/hong/out"
+
+
+@pytest.mark.parametrize("url", ["https://evil.example/", None])
+def test_bridge_choose_folder_does_not_open_dialog_elsewhere(url: str | None):
+    # Arrange
+    calls: list[int] = []
+
+    def pick() -> str:
+        calls.append(1)
+        return "/home/hong/out"
+
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: url, lambda d: None, pick)
+
+    # Act
+    result = bridge.choose_folder()
+
+    # Assert
+    assert result == ""
+    assert calls == []
+
+
+def test_bridge_choose_folder_returns_empty_when_cancelled():
+    # Arrange
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None, lambda: None)
+
+    # Act / Assert
+    assert bridge.choose_folder() == ""
+
+
+def test_bridge_exposes_exactly_three_public_names():
     """pywebview는 밑줄 없는 이름을 노출한다 — 창·서버 참조가 새지 않아야 한다."""
     # Arrange
     bridge = desktop.make_bridge("t", ORIGIN, lambda: None, lambda d: None)
@@ -98,7 +133,7 @@ def test_bridge_exposes_exactly_two_public_names():
     public = {name for name in dir(bridge) if not name.startswith("_")}
 
     # Assert
-    assert public == {"get_token", "set_dirty"}
+    assert public == {"get_token", "set_dirty", "choose_folder"}
 
 
 # ── wait_for_first_instance ──────────────────────────────────────────────────
