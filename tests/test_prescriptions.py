@@ -168,6 +168,21 @@ def test_blank_second_line_is_saved_as_null_when_second_formula_is_disabled(conn
     assert row["total_liquid2_cc"] is None
 
 
+@pytest.mark.parametrize("second", ["2000", "abc", "-1", str(prescriptions.MAX_MANUAL_LIQUID_CC + 1)])
+def test_second_line_is_ignored_when_second_formula_is_disabled(conn, patient, second):
+    # 화면은 둘째 줄을 숨기지만 편집 상태에 남은 값이 올 수 있다 — 고칠 칸 없이 저장이 막히거나,
+    # 끈 설정과 달리 종이에 찍히면 안 된다(원장님 결정 2026-10-05).
+    conn.execute("UPDATE app_setting SET liquid2_enabled = 0 WHERE id = 1")
+    conn.commit()
+
+    outcome = save(conn, make_draft(liquid_source="manual", liquid_manual=("1500", second)), patient.id)
+
+    row = conn.execute("SELECT * FROM prescription WHERE id = ?", (outcome.prescription_id,)).fetchone()
+    assert row["total_liquid_cc"] == 1500.0
+    assert row["total_liquid2_cc"] is None
+    assert prescriptions.load(conn, outcome.prescription_id).draft.liquid_manual == ("1500", "")
+
+
 # ── 3. 환산 1돈 ──────────────────────────────────────────────────────────────
 
 

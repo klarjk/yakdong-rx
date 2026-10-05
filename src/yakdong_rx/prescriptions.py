@@ -284,9 +284,13 @@ def _validate(
     manual: tuple[float | None, float | None] = (None, None)
     if draft.liquid_source == LIQUID_MANUAL:
         first, second = draft.liquid_manual or ("", "")
+        # 둘째 식을 끈 동안 둘째 줄은 화면에 없다 — 편집 상태에 남은 값을 검증·저장하지 않는다.
+        # 저장값이 없으니 발행도 끈 자동 계산과 같이 0을 찍는다(원장님 결정 2026-10-05).
         manual = (
             _manual_liquid(first, "첫째 줄", required=True, blocking=blocking),
-            _manual_liquid(second, "둘째 줄", required=settings.liquid2_enabled, blocking=blocking),
+            _manual_liquid(second, "둘째 줄", required=True, blocking=blocking)
+            if settings.liquid2_enabled
+            else None,
         )
     return blocking, warnings, computed, manual
 
