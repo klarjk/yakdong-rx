@@ -115,7 +115,7 @@ harvested: 2026-10-05
 | F3-파생 | 기능외 | 환자별 처방 목록의 비 ISO 처방일 정렬(F3 리뷰 유보) · 디자인 사양서 3-3에 「처방 목록」 반영(문서), 둘 다 계획서 유보 작업에 등재 | `src/yakdong_rx/prescriptions.py` · `docs/design/DESIGN-SPEC.md` | DEV_PLAN-001 | 완료(원장님 지시 2026-10-05) — 정렬은 코드 변경 없이 닫음(저장 검증이 막음, #1에 ISO 적재 조건 이관) · 사양서 3-3에 「처방 목록」·「고치기」 반영 | — | — |
 | F4 | 기능 | #9 | `src/yakdong_rx/desktop.py` · `frontend/src/api/bridge.ts` · `frontend/src/features/settings/SettingsCards.tsx` | DEV_PLAN-001 | 완료 | — | — |
 | F5 | 기능외 | #44 · #45 · #48 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `SideCards.tsx` · `PatientDialog.tsx` | DEV_PLAN-001 | 완료 | — | — |
-| F5-파생 | 기능외 | 둘째 식 끔 동안 직접 입력 둘째 줄 값을 서버가 그대로 검증·저장·발행(F5 리뷰 유보, 계획서 후속 작업에 등재) | `src/yakdong_rx/prescriptions.py` · `export.py` | DEV_PLAN-001 | 보류(파생) | — | — |
+| F5-파생 | 기능외 | 둘째 식 끔 동안 직접 입력 둘째 줄 값을 서버가 그대로 검증·저장·발행(F5 리뷰 유보, 계획서 후속 작업에 등재) — 결정(원장님 2026-10-05): 끈 동안 둘째 줄은 검증·저장·발행 모두에서 무시 | `src/yakdong_rx/prescriptions.py` · `export.py` | DEV_PLAN-001 | 대기(원장님 지시 2026-10-05) | — | — |
 | F6 | 기능 | #46 · #47 | `frontend/src/features/prescription/SideCards.tsx` | DEV_PLAN-001 | 완료 | — | — |
 | F7 | 기능 | #49 | `src/yakdong_rx/publish.py` · `frontend/src/features/settings/SettingsCards.tsx` | DEV_PLAN-001 | 완료 | — | — |
 | F7-파생 | 기능외 | 서식 경로 칸의 남은 자리(칸 정의·검증 함수·응답 칸·DB 옛 값) 정리(F7 리뷰 유보, 계획서 후속 작업에 등재) | `src/yakdong_rx/settings.py` · `config.py` · `routes_settings.py` | DEV_PLAN-001 | 보류(파생) | — | — |
