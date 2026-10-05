@@ -1,5 +1,5 @@
 // 처방전 오른쪽 묶음 — 사양서 3-1. 약종 카드 · 총물량 카드(2-8) · 복용주의·참고 카드 · 메모 줄 · 결제 줄.
-import { useState, type Dispatch } from "react";
+import { useRef, useState, type Dispatch } from "react";
 
 import type { components } from "@/api/schema";
 import {
@@ -181,6 +181,10 @@ export function TagsCard({
 export function MemoRow({ draft, dispatch }: { draft: PrescriptionDraft; dispatch: Dispatch<Action> }) {
   // 값이 하나라도 있으면 펼친 채로 연다(사양서 3-1).
   const [open, setOpen] = useState(Boolean(draft.reference || draft.etc_caution || draft.memo));
+  // 참고는 복용주의·참고 카드의 단추로만 넣는다. 예전에 손으로 친 참고 글이 남은 처방만
+  // 지울 수 있게 칸을 보인다 — 숨기면 보이지 않는 글이 그대로 인쇄된다. 지우는 도중 칸이
+  // 사라지지 않게 펼침 상태처럼 처음 열 때 한 번만 정한다.
+  const [legacyReference] = useState(draft.reference !== "");
   const field = (key: "reference" | "etc_caution" | "memo", label: string) => (
     <TextField
       label={label}
@@ -195,7 +199,7 @@ export function MemoRow({ draft, dispatch }: { draft: PrescriptionDraft; dispatc
       </Button>
       {open ? (
         <div className="flex flex-col gap-2">
-          {field("reference", "참고")}
+          {legacyReference ? field("reference", "참고(예전 입력)") : null}
           {field("etc_caution", "기타주의")}
           {field("memo", "메모")}
         </div>
@@ -205,15 +209,31 @@ export function MemoRow({ draft, dispatch }: { draft: PrescriptionDraft; dispatc
 }
 
 export function PaymentRow({ draft, dispatch }: { draft: PrescriptionDraft; dispatch: Dispatch<Action> }) {
+  // 달력은 단추 자리에 겹친 날짜 칸이 띄운다. 고른 값은 브라우저가 주는 yyyy-mm-dd 그대로 넣는다.
+  const picker = useRef<HTMLInputElement>(null);
   return (
     <div className="flex items-end gap-2">
       <TextField
         label="결제일"
         value={draft.payment_date}
-        placeholder="2026-10-02"
+        placeholder="yyyy-mm-dd"
         onChange={(value) => dispatch({ type: "field", field: "payment_date", value })}
         className="w-40"
       />
+      <span className="relative shrink-0">
+        <Button variant="icon" aria-label="결제일 달력에서 고르기" onClick={() => picker.current?.showPicker?.()}>
+          📅
+        </Button>
+        <input
+          ref={picker}
+          type="date"
+          tabIndex={-1}
+          aria-hidden
+          value={draft.payment_date}
+          onChange={(event) => dispatch({ type: "field", field: "payment_date", value: event.target.value })}
+          className="pointer-events-none absolute inset-0 opacity-0"
+        />
+      </span>
       <TextField
         label="금액"
         numeric
