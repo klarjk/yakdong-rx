@@ -94,8 +94,19 @@ jobs:
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" packaging/yakdong-rx.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
 
+      # 릴리스에 함께 올리는 지문 파일 — 받은 사람이 Get-FileHash 값과 대조한다(README 「첫 실행 경고」).
+      - name: Write SHA256 checksum
+        shell: pwsh
+        run: |
+          Get-ChildItem packaging/Output/*.exe | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($_.Name)" | Out-File -Encoding ascii -NoNewline -LiteralPath "$($_.FullName).sha256"
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: yakdong-rx-setup
-          path: packaging/Output/*.exe
+          path: |
+            packaging/Output/*.exe
+            packaging/Output/*.exe.sha256
           if-no-files-found: error
