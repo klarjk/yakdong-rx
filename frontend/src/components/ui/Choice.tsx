@@ -5,6 +5,9 @@ import { RadioGroup } from "@base-ui/react/radio-group";
 import { Toggle } from "@base-ui/react/toggle";
 import type { ReactNode } from "react";
 
+/** 약종 이름이 이 글자 수를 넘으면 작은 글씨로 두 줄까지 쓴다(다섯 칸 너비에 큰 글씨는 네 자 남짓). */
+const LONG_LABEL = 4;
+
 /**
  * 약종 선택 — 한 줄에 같은 너비로 나란히(role="radiogroup"). 이름이 빈 칸은 호출자가 빼고 넘긴다.
  * 값은 약종의 식별자 문자열이다. 고른 뒤 첩수·용량·포수를 채우는 것은 서버가 준 문자열이다(ADR-002 3-4).
@@ -31,13 +34,23 @@ export function OptionGroup({
         <Radio.Root
           key={option.value}
           value={option.value}
+          title={option.label}
+          // 아래 입력칸(흰 바탕·테두리)과 갈리게 색을 채운 알약 모양으로 둔다.
           className={
-            "h-12 min-w-0 flex-1 cursor-pointer truncate rounded-option border-2 px-2 text-strong " +
-            "border-line-strong bg-surface font-normal text-ink " +
-            "data-checked:border-primary data-checked:bg-primary data-checked:font-bold data-checked:text-white"
+            "flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-pill border-2 px-2 " +
+            "border-transparent bg-surface-soft font-bold text-primary " +
+            "data-checked:border-primary data-checked:bg-primary data-checked:text-white"
           }
         >
-          {option.label}
+          {/* 긴 이름은 자르지 않고 글씨를 줄여 두 줄까지 보인다. 그보다 길면 두 줄 끝에서 줄인다. */}
+          <span
+            className={
+              "line-clamp-2 text-center " +
+              (option.label.length > LONG_LABEL ? "text-small leading-tight" : "text-strong")
+            }
+          >
+            {option.label}
+          </span>
         </Radio.Root>
       ))}
     </RadioGroup>

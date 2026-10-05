@@ -6,7 +6,7 @@ import { useEditStatus } from "./session";
 export const NAV_ITEMS = [
   { to: "/prescription", label: "처방전", end: true },
   { to: "/prescription/deleted", label: "되돌리기", end: true },
-  { to: "/patients", label: "환자", end: true },
+  { to: "/patients", label: "불러오기", end: true },
   { to: "/settings", label: "설정", end: true },
 ] as const;
 

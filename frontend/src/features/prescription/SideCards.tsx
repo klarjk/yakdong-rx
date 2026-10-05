@@ -71,6 +71,7 @@ export function LiquidCard({
   pending,
   switching,
   notice,
+  liquid2Enabled,
   onManual,
   dispatch,
 }: {
@@ -80,6 +81,8 @@ export function LiquidCard({
   switching: boolean;
   /** 직접 입력으로 바꿨는데 계산할 수 없어 빈 칸이 된 사유. */
   notice: string | null;
+  /** 설정의 둘째 식 사용. 끄면 둘째 줄을 값·단위째 숨긴다(값은 편집 상태에 그대로 둔다). */
+  liquid2Enabled: boolean;
   onManual: () => void;
   dispatch: Dispatch<Action>;
 }) {
@@ -110,19 +113,22 @@ export function LiquidCard({
               onChange={(value) => dispatch({ type: "manualValue", line: 0, value })}
               className="min-w-0 flex-1"
             />
-            <TextField
-              label="총물량 둘째 줄 cc"
-              numeric
-              manual
-              value={draft.liquid_manual[1]}
-              onChange={(value) => dispatch({ type: "manualValue", line: 1, value })}
-              className="min-w-0 flex-1"
-            />
+            {liquid2Enabled ? (
+              <TextField
+                label="총물량 둘째 줄 cc"
+                numeric
+                manual
+                value={draft.liquid_manual[1]}
+                onChange={(value) => dispatch({ type: "manualValue", line: 1, value })}
+                className="min-w-0 flex-1"
+              />
+            ) : null}
           </div>
           {notice ? <p className="m-0 text-small font-bold text-manual-ink">{notice}</p> : null}
           <div className="flex items-center justify-between gap-3">
             <span className="text-small text-muted">
-              자동 계산이라면 {line1 ? `≈ ${line1}` : "—"} / {line2 ? `≈ ${line2}` : "—"}
+              자동 계산이라면 {line1 ? `≈ ${line1}` : "—"}
+              {liquid2Enabled ? ` / ${line2 ? `≈ ${line2}` : "—"}` : null}
             </span>
             <Button variant="soft" onClick={() => dispatch({ type: "toAuto" })}>
               자동으로 되돌리기
@@ -132,7 +138,9 @@ export function LiquidCard({
       ) : (
         <div className="flex flex-col gap-1">
           <PreviewNumber value={line1} unit="cc" pending={pending} emphasis="title" />
-          <PreviewNumber value={line2} unit="cc" pending={pending} emphasis="title" />
+          {liquid2Enabled ? (
+            <PreviewNumber value={line2} unit="cc" pending={pending} emphasis="title" />
+          ) : null}
         </div>
       )}
     </Card>

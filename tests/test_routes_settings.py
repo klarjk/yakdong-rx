@@ -126,6 +126,20 @@ def test_filling_only_two_kinds_shows_only_two_in_options(client):
     assert after["kinds"][2]["chub_count"] == ""
 
 
+def test_options_follow_liquid2_enabled_setting(client):
+    # Arrange — 기본값은 켬
+    before = get(client, "/api/prescription/options").json()
+
+    # Act
+    response = put(client, put_body(client, liquid2_enabled=False))
+    after = get(client, "/api/prescription/options").json()
+
+    # Assert
+    assert response.status_code == 200, response.text
+    assert before["liquid2_enabled"] is True
+    assert after["liquid2_enabled"] is False
+
+
 def test_payment_print_false_persists(client):
     # Arrange
     assert get(client, "/api/settings").json()["payment_print"] is True

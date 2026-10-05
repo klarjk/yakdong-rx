@@ -20,11 +20,11 @@ test("메뉴 넷이 해시 경로로 화면을 바꾸고 고른 메뉴를 표시
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "메뉴" });
 
-  await expect(nav.getByRole("link")).toHaveText(["처방전", "되돌리기", "환자", "설정"]);
+  await expect(nav.getByRole("link")).toHaveText(["처방전", "되돌리기", "불러오기", "설정"]);
 
   for (const [label, hash, heading] of [
     ["되돌리기", "#/prescription/deleted", "지운 처방"],
-    ["환자", "#/patients", "환자"],
+    ["불러오기", "#/patients", "환자"],
     ["설정", "#/settings", "설정"],
   ] as const) {
     await nav.getByRole("link", { name: label }).click();

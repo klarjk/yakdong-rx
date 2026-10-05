@@ -115,6 +115,11 @@ export function PatientDialog({
             }}
           />
         </div>
+        {step.kind === "ask" ? (
+          <p className="m-0 text-small text-muted">
+            차트번호와 이름을 모두 넣고 찾았는데 등록된 환자가 없으면, 한 번 더 확인한 뒤 새 환자로 등록합니다.
+          </p>
+        ) : null}
         {step.kind === "register" ? (
           <p className="m-0 text-small">
             등록되지 않은 차트번호입니다. 위 이름으로 새로 등록할까요?

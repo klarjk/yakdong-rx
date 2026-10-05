@@ -350,8 +350,9 @@ function Editor({ options }: { options: Options }) {
             </Button>
           </div>
         ) : (
-          <Button variant="round" disabled={busy !== null} onClick={() => setPatientOpen(true)}>
-            환자 찾기
+          // 오른쪽 「서식 불러오기」와 같은 모양. 기존 환자 목록은 메뉴 「불러오기」 화면이다.
+          <Button variant="outline" disabled={busy !== null} onClick={() => setPatientOpen(true)}>
+            새로 입력
           </Button>
         )}
         <TextField
@@ -418,6 +419,7 @@ function Editor({ options }: { options: Options }) {
             pending={preview.pending}
             switching={switching}
             notice={liquidNotice}
+            liquid2Enabled={options.liquid2_enabled}
             onManual={() => void switchToManual()}
             dispatch={dispatch}
           />

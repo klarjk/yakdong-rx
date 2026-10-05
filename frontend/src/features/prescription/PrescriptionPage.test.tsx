@@ -61,14 +61,22 @@ function previewFor(chub: string) {
 }
 
 const fetchMock = vi.fn<(request: Request) => Promise<Response>>();
+let liquid2Enabled = true;
 
 beforeEach(() => {
+  liquid2Enabled = true;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (request: Request) => {
     const path = new URL(request.url).pathname;
     if (path === "/api/common/boot") return json({ notices: [] });
     if (path === "/api/prescription/options") {
-      return json({ new_draft: NEW_DRAFT, kinds: [], caution_items: [], reference_items: [] });
+      return json({
+        new_draft: NEW_DRAFT,
+        kinds: [],
+        caution_items: [],
+        reference_items: [],
+        liquid2_enabled: liquid2Enabled,
+      });
     }
     if (path === "/api/prescription/preview") {
       const body = (await request.json()) as { chub_count?: string };
@@ -134,5 +142,29 @@ describe("총물량 자동 → 직접 입력", () => {
     expect(await screen.findByLabelText("총물량 첫 줄 cc")).toHaveValue("정확25.375");
     expect(screen.getByLabelText("총물량 둘째 줄 cc")).toHaveValue("정확2-25.125");
     await waitFor(() => expect(previewCalls()).toBeGreaterThan(before));
+  });
+});
+
+describe("총물량 둘째 식을 끈 설정", () => {
+  it("자동·직접 입력 어느 쪽에서도 둘째 줄을 값·단위째 숨긴다", async () => {
+    // Arrange
+    liquid2Enabled = false;
+    const user = userEvent.setup();
+    const manualButton = await renderPage();
+
+    // Act — 자동
+    await user.type(screen.getByLabelText("첩수"), "2");
+    await screen.findByText("≈ 표시2 cc");
+
+    // Assert — 자동
+    expect(screen.queryByText(/표시2-2/)).toBeNull();
+
+    // Act — 직접 입력
+    await user.click(manualButton);
+
+    // Assert — 직접 입력
+    expect(await screen.findByLabelText("총물량 첫 줄 cc")).toHaveValue("정확2.375");
+    expect(screen.queryByLabelText("총물량 둘째 줄 cc")).toBeNull();
+    expect(screen.queryByText(/표시2-2/)).toBeNull();
   });
 });

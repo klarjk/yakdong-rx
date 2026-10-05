@@ -16,8 +16,9 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
   await expect(page.getByText("처음 실행했습니다.")).toBeHidden();
 
   // 환자 등록
-  await page.getByRole("button", { name: "환자 찾기" }).click();
+  await page.getByRole("button", { name: "새로 입력" }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("새 환자로 등록합니다")).toBeVisible();
   await dialog.getByLabel("차트번호").fill("0001");
   await dialog.getByLabel("이름").fill("홍길동");
   await dialog.getByRole("button", { name: "찾기" }).click();
