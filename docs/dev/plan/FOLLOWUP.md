@@ -65,6 +65,15 @@ harvested: 2026-10-05
 
 | 42 | 저장한 처방을 다시 여는 화면 경로(환자별 처방 목록 → 처방 열기) | DEV_PLAN-001 후속(2026-10-05 추가), nodes/001-N12.md 「발견」 | 유효 | 기능 추가 | `src/yakdong_rx/prescriptions.py` · `routes_rx.py` · `frontend/src/features/prescription/` · `frontend/src/features/patients/` | #18·#34(같은 화면 줄기) | 필수 | 원장님 질의(2026-10-05)에서 발견 | |
 
+<!-- 2026-10-05 2차 추가: 원장님 사용 의견(a728a11)으로 계획서 후속 작업에 들어온 7건. 같은 날 수확이라 재수확 없이 메인이 직접 적었다 -->
+| 43 | 창 시작 위치·크기 기억(화면 밖이면 기본 위치) | DEV_PLAN-001 후속(2026-10-05 2차) | 유효 | 기능 추가 | `src/yakdong_rx/desktop.py` · `config.py`(자료 폴더) | 없음 | 필수 | 창 위치 저장 코드 없음 | |
+| 44 | 약종 버튼 — 입력칸과 구분(모양·색)·가운데 정렬·긴 이름 축소/2줄 표시 | 같음 | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/PrescriptionPage.tsx` | 없음 | 필수 | 겉모양 개선(원장님 사용 의견) | |
+| 45 | 물양 둘째 줄 미사용 시 화면에서 값·`cc`까지 숨김 | 같음 | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/SideCards.tsx` | 없음 | 필수 | 화면 표시만. 엑셀 발행물은 새 계획서로 | |
+| 46 | 결제일 달력 입력·`yyyy-mm-dd` 틀 표시 | 같음 | 유효 | 기능 추가 | `frontend/src/features/prescription/SideCards.tsx` | #47(같은 카드) | 필수 | 새 입력 수단 | |
+| 47 | 참고 칸은 버튼으로만 입력, 메모의 기타주의 「참고」 입력줄 제거 | 같음 | 유효 | 기능 추가 | `frontend/src/features/prescription/SideCards.tsx` | #46(같은 카드) | 필수 | 입력 방식 변경 — 갈리면 기능 추가 | |
+| 48 | 환자 찾기 버튼 모양 통일·「새로 입력」/「불러오기」 개명·자동 신규 등록 안내 | 같음 | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `PatientDialog.tsx` | 없음 | 필수 | 문구·모양 | |
+| 49 | 처방전 서식 파일 변경 비활성화(칸 숨김 + 발행은 기본 서식 고정) | 같음 | 유효 | 기능 추가 | `src/yakdong_rx/publish.py` · `frontend/src/features/settings/SettingsCards.tsx` | 유보 「서식 좌표 지정」 | 필수 | 설정 제거 — 갈리면 기능 추가 | |
+
 ## 정리 게이트 결과 (2026-10-05)
 
 항목 표의 `대장 상태` 칸은 아래로 갈음한다.
@@ -77,6 +86,7 @@ harvested: 2026-10-05
 | 보류(코드 아님) | 결정 대기 #6 · #12 · #36 / 배포·운영 #2 · #11 · #13 · #23 · #30 / 문서 #10 · #14 / 조사 #7 |
 | 보류(미승인) | #1 · #3 · #4 · #5 · #18 · #19 · #21 |
 | 대기(편성 대상) | 기능 외 #16 · #17 · #33 · #39 · #41 / 기능 추가(승인) #9 · #42 |
+| 대기(편성 대상, 2차) | 기능 외 #44 · #45 · #48 / 기능 추가(승인 — 원장님이 7건을 직접 요청하고 "진행해줘", 2026-10-05) #43 · #46 · #47 · #49 |
 
 - F1 회수 메모: #16 결제수단 단추는 글자 폭에 맞췄다 — 1440 폭에서 금액 칸 너비 육안 확인은 원장님 몫. 리뷰 유보: 기본 422의 입력값 되돌림은 #15와 같은 항목.
 - F2 회수 메모: #41의 약종 칸(`medicine_kind_slot`)은 저장 검증이 DB 전에 "약종을 알 수 없습니다"로 막아 500이 재현되지 않아 범위를 두지 않았다. 0·음수 번호는 404 대신 422가 된다(화면 동작은 같음).
@@ -94,3 +104,7 @@ harvested: 2026-10-05
 | F3 | 기능 | #42 | `src/yakdong_rx/prescriptions.py` · `routes_rx.py` · `frontend/src/features/prescription/` · `frontend/src/features/patients/` · `frontend/src/app/routes.tsx` | DEV_PLAN-001 | 완료 | — | — |
 | F3-파생 | 기능외 | 환자별 처방 목록의 비 ISO 처방일 정렬(F3 리뷰 유보) · 디자인 사양서 3-3에 「처방 목록」 반영(문서), 둘 다 계획서 유보 작업에 등재 | `src/yakdong_rx/prescriptions.py` · `docs/design/DESIGN-SPEC.md` | DEV_PLAN-001 | 완료(원장님 지시 2026-10-05) — 정렬은 코드 변경 없이 닫음(저장 검증이 막음, #1에 ISO 적재 조건 이관) · 사양서 3-3에 「처방 목록」·「고치기」 반영 | — | — |
 | F4 | 기능 | #9 | `src/yakdong_rx/desktop.py` · `frontend/src/api/bridge.ts` · `frontend/src/features/settings/SettingsCards.tsx` | DEV_PLAN-001 | 완료 | — | — |
+| F5 | 기능외 | #44 · #45 · #48 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `SideCards.tsx` · `PatientDialog.tsx` | DEV_PLAN-001 | 대기 | — | — |
+| F6 | 기능 | #46 · #47 | `frontend/src/features/prescription/SideCards.tsx` | DEV_PLAN-001 | 대기 | — | — |
+| F7 | 기능 | #49 | `src/yakdong_rx/publish.py` · `frontend/src/features/settings/SettingsCards.tsx` | DEV_PLAN-001 | 대기 | — | — |
+| F8 | 기능 | #43 | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 대기 | — | — |
