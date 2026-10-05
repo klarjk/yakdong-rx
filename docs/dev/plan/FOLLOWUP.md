@@ -94,6 +94,7 @@ harvested: 2026-10-05
 - F4 회수 메모: 창 다리에 셋째 메서드 `choose_folder`(자기 출처일 때만, 인자 없음)를 더해 발행물 저장 폴더·백업 폴더 칸에 「찾아보기」를 붙였다. 서식 파일 칸은 사양서에 단추가 없어 두지 않았다. 다리가 없는 개발 실행(브라우저)에서는 단추를 숨긴다. ADR-002 4-3의 「메서드 둘」 정정은 #10에 덧붙였다. 설치본에서 창이 실제로 뜨는지 육안 확인은 원장님 몫.
 - F5 회수 메모: 약종 단추는 공용 `OptionGroup`(사용처 약종 하나)을 고쳤다 — 색 채운 알약·가운데 정렬·네 자 초과 14px 두 줄. 둘째 줄 숨김은 서버가 처방전 옵션에 `liquid2_enabled`를 실어 화면이 따른다. 메뉴 개명으로 ADR-002 2-5 「`Nav.tsx` 001-N18 소유, 고치지 않는다」(병렬 노드 시절 약속)를 원장님 지시로 넘었다 — 경로·화면 제목 「환자」는 그대로. 찾기 창 안내는 "자동 등록"이 아니라 "확인 뒤 등록" — 묻지 않고 만들지 않는 기존 동작(ADR-001 §2-1-2)을 바꾸지 않았다. 약종 단추·찾기 창의 육안 확인은 원장님 몫.
 - F6 회수 메모: 결제일 칸 옆 달력 단추가 겹쳐 둔 날짜 칸(`type="date"`)의 달력을 띄우고 고른 값을 그대로 넣는다. 참고 자유 입력줄은 없앴으나, 예전 처방에 참고 글이 남아 있으면(발행이 인쇄함) 지울 수 있게 「참고(예전 입력)」 칸을 보인다. 설치본에서 달력이 뜨는지 육안 확인은 원장님 몫.
+- F7 회수 메모: 발행은 언제나 함께 깔린 기본 서식을 쓰고, 설정 화면의 서식 파일 칸을 없앴다. 숨긴 칸에 남은 옛 경로의 파일이 지워지면 설정 저장 전체가 막히므로, 착지 파일 밖인 `routes_settings.py`에서 서식 칸을 받되 저장·검증하지 않게 했다(재현 테스트 포함).
 - #13(GitHub 액션 판 고정)은 원장님 지시(2026-10-05)로 처리 — 액션 5개 커밋 해시·Node 24 판, uv 0.12.5. Inno 판 검사는 ISCC.exe 파일 판 정보가 0.0.0.0이라 빼고 설치 폴더 이름(6판)에 맡김. 푸시 빌드 run 37261071014 성공(Inno Setup 6.7.1).
 
 ## 묶음 표
@@ -109,5 +110,6 @@ harvested: 2026-10-05
 | F5 | 기능외 | #44 · #45 · #48 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `SideCards.tsx` · `PatientDialog.tsx` | DEV_PLAN-001 | 완료 | — | — |
 | F5-파생 | 기능외 | 둘째 식 끔 동안 직접 입력 둘째 줄 값을 서버가 그대로 검증·저장·발행(F5 리뷰 유보, 계획서 후속 작업에 등재) | `src/yakdong_rx/prescriptions.py` · `export.py` | DEV_PLAN-001 | 보류(파생) | — | — |
 | F6 | 기능 | #46 · #47 | `frontend/src/features/prescription/SideCards.tsx` | DEV_PLAN-001 | 완료 | — | — |
-| F7 | 기능 | #49 | `src/yakdong_rx/publish.py` · `frontend/src/features/settings/SettingsCards.tsx` | DEV_PLAN-001 | 대기 | — | — |
+| F7 | 기능 | #49 | `src/yakdong_rx/publish.py` · `frontend/src/features/settings/SettingsCards.tsx` | DEV_PLAN-001 | 완료 | — | — |
+| F7-파생 | 기능외 | 서식 경로 칸의 남은 자리(칸 정의·검증 함수·응답 칸·DB 옛 값) 정리(F7 리뷰 유보, 계획서 후속 작업에 등재) | `src/yakdong_rx/settings.py` · `config.py` · `routes_settings.py` | DEV_PLAN-001 | 보류(파생) | — | — |
 | F8 | 기능 | #43 | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 대기 | — | — |

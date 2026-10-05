@@ -242,6 +242,8 @@ describe("설정 화면", () => {
     await screen.findByText("설정을 저장했습니다.");
     expect(sent[0]!.export_dir).toBe("/home/hong/picked");
     expect(screen.queryByRole("button", { name: "서식 파일 찾아보기" })).not.toBeInTheDocument();
+    // 서식 파일 변경은 막혀 있어 칸 자체가 없다(발행은 기본 서식 고정).
+    expect(screen.queryByLabelText("처방전 서식 파일")).not.toBeInTheDocument();
   });
 
   it("폴더 고르기 창을 쓸 수 없으면 찾아보기 단추가 없다", async () => {

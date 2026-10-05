@@ -116,8 +116,21 @@ def test_blocked_beyond_max_suffix_is_rejected(conn, snap, out_dir, opened, rx_i
     ]
 
 
-def test_non_collision_rejection_stops_without_numbering(conn, snap, out_dir, opened, rx_id, tmp_path):
-    missing_template = dataclasses.replace(snap, template_path=tmp_path / "none.xlsx")
+def test_stored_template_path_is_ignored_and_bundled_template_is_used(
+    conn, snap, out_dir, opened, rx_id, tmp_path
+):
+    # 서식 파일 변경은 막혀 있다 — 예전에 저장된 경로가 남아 있어도 발행은 기본 서식만 쓴다.
+    stale = dataclasses.replace(snap, template_path=tmp_path / "none.xlsx")
+
+    done = publish.publish(conn, rx_id, stale, name_format=snap.name_format)
+
+    assert (out_dir / done.file_name).is_file()
+
+
+def test_non_collision_rejection_stops_without_numbering(
+    conn, snap, out_dir, opened, rx_id, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(config, "BUNDLED_TEMPLATE_PATH", tmp_path / "none.xlsx")
     calls = []
     real = export.export_prescription
 
@@ -128,7 +141,7 @@ def test_non_collision_rejection_stops_without_numbering(conn, snap, out_dir, op
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(export, "export_prescription", spy)
         with pytest.raises(publish.PublishRejected):
-            publish.publish(conn, rx_id, missing_template, name_format=snap.name_format)
+            publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert calls == ["261001_0001_홍길동.xlsx"]
     assert list(out_dir.iterdir()) == []

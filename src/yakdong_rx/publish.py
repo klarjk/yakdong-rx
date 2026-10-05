@@ -132,9 +132,8 @@ def publish(
     ).fetchall()
 
     folder = export_dir(settings)
-    template = (
-        config.BUNDLED_TEMPLATE_PATH if settings.template_path is None else settings.template_path
-    )
+    # 서식 파일 변경은 막혀 있다 — 예전에 저장된 ``template_path``가 남아 있어도 기본 서식만 쓴다.
+    template = config.BUNDLED_TEMPLATE_PATH
     stem = file_stem(
         name_format,
         pres_date=date.fromisoformat(row["date"]),

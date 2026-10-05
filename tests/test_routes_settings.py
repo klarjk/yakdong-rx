@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from pathlib import Path
 
 import pytest
@@ -169,6 +170,22 @@ def test_export_dir_saves_absolute_path_and_null_returns_to_app_default(client, 
     assert reset.status_code == 200, reset.text
     assert after_reset["export_dir"] is None
     assert after_reset["default_export_dir"] == str(config.DEFAULT_EXPORT_DIR)
+
+
+def test_stale_template_path_does_not_block_saving_settings(client, db_path, tmp_path):
+    # Arrange — 서식 파일 칸은 화면에서 숨겼다. 예전에 저장한 서식이 지워져도 설정 저장이 막히면 안 된다.
+    gone = tmp_path / "지워진서식.xlsx"
+    with sqlite3.connect(db_path) as raw:
+        raw.execute("UPDATE app_setting SET template_path = ?", (str(gone),))
+
+    # Act
+    response = put(client, put_body(client, payment_print=False))
+
+    # Assert
+    assert response.status_code == 200, response.text
+    assert get(client, "/api/settings").json()["payment_print"] is False
+    with sqlite3.connect(db_path) as raw:
+        assert raw.execute("SELECT template_path FROM app_setting").fetchone()[0] == str(gone)
 
 
 # ── 거절 ─────────────────────────────────────────────────────────────────────

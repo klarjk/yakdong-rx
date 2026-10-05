@@ -92,7 +92,8 @@ STAGING_DIR = APP_DIR / "staging"
 #: 발행물 저장 폴더의 앱 기본값. ``app_setting.export_dir``가 ``NULL``이면 이 자리다.
 DEFAULT_EXPORT_DIR = APP_DIR / "exports"
 
-#: 함께 배포하는 빈 서식. ``app_setting.template_path``가 ``NULL``이면 이 파일이다.
+#: 함께 배포하는 빈 서식. 서식 파일 변경은 막혀 있어 발행은 언제나 이 파일을 쓴다
+#: (``app_setting.template_path``에 예전 값이 남아 있어도 읽지 않는다).
 #: (파일 자체는 발행 노드가 넣는다 — 이 모듈은 자리만 안다.)
 BUNDLED_TEMPLATE_PATH = Path(__file__).resolve().parent / "resources" / "처방전.xlsx"
 

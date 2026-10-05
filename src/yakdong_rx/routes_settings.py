@@ -206,7 +206,8 @@ def save_settings(body: SettingsIn) -> SettingsOut:
                     "payment_print": _flag(body.payment_print),
                     "mono_print": _flag(body.mono_print),
                     "export_dir": body.export_dir,
-                    "template_path": body.template_path,
+                    # 서식 파일 변경은 막혀 있다(발행은 기본 서식 고정) — 화면에 없는 칸이라 받지도
+                    # 검증하지도 않는다. 예전 경로의 파일이 사라져도 설정 저장이 막히지 않는다.
                     "name_format": body.name_format,
                 },
                 kinds=[

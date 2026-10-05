@@ -275,13 +275,6 @@ export function PrintCard({
           folder
           onChange={(value) => update("export_dir", value)}
         />
-        <PathField
-          label="처방전 서식 파일"
-          value={form.template_path}
-          defaultLabel="함께 깔린 기본 서식"
-          error={errors.template_path}
-          onChange={(value) => update("template_path", value)}
-        />
         <div className="flex flex-col gap-1.5">
           <TextField
             label="파일 이름 형식"
