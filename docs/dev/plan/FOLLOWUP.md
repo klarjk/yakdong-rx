@@ -74,7 +74,7 @@ harvested: 2026-10-05
 | 48 | 환자 찾기 버튼 모양 통일·「새로 입력」/「불러오기」 개명·자동 신규 등록 안내 | 같음 | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `PatientDialog.tsx` | 없음 | 필수 | 문구·모양 | |
 | 50 | 날짜 칸 달력 통일 — 처방일에도 달력, 달력 그림을 입력칸 안 맨 오른쪽 초록 계열로 | DEV_PLAN-001 후속(2026-10-05 3차) | 유효 | 기능 추가 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `SideCards.tsx` · `frontend/src/components/ui/TextField.tsx` | F6(결제일 달력) | 필수 | 원장님 사용 의견(F6 육안 확인 뒤) | |
 | 51 | 처방 서식 창 닫기 X 단추 키우기 | DEV_PLAN-001 후속(2026-10-05 4차) | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/PrescriptionPage.tsx`(「처방 서식 닫기」) | 없음 | 필수 | 원장님 사용 의견 — 누르기 작음 | |
-| 52 | 약종 삭제(칸마다 지우기 단추 — 이름·숫자 한 번에 비움) | 같음 | 유효 | 기능 추가 | `frontend/src/features/settings/SettingsCards.tsx` · `src/yakdong_rx/settings.py` | 없음 | 필수 | 원장님 사용 의견. 지금은 이름만 손으로 비울 수 있음 | |
+| 52 | 약종 삭제(템플릿 하나를 통째로 지움 — 칸 번호는 당기지 않음) | 같음 | 유효 | 기능 추가 | `frontend/src/features/settings/SettingsCards.tsx` · `src/yakdong_rx/settings.py` | 없음 | 필수 | 원장님 사용 의견. 지금은 이름만 손으로 비울 수 있음. 저장된 처방이 칸 번호로 약종을 가리킴 | |
 | 49 | 처방전 서식 파일 변경 비활성화(칸 숨김 + 발행은 기본 서식 고정) | 같음 | 유효 | 기능 추가 | `src/yakdong_rx/publish.py` · `frontend/src/features/settings/SettingsCards.tsx` | 유보 「서식 좌표 지정」 | 필수 | 설정 제거 — 갈리면 기능 추가 | |
 
 ## 정리 게이트 결과 (2026-10-05)
