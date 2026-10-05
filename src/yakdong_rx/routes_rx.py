@@ -34,7 +34,7 @@ from yakdong_rx import (
     sheetmap,
     textnorm,
 )
-from yakdong_rx.routes_patient import PatientRef, to_ref
+from yakdong_rx.routes_patient import MAX_ROW_ID, PatientRef, to_ref
 
 # 접두·태그 줄은 001-N18이 쓰고 이후 아무도 고치지 않는다(ADR-002 2-2).
 router = APIRouter(prefix="/api/prescription", tags=["prescription"])
@@ -48,11 +48,9 @@ _MAX_ITEMS = 100
 SettingsSnapshot = Annotated[settings.Settings, Depends(routes_common.settings_snapshot)]
 Text = Annotated[str, Field(max_length=_MAX_TEXT)]
 
-# 행 번호(경로·본문). SQLite 정수 범위를 넘는 값은 바인딩에서 터져 500이 되므로 여기서 422로 막는다
-# (`routes_patient.PatientId`와 같은 범위).
-_MAX_ROW_ID = 2**63 - 1
-RowIdPath = Annotated[int, Path(ge=1, le=_MAX_ROW_ID)]
-RowId = Annotated[int, Field(ge=1, le=_MAX_ROW_ID)]
+# 행 번호(경로·본문). 상한은 `routes_patient.MAX_ROW_ID` 하나다.
+RowIdPath = Annotated[int, Path(ge=1, le=MAX_ROW_ID)]
+RowId = Annotated[int, Field(ge=1, le=MAX_ROW_ID)]
 
 
 # --------------------------------------------------------------------------- 모양

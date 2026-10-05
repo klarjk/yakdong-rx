@@ -22,8 +22,12 @@ router = APIRouter(prefix="/api/patients", tags=["patients"])
 # 요청을 받지 않는 문턱일 뿐이다.
 _MAX_FIELD = 200
 
-# 경로의 환자 번호. SQLite 정수 범위를 넘는 값은 바인딩에서 터져 500이 되므로 여기서 422로 막는다.
-PatientId = Annotated[int, Path(ge=1, le=2**63 - 1)]
+# 행 번호 상한 — SQLite 정수 범위. 넘는 값은 바인딩에서 터져 500이 되므로 여기서 422로 막는다.
+# 처방·서식 경로(`routes_rx.RowIdPath`·`RowId`)도 이 값을 쓴다.
+MAX_ROW_ID = 2**63 - 1
+
+# 경로의 환자 번호.
+PatientId = Annotated[int, Path(ge=1, le=MAX_ROW_ID)]
 
 
 class PatientRef(BaseModel):
