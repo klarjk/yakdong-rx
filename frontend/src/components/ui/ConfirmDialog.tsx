@@ -33,7 +33,8 @@ export function ConfirmDialog({
     <Dialog.Root
       open={open}
       onOpenChange={(next) => {
-        if (!next) onCancel();
+        // 요청이 도는 중에는 Esc·바깥 누름으로 닫지 않는다 — 단추를 막은 것과 같다.
+        if (!next && !busy) onCancel();
       }}
     >
       <Dialog.Portal>

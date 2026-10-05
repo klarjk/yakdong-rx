@@ -144,6 +144,49 @@ def test_blocking_reason_returns_422_with_blocking_and_warnings_and_saves_nothin
     assert query(db_path, "SELECT COUNT(*) AS n FROM prescription")[0]["n"] == 0
 
 
+def test_text_over_request_threshold_returns_blocking_sentence_and_saves_nothing(client, db_path):
+    pid = register(client)
+    draft = draft_body(memo="가" * 1001)
+
+    response = post(client, "/api/prescription", save_body(pid, draft))
+
+    assert response.status_code == 422
+    body = response.json()
+    assert body["blocking"] == ["너무 긴 칸이 있습니다 — 긴 칸을 줄여 주세요."]
+    assert body["warnings"] == []
+    assert "가" * 50 not in response.text  # 넣은 값을 되돌려 주지 않는다
+    assert query(db_path, "SELECT COUNT(*) AS n FROM prescription")[0]["n"] == 0
+
+
+def test_herb_rows_over_request_threshold_return_blocking_sentence(client):
+    pid = register(client)
+    rows = [{"herb_name": "황기", "processing": "", "don": "1"}] * 101
+    draft = draft_body(items=rows)
+
+    response = post(client, "/api/prescription", save_body(pid, draft))
+
+    assert response.status_code == 422
+    assert response.json()["blocking"] == ["약재는 30줄까지 넣을 수 있습니다 — 줄을 줄여 주세요."]
+
+
+def test_threshold_mixed_with_shape_error_keeps_default_schema_rejection(client):
+    pid = register(client)
+    draft = draft_body(memo="가" * 1001, liquid={"liquid_source": "auto", "total_liquid_cc": "9"})
+
+    response = post(client, "/api/prescription", save_body(pid, draft))
+
+    assert response.status_code == 422
+    assert "detail" in response.json()
+    assert "blocking" not in response.json()
+
+
+def test_preview_over_threshold_keeps_default_validation_response(client):
+    response = post(client, "/api/prescription/preview", draft_body(memo="가" * 1001))
+
+    assert response.status_code == 422
+    assert "blocking" not in response.json()
+
+
 def test_warning_round_trip_returns_409_then_200_when_confirmed(client, db_path):
     pid = register(client)
     draft = draft_body(items=[

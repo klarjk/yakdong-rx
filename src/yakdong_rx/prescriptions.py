@@ -165,7 +165,7 @@ def preview(draft: Draft, settings: Settings) -> Preview:
     computed = rules.compute(_form_data(draft), settings)
     warnings = list(computed.warnings)
     if len(draft.items) > sheetmap.ITEM_ROW_COUNT:
-        warnings.append(_too_many_items_message())
+        warnings.append(too_many_items_message())
 
     dons = [rules.parse_number(item.don) for item in draft.items[: sheetmap.ITEM_ROW_COUNT]]
     parsed = [value for value in dons if value is not None]
@@ -188,7 +188,7 @@ def preview(draft: Draft, settings: Settings) -> Preview:
     )
 
 
-def _too_many_items_message() -> str:
+def too_many_items_message() -> str:
     return f"약재는 {sheetmap.ITEM_ROW_COUNT}줄까지 넣을 수 있습니다 — 줄을 줄여 주세요."
 
 
@@ -257,7 +257,7 @@ def _validate(
     blocking, warnings = rules.validate_for_save(form_data, computed, kinds, today)
 
     if len(draft.items) > sheetmap.ITEM_ROW_COUNT:
-        blocking.append(_too_many_items_message())
+        blocking.append(too_many_items_message())
     # 이름 없는 줄의 돈수도 그램 합계(약재총량)에 들어가는데 약재 행으로는 저장되지 않는다 —
     # 종이의 약재 목록과 총량이 어긋난다. 수치만 친 줄도 저장 없이 사라진다. 막는다.
     for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):

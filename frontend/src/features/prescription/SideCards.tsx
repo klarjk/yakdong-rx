@@ -218,7 +218,7 @@ export function PaymentRow({ draft, dispatch }: { draft: PrescriptionDraft; disp
         value={draft.payment_method === null ? null : PAYMENT_TEXT[draft.payment_method]}
         placeholder="현금 / 카드"
         onCycle={() => dispatch({ type: "cyclePayment" })}
-        className="w-24"
+        className="shrink-0 whitespace-nowrap"
       />
     </div>
   );

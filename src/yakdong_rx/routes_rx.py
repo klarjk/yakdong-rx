@@ -12,11 +12,14 @@
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Coroutine
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
 
 from yakdong_rx import (
@@ -374,10 +377,47 @@ def open_export_folder(snapshot: SettingsSnapshot) -> OpenedOut:
     return OpenedOut(opened=publish.open_export_folder(snapshot))
 
 
-@router.post(
-    "",
-    responses={422: {"model": SaveBlockedOut}, 409: {"model": NeedsConfirmOut}},
-)
+def _threshold_reasons(exc: RequestValidationError) -> list[str] | None:
+    """요청 문턱에 걸린 저장을 막는 사유 문장으로 바꾼다. 넣은 값은 문장에 담지 않는다.
+
+    문턱이 아닌 거절(모양이 틀린 요청)이 하나라도 섞이면 ``None`` — 기본 스키마 거절로 둔다.
+    화면이 그런 요청을 만들 수 없고, 만들었다면 사람이 고칠 칸이 아니다.
+    """
+    reasons: list[str] = []
+    for error in exc.errors():
+        if error["type"] == "too_long" and error["loc"][-1] == "items":
+            # 31~100줄을 막는 저장 검증과 같은 문장 — 같은 상황에 안내가 둘이면 안 된다.
+            reason = prescriptions.too_many_items_message()
+        elif error["type"] == "string_too_long":
+            reason = "너무 긴 칸이 있습니다 — 긴 칸을 줄여 주세요."
+        else:
+            return None
+        if reason not in reasons:
+            reasons.append(reason)
+    return reasons
+
+
+class _SaveRoute(APIRoute):
+    """저장 요청이 문턱(``_MAX_TEXT``·``_MAX_ITEMS``)에 걸려도 화면이 사유를 문장으로 보이게
+    ``{blocking, warnings}`` 모양으로 돌려준다. 기본 422는 사유 없이 "저장하지 못했습니다"만 남긴다."""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
+        handler = super().get_route_handler()
+
+        async def guarded(request: Request) -> Response:
+            try:
+                return await handler(request)
+            except RequestValidationError as exc:
+                reasons = _threshold_reasons(exc)
+                if reasons is None:
+                    raise
+                return JSONResponse(
+                    status_code=422, content={"blocking": reasons, "warnings": []}
+                )
+
+        return guarded
+
+
 def save(body: SaveIn, snapshot: SettingsSnapshot) -> SavedOut:
     """저장. 서버가 다시 계산한 값을 저장하고, 저장된 처방을 폼 복귀 문자열로 돌려준다."""
     with db.connect() as conn:
@@ -408,6 +448,15 @@ def save(body: SaveIn, snapshot: SettingsSnapshot) -> SavedOut:
         loaded = prescriptions.load(conn, outcome.prescription_id)
     assert loaded is not None  # 방금 같은 커넥션으로 커밋한 행이다
     return SavedOut(prescription=_prescription_out(loaded), saved_at=outcome.saved_at[11:16])
+
+
+router.add_api_route(
+    "",
+    save,
+    methods=["POST"],
+    responses={422: {"model": SaveBlockedOut}, 409: {"model": NeedsConfirmOut}},
+    route_class_override=_SaveRoute,
+)
 
 
 @router.get("/{prescription_id}", responses={404: {"model": MessageOut}})
