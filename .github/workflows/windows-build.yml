@@ -96,11 +96,9 @@ jobs:
         shell: pwsh
         run: |
           $version = uv run python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
-          # Inno Setup은 러너 이미지에 깔린 것을 쓴다. 판을 기록하고, 6.x가 아니면 멈춘다(.iss 문법이 6 기준).
+          # Inno Setup은 러너 이미지에 깔린 것을 쓴다. 6판은 설치 폴더 이름(`Inno Setup 6`)이 보장하고,
+          # 세부 판은 ISCC가 첫머리에 찍는다. ISCC.exe의 파일 판 정보는 0.0.0.0이라 판 검사에 쓸 수 없다.
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          $innoVersion = (Get-Item $iscc).VersionInfo.ProductVersion
-          Write-Host "Inno Setup $innoVersion"
-          if ("$innoVersion" -notlike "6.*") { throw "unexpected Inno Setup version: '$innoVersion'" }
           & $iscc "/DAppVersion=$version" packaging/yakdong-rx.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
 
