@@ -89,5 +89,5 @@ harvested: 2026-10-05
 | F1 | 기능외 | #16 · #17 · #33 | `frontend/src/features/prescription/SideCards.tsx` · `frontend/src/components/ui/ConfirmDialog.tsx` · `frontend/src/features/prescription/PatientDialog.tsx` · `frontend/src/features/prescription/PrescriptionPage.tsx` · `src/yakdong_rx/routes_rx.py` | DEV_PLAN-001 | 완료 | — | — |
 | F2 | 기능외 | #39 · #41 | `src/yakdong_rx/formulary.py` · `userformula.py` · `routes_rx.py` · `routes_formula.py` | DEV_PLAN-001 | 완료 | — | — |
 | F2-파생 | 기능외 | 행 번호 상한 정의 두 곳 합치기(F2 리뷰 유보, 계획서 유보 작업에 등재) | `src/yakdong_rx/routes_patient.py` · `routes_rx.py` | DEV_PLAN-001 | 보류(파생) | — | — |
-| F3 | 기능 | #42 | `src/yakdong_rx/prescriptions.py` · `routes_rx.py` · `frontend/src/features/prescription/` · `frontend/src/features/patients/` · `frontend/src/app/routes.tsx` | DEV_PLAN-001 | 대기 | — | — |
+| F3 | 기능 | #42 | `src/yakdong_rx/prescriptions.py` · `routes_rx.py` · `frontend/src/features/prescription/` · `frontend/src/features/patients/` · `frontend/src/app/routes.tsx` | DEV_PLAN-001 | 진행 | — | — |
 | F4 | 기능 | #9 | `src/yakdong_rx/desktop.py` · `frontend/src/api/bridge.ts` · `frontend/src/features/settings/SettingsCards.tsx` | DEV_PLAN-001 | 대기 | — | — |
