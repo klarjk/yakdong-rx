@@ -73,6 +73,8 @@ harvested: 2026-10-05
 | 47 | 참고 칸은 버튼으로만 입력, 메모의 기타주의 「참고」 입력줄 제거 | 같음 | 유효 | 기능 추가 | `frontend/src/features/prescription/SideCards.tsx` | #46(같은 카드) | 필수 | 입력 방식 변경 — 갈리면 기능 추가 | |
 | 48 | 환자 찾기 버튼 모양 통일·「새로 입력」/「불러오기」 개명·자동 신규 등록 안내 | 같음 | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `PatientDialog.tsx` | 없음 | 필수 | 문구·모양 | |
 | 50 | 날짜 칸 달력 통일 — 처방일에도 달력, 달력 그림을 입력칸 안 맨 오른쪽 초록 계열로 | DEV_PLAN-001 후속(2026-10-05 3차) | 유효 | 기능 추가 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `SideCards.tsx` · `frontend/src/components/ui/TextField.tsx` | F6(결제일 달력) | 필수 | 원장님 사용 의견(F6 육안 확인 뒤) | |
+| 51 | 처방 서식 창 닫기 X 단추 키우기 | DEV_PLAN-001 후속(2026-10-05 4차) | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/PrescriptionPage.tsx`(「처방 서식 닫기」) | 없음 | 필수 | 원장님 사용 의견 — 누르기 작음 | |
+| 52 | 약종 삭제(칸마다 지우기 단추 — 이름·숫자 한 번에 비움) | 같음 | 유효 | 기능 추가 | `frontend/src/features/settings/SettingsCards.tsx` · `src/yakdong_rx/settings.py` | 없음 | 필수 | 원장님 사용 의견. 지금은 이름만 손으로 비울 수 있음 | |
 | 49 | 처방전 서식 파일 변경 비활성화(칸 숨김 + 발행은 기본 서식 고정) | 같음 | 유효 | 기능 추가 | `src/yakdong_rx/publish.py` · `frontend/src/features/settings/SettingsCards.tsx` | 유보 「서식 좌표 지정」 | 필수 | 설정 제거 — 갈리면 기능 추가 | |
 
 ## 정리 게이트 결과 (2026-10-05)
@@ -89,6 +91,7 @@ harvested: 2026-10-05
 | 대기(편성 대상) | 기능 외 #16 · #17 · #33 · #39 · #41 / 기능 추가(승인) #9 · #42 |
 | 대기(편성 대상, 2차) | 기능 외 #44 · #45 · #48 / 기능 추가(승인 — 원장님이 7건을 직접 요청하고 "진행해줘", 2026-10-05) #43 · #46 · #47 · #49 |
 | 대기(편성 대상, 3차) | 기능 추가(승인 — 원장님이 직접 요청, 2026-10-05) #50 |
+| 대기(편성 대상, 4차) | 기능 외 #51 / 기능 추가(승인 — 원장님이 직접 요청, 2026-10-05) #52 |
 
 - F1 회수 메모: #16 결제수단 단추는 글자 폭에 맞췄다 — 1440 폭에서 금액 칸 너비 육안 확인은 원장님 몫. 리뷰 유보: 기본 422의 입력값 되돌림은 #15와 같은 항목.
 - F2 회수 메모: #41의 약종 칸(`medicine_kind_slot`)은 저장 검증이 DB 전에 "약종을 알 수 없습니다"로 막아 500이 재현되지 않아 범위를 두지 않았다. 0·음수 번호는 404 대신 422가 된다(화면 동작은 같음).
@@ -118,4 +121,6 @@ harvested: 2026-10-05
 | F7-파생 | 기능외 | 서식 경로 칸의 남은 자리(칸 정의·검증 함수·응답 칸·DB 옛 값) 정리(F7 리뷰 유보, 계획서 후속 작업에 등재) | `src/yakdong_rx/settings.py` · `config.py` · `routes_settings.py` | DEV_PLAN-001 | 보류(파생) | — | — |
 | F8 | 기능 | #43 | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 완료 | — | — |
 | F9 | 기능 | #50 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `SideCards.tsx` · `frontend/src/components/ui/TextField.tsx` | DEV_PLAN-001 | 완료 | — | — |
+| F10 | 기능외 | #51 | `frontend/src/features/prescription/PrescriptionPage.tsx` | DEV_PLAN-001 | 대기 | — | — |
+| F11 | 기능 | #52 | `frontend/src/features/settings/SettingsCards.tsx` · `src/yakdong_rx/settings.py` | DEV_PLAN-001 | 대기 | — | — |
 | F8-파생 | 기능 | 최대화 상태 기억 · 배율이 다른 모니터의 좌표 단위 확인(F8 리뷰 유보, 계획서 후속 작업에 등재) | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 보류(파생) | — | — |
