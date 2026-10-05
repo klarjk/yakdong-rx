@@ -54,13 +54,13 @@ def make_items(n=2) -> list[dict]:
 
 
 def run_export(tmp_path, prescription=None, items=None, *, payment_print=False,
-               mono_print=False, template=TEMPLATE, name="out.xlsx"):
+               mono_print=False, liquid2_enabled=True, template=TEMPLATE, name="out.xlsx"):
     target = tmp_path / name
     result = export.export_prescription(
         prescription if prescription is not None else make_prescription(),
         items if items is not None else make_items(),
         template=template, target=target,
-        payment_print=payment_print, mono_print=mono_print,
+        payment_print=payment_print, mono_print=mono_print, liquid2_enabled=liquid2_enabled,
     )
     return target, result
 
@@ -240,6 +240,27 @@ def test_h31_is_zero_when_second_liquid_total_is_none(tmp_path):
     # Assert
     assert num(h31) == "0"
     assert h31.find(M + "f") is not None
+
+
+@pytest.mark.parametrize("liquid2", [None, 0.0, 2000])
+def test_second_liquid_line_is_blank_when_second_formula_is_disabled(tmp_path, liquid2):
+    # 둘째 식을 끄면 화면처럼 종이에도 둘째 줄이 없어야 한다 — `0 cc`가 찍히면 안 된다.
+    # 수식은 빈 글자를 내는 식으로 바꾼다 — 엑셀이 다시 계산해도 서식의 300이 살아나지 않고,
+    # 계산 순서 파트(calcChain)가 가리키는 수식 칸도 그대로 남는다.
+    # Act
+    target, _ = run_export(
+        tmp_path, make_prescription(total_liquid2_cc=liquid2), liquid2_enabled=False
+    )
+    out = cells(target)
+
+    # Assert
+    h31, i31 = out["H31"], out["I31"]
+    assert h31.find(M + "f").text == '""'
+    assert h31.get("t") == "str"
+    assert h31.find(M + "v") is not None and not num(h31)
+    assert i31.find(M + "v") is None and i31.find(M + "is") is None
+    assert i31.get("s") == cells(TEMPLATE)["I31"].get("s")
+    assert shared_text(out["I30"]) == "cc"
 
 
 def test_f35_is_text_when_payment_text_exists_otherwise_number(tmp_path):
@@ -462,7 +483,7 @@ def test_existing_target_is_rejected_and_left_untouched(tmp_path):
     with pytest.raises(export.ExportRejected):
         export.export_prescription(
             make_prescription(), make_items(), template=TEMPLATE, target=target,
-            payment_print=False, mono_print=False,
+            payment_print=False, mono_print=False, liquid2_enabled=True,
         )
     assert target.read_bytes() == b"ORIGINAL"
     assert [p.name for p in tmp_path.iterdir()] == ["out.xlsx"]
@@ -476,7 +497,7 @@ def test_missing_output_folder_is_rejected_without_creating_files(tmp_path):
     with pytest.raises(export.ExportRejected):
         export.export_prescription(
             make_prescription(), make_items(), template=TEMPLATE, target=target,
-            payment_print=False, mono_print=False,
+            payment_print=False, mono_print=False, liquid2_enabled=True,
         )
     assert list(tmp_path.iterdir()) == []
 
@@ -495,7 +516,7 @@ def test_bad_template_is_rejected_and_leaves_no_target_or_temp(tmp_path, kind):
     with pytest.raises(export.ExportRejected):
         export.export_prescription(
             make_prescription(), make_items(), template=tpl, target=target,
-            payment_print=False, mono_print=False,
+            payment_print=False, mono_print=False, liquid2_enabled=True,
         )
     assert list(out_dir.iterdir()) == []
 
@@ -536,7 +557,7 @@ def test_sheet_xml_with_doctype_is_rejected_and_leaves_no_file(tmp_path):
     with pytest.raises(export.ExportRejected):
         export.export_prescription(
             make_prescription(), make_items(), template=tmp_path / "evil.xlsx", target=target,
-            payment_print=False, mono_print=False,
+            payment_print=False, mono_print=False, liquid2_enabled=True,
         )
     assert list(out_dir.iterdir()) == []
 
@@ -605,7 +626,7 @@ def expect_rejected(template, target, prescription=None, **kwargs):
         export.export_prescription(
             prescription if prescription is not None else make_prescription(), make_items(),
             template=template, target=target,
-            payment_print=kwargs.get("payment_print", False), mono_print=False,
+            payment_print=kwargs.get("payment_print", False), mono_print=False, liquid2_enabled=True,
         )
 
 

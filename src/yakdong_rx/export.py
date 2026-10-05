@@ -91,6 +91,7 @@ CELL_MULTIPLIER = f"H{_ROW_MULTIPLIER}"
 CELL_TOTAL_HERB_G = f"H{_ROW_TOTAL_HERB}"         # =SUM(F5:F34)
 CELL_TOTAL_LIQUID_CC = f"H{_ROW_LIQUID1}"         # 총물량 첫 줄
 CELL_TOTAL_LIQUID_CC_2 = f"H{_ROW_LIQUID2}"       # 총물량 둘째 줄(라벨 없음)
+CELL_LIQUID2_UNIT = f"I{_ROW_LIQUID2}"            # 둘째 줄 단위 글자 `cc`
 CELL_DON_TO_GRAM = f"H{_ROW_DON_TO_GRAM}"
 
 COL_HERB_NAME = "C"
@@ -123,6 +124,10 @@ _FORMULA_CACHE_CELLS = frozenset(
     {CELL_MULTIPLIER, CELL_TOTAL_HERB_G, CELL_TOTAL_LIQUID_CC, CELL_TOTAL_LIQUID_CC_2}
     | {f"{COL_GRAM}{r}" for r in range(sheetmap.ITEM_ROW_START, sheetmap.ITEM_ROW_END + 1)}
 )
+
+# 수식 칸을 "빈 글자를 내는 식"으로 바꾸라는 표시. 둘째 식을 끈 둘째 줄에만 쓴다 — 수식을 통째로
+# 지우면 계산 순서 파트(`calcChain.xml`)가 수식 없는 칸을 가리켜 엑셀이 파일 복구를 띄운다.
+_BLANK_FORMULA = object()
 
 _PAYMENT_METHOD_TEXT = {
     "cash": sheetmap.PAYMENT_METHOD_CASH_TEXT,
@@ -243,7 +248,12 @@ def _number_text(value) -> str:
 
 
 def _cell_updates(
-    prescription: Mapping, items: Sequence[Mapping], *, payment_print: bool, warnings: list[str]
+    prescription: Mapping,
+    items: Sequence[Mapping],
+    *,
+    payment_print: bool,
+    liquid2_enabled: bool,
+    warnings: list[str],
 ) -> dict[str, object]:
     """처방 1건 → 좌표별 셀 값. **약재 30행 전부**를 명시적으로 채운다(ADR-001 §5-5).
 
@@ -275,8 +285,8 @@ def _cell_updates(
         CELL_MULTIPLIER: _zero(prescription["don_to_gram"]) * _zero(prescription["chub_count"]),
         # 수식 칸 넷은 값이 비어 있으면 **0**을 캐시값으로 쓴다 — `None`이면 `<v>`가 지워지고
         # `<f>`만 남아 "수식과 캐시값을 둘 다 남긴다"(ADR-001 §5-5 ③)가 깨진다. 특히 둘째 줄은
-        # 칸을 비우면 서식 사본의 캐시값(300)이 그대로 인쇄된다(§3-5). 둘째 식을 끈 처방은 이
-        # 컬럼이 비어 있어 종이에 0이 남는다.
+        # 칸을 비우면 서식 사본의 캐시값(300)이 그대로 인쇄된다(§3-5). 둘째 식을 끈 동안은
+        # 아래에서 둘째 줄을 통째로 비운다.
         CELL_TOTAL_HERB_G: _zero(prescription["total_herb_g"]),
         CELL_TOTAL_LIQUID_CC: _zero(prescription["total_liquid_cc"]),
         CELL_TOTAL_LIQUID_CC_2: _zero(prescription["total_liquid2_cc"]),
@@ -289,6 +299,11 @@ def _cell_updates(
             payment_text if payment_text is not None else _number(prescription["payment_amount"])
         ),
     }
+
+    if not liquid2_enabled:
+        # 둘째 식을 끈 동안 화면에 둘째 줄이 없다 — 종이에도 `0 cc`를 남기지 않는다(원장님 2026-10-05).
+        updates[CELL_TOTAL_LIQUID_CC_2] = _BLANK_FORMULA
+        updates[CELL_LIQUID2_UNIT] = None
 
     if payment_print:
         payment_date = _iso_date(prescription["payment_date"])
@@ -388,6 +403,15 @@ def _set_cell(row_elem, coord: str, value, *, keep_formula: bool = False) -> Non
 
     if value is None:
         pass  # 빈 셀 — 스타일만 남긴다
+    elif value is _BLANK_FORMULA:
+        # 식과 캐시값을 둘 다 빈 글자로 맞춘다 — 엑셀이 다시 계산해도 빈 칸 그대로다.
+        # 수식 칸이라 위에서 서식의 `<f>`를 남겼으므로 여기서 걷어 내고 새 식을 넣는다.
+        for child in list(cell):
+            if child.tag == f"{{{_NS}}}f":
+                cell.remove(child)
+        cell.set("t", "str")
+        etree.SubElement(cell, f"{{{_NS}}}f").text = '""'
+        etree.SubElement(cell, f"{{{_NS}}}v").text = ""
     elif isinstance(value, str):
         # `<f>`를 남긴 셀에 문자열을 넣는 조합은 만들지 않는다(계산 셀은 전부 숫자다).
         cell.set("t", "inlineStr")
@@ -567,6 +591,7 @@ def export_prescription(
     target: Path,
     payment_print: bool,
     mono_print: bool,
+    liquid2_enabled: bool,
 ) -> ExportResult:
     """처방 1건을 ``target``에 xlsx로 발행한다.
 
@@ -578,8 +603,8 @@ def export_prescription(
     ``payment_method``(``'cash'``|``'card'``|``None``)·``caution_tags``·``reference_tags``.
     ``items``는 약재 행을 저장 순서대로 — 키 ``herb_name``·``processing``·``don``·``gram``.
 
-    ``payment_print``·``mono_print``는 발행 시점의 설정값이다(처방에 저장하지 않는다,
-    ADR-001 §1-5).
+    ``payment_print``·``mono_print``·``liquid2_enabled``는 발행 시점의 설정값이다(처방에 저장하지
+    않는다, ADR-001 §1-5). 둘째 식이 꺼져 있으면 둘째 줄(숫자·``cc``)을 비운다.
 
     **실패하면 ``target``에 아무것도 남기지 않는다.** 순서는 서식·저장 폴더 확인 → 같은 폴더의
     임시 파일에 완성 → 놓기(:func:`_place`)다. 놓는 순간 대상이 있으면 덮지 않고 거절한다.
@@ -612,7 +637,11 @@ def export_prescription(
             SHEET_PART: _patch_sheet_xml(
                 sheet_xml,
                 _cell_updates(
-                    prescription, items, payment_print=payment_print, warnings=warnings
+                    prescription,
+                    items,
+                    payment_print=payment_print,
+                    liquid2_enabled=liquid2_enabled,
+                    warnings=warnings,
                 ),
             )
         }

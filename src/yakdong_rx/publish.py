@@ -151,6 +151,7 @@ def publish(
                 target=target,
                 payment_print=settings.payment_print,
                 mono_print=settings.mono_print,
+                liquid2_enabled=settings.liquid2_enabled,
             )
         except export.ExportTargetExists:
             continue
