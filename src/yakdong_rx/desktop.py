@@ -351,15 +351,18 @@ def _close_snapshot(window) -> tuple[Geometry, bool] | None:
     form = window.native
     hwnd = form.Handle.ToInt32()
     user32 = ctypes.windll.user32
-    bounds = form.RestoreBounds  # 보통 상태면 지금 자리, 최대화·최소화면 되돌아갈 자리(화면 좌표)
+    iconic, zoomed = bool(user32.IsIconic(hwnd)), bool(user32.IsZoomed(hwnd))
+    # 최대화·최소화면 되돌아갈 자리, 보통 상태면 지금 자리. WinForms는 최대화에서 복귀한 뒤에도
+    # RestoreBounds에 복귀 자리를 남겨 두어, 그 뒤 손으로 옮긴 자리를 반영하지 않는다.
+    bounds = form.RestoreBounds if iconic or zoomed else form.Bounds
     restore = to_logical((bounds.X, bounds.Y, bounds.Width, bounds.Height), user32.GetDpiForWindow(hwnd))
-    if user32.IsIconic(hwnd):
+    if iconic:
         # 최소화된 창은 IsZoomed로 알 수 없다 — 되돌아갈 상태를 배치 정보에서 읽는다.
         placement = WINDOWPLACEMENT(length=ctypes.sizeof(WINDOWPLACEMENT))
         user32.GetWindowPlacement(hwnd, ctypes.byref(placement))
         maximized = bool(placement.flags & _WPF_RESTORETOMAXIMIZED)
     else:
-        maximized = bool(user32.IsZoomed(hwnd))
+        maximized = zoomed
     return restore, maximized
 
 

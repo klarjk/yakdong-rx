@@ -1,7 +1,9 @@
 """설치본 실행기의 순수 함수 — 창·윈도우 호출 없이 판정 로직만 확인한다."""
 from __future__ import annotations
 
+import ctypes
 import socket
+import types
 
 import pytest
 
@@ -474,6 +476,65 @@ def test_closing_normal_window_clears_maximized_flag():
 )
 def test_close_bounds_are_converted_like_pywebview_events(dpi, expected):
     assert desktop.to_logical((300, 120, 1500, 1000), dpi) == expected
+
+
+class _Rect:
+    def __init__(self, x, y, width, height):
+        self.X, self.Y, self.Width, self.Height = x, y, width, height
+
+
+class _FakeUser32:
+    def __init__(self, zoomed: bool = False, iconic: bool = False, restore_to_maximized: bool = False):
+        self.zoomed, self.iconic, self.restore_to_maximized = zoomed, iconic, restore_to_maximized
+
+    def GetDpiForWindow(self, hwnd):
+        return 96
+
+    def IsZoomed(self, hwnd):
+        return int(self.zoomed)
+
+    def IsIconic(self, hwnd):
+        return int(self.iconic)
+
+    def GetWindowPlacement(self, hwnd, placement_ref):
+        placement_ref._obj.flags = desktop._WPF_RESTORETOMAXIMIZED if self.restore_to_maximized else 0
+        return 1
+
+
+def _fake_window(bounds, restore_bounds):
+    handle = types.SimpleNamespace(ToInt32=lambda: 1)
+    form = types.SimpleNamespace(Handle=handle, Bounds=_Rect(*bounds), RestoreBounds=_Rect(*restore_bounds))
+    return types.SimpleNamespace(native=form)
+
+
+def test_close_snapshot_uses_current_bounds_after_restoring_from_maximized_and_moving(monkeypatch):
+    # 최대화 → 복귀(400, 200) → 손으로 (900, 500)으로 옮김 → 닫음. WinForms는 복귀 뒤에도
+    # RestoreBounds에 복귀 자리를 남겨 두므로, 보통 상태에서는 지금 자리(Bounds)를 써야 한다.
+    # 그 WinForms 동작은 가짜로 심은 전제이고, 근거는 윈도우 설치본 실기 보고(2026-10-05)다.
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(user32=_FakeUser32(zoomed=False)), raising=False)
+    window = _fake_window(bounds=(900, 500, 1500, 1000), restore_bounds=(400, 200, 1500, 1000))
+
+    assert desktop._close_snapshot(window) == ((900, 500, 1500, 1000), False)
+
+
+def test_close_snapshot_uses_restore_bounds_while_maximized(monkeypatch):
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(user32=_FakeUser32(zoomed=True)), raising=False)
+    window = _fake_window(bounds=(-8, -8, 1936, 1056), restore_bounds=(400, 200, 1500, 1000))
+
+    assert desktop._close_snapshot(window) == ((400, 200, 1500, 1000), True)
+
+
+@pytest.mark.parametrize("restore_to_maximized", [True, False])
+def test_close_snapshot_of_minimized_window_uses_restore_bounds_and_placement(monkeypatch, restore_to_maximized):
+    # 최소화된 창의 Bounds는 화면 밖(-32000)이다 — 되돌아갈 자리와, 최대화로 돌아가는지를 배치 정보로 읽는다.
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+    user32 = _FakeUser32(iconic=True, restore_to_maximized=restore_to_maximized)
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(user32=user32), raising=False)
+    window = _fake_window(bounds=(-32000, -32000, 160, 28), restore_bounds=(400, 200, 1500, 1000))
+
+    assert desktop._close_snapshot(window) == ((400, 200, 1500, 1000), restore_to_maximized)
 
 
 def test_close_snapshot_is_skipped_outside_windows(monkeypatch):
