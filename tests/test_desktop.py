@@ -411,3 +411,73 @@ def test_minimizing_does_not_overwrite_last_normal_geometry():
 def test_unknown_screens_fall_back_to_default():
     # 화면 목록을 못 읽으면 저장된 자리가 보이는지 알 수 없다 — 기본 자리가 안전하다.
     assert desktop.window_geometry((200, 100, 1500, 1000), []) == (None, None, 1440, 960)
+
+
+# ── 최대화 기억 ──────────────────────────────────────────────────────────────
+
+
+def test_maximized_flag_round_trips_with_normal_geometry(tmp_path):
+    path = tmp_path / "window.json"
+
+    desktop.write_window_state(path, (100, 80, 1500, 1000), maximized=True)
+
+    assert desktop.read_window_state(path) == (100, 80, 1500, 1000)
+    assert desktop.read_window_maximized(path) is True
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        None,
+        "{",
+        "[]",
+        '{"x": 1, "y": 1, "width": 1500, "height": 1000}',  # 최대화 칸이 없던 예전 파일
+        '{"x": 1, "y": 1, "width": 1500, "height": 1000, "maximized": "true"}',
+        '{"x": 1, "y": 1, "width": 1500, "height": 1000, "maximized": 1}',
+    ],
+)
+def test_missing_or_odd_maximized_flag_opens_normal(tmp_path, content):
+    path = tmp_path / "window.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+
+    assert desktop.read_window_maximized(path) is False
+
+
+def test_closing_while_maximized_keeps_normal_geometry_not_maximized_bounds():
+    # 최대화하는 순간의 이동·크기 알림이 기록을 덮어도, 닫을 때 창이 아는 보통 창의 자리로 되돌린다.
+    geometry = {"x": 300, "y": 120, "width": 1500, "height": 1000, "maximized": False}
+    desktop.track_move(geometry, -8, -8)
+    desktop.track_resize(geometry, 1936, 1056)
+
+    desktop.track_close(geometry, (300, 120, 1500, 1000), maximized=True)
+
+    assert geometry == {"x": 300, "y": 120, "width": 1500, "height": 1000, "maximized": True}
+
+
+def test_closing_normal_window_clears_maximized_flag():
+    # 알림 기록이 최대화로 남아 있어도(알림 순서 경합) 닫을 때 창이 말한 값이 이긴다.
+    geometry = {"x": 300, "y": 120, "width": 1500, "height": 1000, "maximized": True}
+
+    desktop.track_close(geometry, (310, 130, 1500, 1000), maximized=False)
+
+    assert geometry == {"x": 310, "y": 130, "width": 1500, "height": 1000, "maximized": False}
+
+
+@pytest.mark.parametrize(
+    "dpi, expected",
+    [
+        (96, (300, 120, 1500, 1000)),  # 배율 100%
+        (144, (200, 80, 1000, 666)),  # 배율 150% — pywebview처럼 나누고 버린다
+        (0, (300, 120, 1500, 1000)),  # DPI를 못 읽으면 나누지 않는다
+    ],
+)
+def test_close_bounds_are_converted_like_pywebview_events(dpi, expected):
+    assert desktop.to_logical((300, 120, 1500, 1000), dpi) == expected
+
+
+def test_close_snapshot_is_skipped_outside_windows(monkeypatch):
+    # 맥 개발 실행은 창에게 묻지 않고 알림 기록을 쓴다.
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+
+    assert desktop._close_snapshot(object()) is None

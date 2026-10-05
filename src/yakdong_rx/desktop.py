@@ -274,11 +274,20 @@ def read_window_state(path: Path) -> Geometry | None:
     return values  # type: ignore[return-value]
 
 
-def write_window_state(path: Path, geometry: Geometry) -> None:
-    """위치·크기를 적는다. 임시 파일에 다 쓴 뒤 바꿔친다 — 쓰다 끊겨도 반쪽 파일이 남지 않는다."""
+def read_window_maximized(path: Path) -> bool:
+    """닫을 때 최대화돼 있었는지. 칸이 없는 예전 파일·깨진 파일은 ``False``."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8")).get("maximized") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def write_window_state(path: Path, geometry: Geometry, maximized: bool = False) -> None:
+    """위치·크기(최대화 전 보통 창의 자리)와 최대화 여부를 적는다. 임시 파일에 다 쓴 뒤 바꿔친다 —
+    쓰다 끊겨도 반쪽 파일이 남지 않는다."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + ".tmp")
-    temp.write_text(json.dumps(dict(zip(_GEOMETRY_KEYS, geometry))), encoding="utf-8")
+    temp.write_text(json.dumps({**dict(zip(_GEOMETRY_KEYS, geometry)), "maximized": maximized}), encoding="utf-8")
     os.replace(temp, path)
 
 
@@ -300,6 +309,60 @@ def track_resize(geometry: dict[str, int | None], width: int, height: int) -> No
     geometry.update(width=int(width), height=int(height))
 
 
+def to_logical(bounds: Geometry, dpi: int) -> Geometry:
+    """창의 물리 픽셀 자리를 pywebview 알림과 같은 논리 픽셀로. pywebview는 창이 붙은 화면의 DPI로
+    나눠 알린다(winforms ``on_move``·``on_resize``). DPI를 못 읽으면(0) 나누지 않는다."""
+    scale = dpi / 96 if dpi else 1.0
+    return tuple(int(value / scale) for value in bounds)  # type: ignore[return-value]
+
+
+def track_close(geometry: dict[str, int | None], restore_bounds: Geometry, maximized: bool) -> None:
+    """닫는 순간 창에게 물은 값으로 덮는다. 최대화하는 순간의 이동·크기 알림과 최대화·복원 알림은
+    알림마다 다른 스레드로 와 순서를 믿을 수 없어, 기록 대신 창이 아는 값을 쓴다."""
+    geometry.update(zip(_GEOMETRY_KEYS, restore_bounds))
+    geometry["maximized"] = maximized
+
+
+#: ``WINDOWPLACEMENT.flags`` — 최소화된 창이 되돌아갈 때 최대화로 돌아간다.
+_WPF_RESTORETOMAXIMIZED = 0x0002
+
+
+def _close_snapshot(window) -> tuple[Geometry, bool] | None:
+    """닫는 순간의 보통 창 자리(논리 픽셀)와 최대화 여부.
+
+    윈도우는 창에게 직접 묻는다. 맥은 개발 실행뿐이라 묻지 않고 알림 기록을 그대로 쓴다(``None``) —
+    그래서 맥에서 전체 화면인 채 닫으면 보통 창 자리에 전체 화면 크기가 남을 수 있다.
+    """
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class WINDOWPLACEMENT(ctypes.Structure):
+        _fields_ = [
+            ("length", wintypes.UINT),
+            ("flags", wintypes.UINT),
+            ("showCmd", wintypes.UINT),
+            ("ptMinPosition", wintypes.POINT),
+            ("ptMaxPosition", wintypes.POINT),
+            ("rcNormalPosition", wintypes.RECT),
+        ]
+
+    form = window.native
+    hwnd = form.Handle.ToInt32()
+    user32 = ctypes.windll.user32
+    bounds = form.RestoreBounds  # 보통 상태면 지금 자리, 최대화·최소화면 되돌아갈 자리(화면 좌표)
+    restore = to_logical((bounds.X, bounds.Y, bounds.Width, bounds.Height), user32.GetDpiForWindow(hwnd))
+    if user32.IsIconic(hwnd):
+        # 최소화된 창은 IsZoomed로 알 수 없다 — 되돌아갈 상태를 배치 정보에서 읽는다.
+        placement = WINDOWPLACEMENT(length=ctypes.sizeof(WINDOWPLACEMENT))
+        user32.GetWindowPlacement(hwnd, ctypes.byref(placement))
+        maximized = bool(placement.flags & _WPF_RESTORETOMAXIMIZED)
+    else:
+        maximized = bool(user32.IsZoomed(hwnd))
+    return restore, maximized
+
+
 def _save_window_state(geometry: dict[str, int | None]) -> None:
     """창이 닫힌 뒤 자리를 적는다. 한 번도 자리를 알리지 않았으면 적지 않는다. 실패해도 종료는 막지 않는다."""
     from yakdong_rx import config
@@ -308,7 +371,7 @@ def _save_window_state(geometry: dict[str, int | None]) -> None:
     if any(value is None for value in values):
         return
     try:
-        write_window_state(config.WINDOW_STATE_PATH, values)  # type: ignore[arg-type]
+        write_window_state(config.WINDOW_STATE_PATH, values, bool(geometry["maximized"]))  # type: ignore[arg-type]
     except OSError as exc:
         logger.warning("창 위치 저장 실패 (%s)", type(exc).__name__)
 
@@ -523,8 +586,9 @@ def main() -> int:
         except Exception:
             screens = []
         x, y, width, height = window_geometry(read_window_state(config.WINDOW_STATE_PATH), screens)
+        maximized = read_window_maximized(config.WINDOW_STATE_PATH)
         # 닫을 때 적을 자리. 옮기거나 크기를 바꿀 때마다 pywebview가 알려 준다.
-        geometry = {"x": x, "y": y, "width": width, "height": height}
+        geometry = {"x": x, "y": y, "width": width, "height": height, "maximized": maximized}
         window = webview.create_window(
             APP_TITLE,
             url=f"{origin}/",
@@ -533,6 +597,7 @@ def main() -> int:
             y=y,
             width=width,
             height=height,
+            maximized=maximized,
             min_size=WINDOW_MIN_SIZE,
             localization={
                 "global.quitConfirmation": CLOSE_CONFIRM_MESSAGE,
@@ -560,8 +625,24 @@ def main() -> int:
         def on_resized(width: int, height: int) -> None:
             track_resize(geometry, width, height)
 
+        def on_maximized() -> None:
+            geometry["maximized"] = True
+
+        def on_restored() -> None:
+            geometry["maximized"] = False
+
+        def on_closing() -> None:
+            # closing은 pywebview가 창 스레드에서 바로 부른다 — 창이 아직 살아 있을 때 묻는다.
+            # 확인 상자에서 취소하면 다음 닫기 때 다시 덮는다. 값을 돌려주면 닫기가 막히니 돌려주지 않는다.
+            snapshot = _close_snapshot(window)
+            if snapshot is not None:
+                track_close(geometry, *snapshot)
+
         window.events.moved += on_moved
         window.events.resized += on_resized
+        window.events.maximized += on_maximized
+        window.events.restored += on_restored
+        window.events.closing += on_closing
     except Exception as exc:
         logger.error("기동 실패", exc_info=True)
         if server is not None:
