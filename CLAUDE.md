@@ -55,6 +55,9 @@ uv sync --extra dev                    # 파이썬 환경 (창까지 띄우려�
 uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — YAKDONG_RX_HOME으로 자료 폴더를 옮긴다
 ```
 
+판 번호의 기준은 `pyproject.toml`이다. 올릴 때는 `uv version --bump <patch|minor|major>`(잠금 파일도 함께 고친다)
+→ `src/yakdong_rx/__init__.py`의 `__version__`을 같은 값으로 → 커밋 → 그 값으로 태그(`v<판>`). 태그만 올리지 않는다.
+
 생성 타입(`frontend/src/api/schema.d.ts`)은 커밋하지 않는다. `npm run gen:api`가 만든다.
 설치본 빌드는 GitHub 윈도우 빌드(`.github/workflows/windows-build.yml`)만 한다 — 로컬에서 PyInstaller·Inno Setup을 돌리지 않는다.
 
