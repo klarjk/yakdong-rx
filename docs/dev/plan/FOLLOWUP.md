@@ -103,6 +103,7 @@ harvested: 2026-10-05
 - F8 회수 메모: 창이 옮겨지거나 크기가 바뀔 때마다 기억해 두었다가 창이 닫힌 뒤 자료 폴더 `window.json`에 적는다. 다음 실행 때 제목줄이 지금 붙은 화면에 걸치지 않으면(모니터 뗌·최소화) 기본 자리로 연다. 최소화될 때의 알림은 기록하지 않는다. 윈도우 설치본에서 실제로 그 자리에 열리는지 육안 확인은 원장님 몫.
 - F9 회수 메모: 공용 입력칸에 달력 켜기를 더해 처방일·결제일 칸 안 오른쪽에 초록(주색) 달력 그림 단추를 둔다 — 칸 밖 그림 단추는 없앴다. 고른 값은 yyyy-mm-dd 그대로 들어가고 서버가 저장 때 정리한다. 처방일이 「2026.10.4」 꼴이면 달력은 오늘 달로 열린다(화면은 날짜 모양을 바꾸지 않는다). 설치본에서 달력이 뜨는지·칸 너비 육안 확인은 원장님 몫.
 - F5-파생 회수 메모: 둘째 식을 끈 동안 직접 입력 둘째 줄은 저장 검증에서 읽지 않고 빈 값으로 저장한다. 발행은 저장값을 읽어 빈 값을 0으로 찍으므로 `export.py`는 고치지 않았다. 리뷰 기각 2건 — 끈 동안 직접 입력은 빈 값·자동 계산은 0으로 저장(종이는 같음, 기존 테스트가 빈 값 고정), 끈 채 저장한 처방을 켠 뒤 열면 둘째 줄을 채워야 저장(변경 전과 같음).
+- F10 회수 메모: 처방 서식 창 닫기 단추를 누름 영역 48px·X 그림 24px·한 단계 진한 색으로 키웠다. 공용 단추의 아이콘 변형과 크기·색 클래스가 겹쳐 덮어쓰기 표시(`!`)를 붙였다 — 같은 요구가 또 생기면 공용 단추에 큰 아이콘 변형을 둔다(리뷰 의견). 육안 확인은 원장님 몫.
 - #13(GitHub 액션 판 고정)은 원장님 지시(2026-10-05)로 처리 — 액션 5개 커밋 해시·Node 24 판, uv 0.12.5. Inno 판 검사는 ISCC.exe 파일 판 정보가 0.0.0.0이라 빼고 설치 폴더 이름(6판)에 맡김. 푸시 빌드 run 37261071014 성공(Inno Setup 6.7.1).
 
 ## 묶음 표
@@ -122,6 +123,6 @@ harvested: 2026-10-05
 | F7-파생 | 기능외 | 서식 경로 칸의 남은 자리(칸 정의·검증 함수·응답 칸·DB 옛 값) 정리(F7 리뷰 유보, 계획서 후속 작업에 등재) | `src/yakdong_rx/settings.py` · `config.py` · `routes_settings.py` | DEV_PLAN-001 | 보류(파생) | — | — |
 | F8 | 기능 | #43 | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 완료 | — | — |
 | F9 | 기능 | #50 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `SideCards.tsx` · `frontend/src/components/ui/TextField.tsx` | DEV_PLAN-001 | 완료 | — | — |
-| F10 | 기능외 | #51 | `frontend/src/features/prescription/PrescriptionPage.tsx` | DEV_PLAN-001 | 대기 | — | — |
+| F10 | 기능외 | #51 | `frontend/src/features/prescription/PrescriptionPage.tsx` | DEV_PLAN-001 | 완료 | — | — |
 | F11 | 기능 | #52 | `frontend/src/features/settings/SettingsCards.tsx` · `src/yakdong_rx/settings.py` | DEV_PLAN-001 | 대기 | — | — |
 | F8-파생 | 기능 | 최대화 상태 기억 · 배율이 다른 모니터의 좌표 단위 확인(F8 리뷰 유보, 계획서 후속 작업에 등재) | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 보류(파생) | — | — |

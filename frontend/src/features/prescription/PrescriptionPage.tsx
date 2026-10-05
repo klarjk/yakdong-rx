@@ -394,9 +394,14 @@ function Editor({ options }: { options: Options }) {
               className="absolute inset-0 flex flex-col"
               title="처방 서식"
               aside={
-                <Button variant="icon" aria-label="처방 서식 닫기" onClick={() => setFormulaOpen(false)}>
-                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                    <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.75" fill="none" />
+                <Button
+                  variant="icon"
+                  aria-label="처방 서식 닫기"
+                  className="size-12! text-muted!"
+                  onClick={() => setFormulaOpen(false)}
+                >
+                  <svg viewBox="0 0 16 16" width="24" height="24" aria-hidden="true">
+                    <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="2" fill="none" />
                   </svg>
                 </Button>
               }
