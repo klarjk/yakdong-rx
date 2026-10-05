@@ -104,6 +104,7 @@ harvested: 2026-10-05
 - F9 회수 메모: 공용 입력칸에 달력 켜기를 더해 처방일·결제일 칸 안 오른쪽에 초록(주색) 달력 그림 단추를 둔다 — 칸 밖 그림 단추는 없앴다. 고른 값은 yyyy-mm-dd 그대로 들어가고 서버가 저장 때 정리한다. 처방일이 「2026.10.4」 꼴이면 달력은 오늘 달로 열린다(화면은 날짜 모양을 바꾸지 않는다). 설치본에서 달력이 뜨는지·칸 너비 육안 확인은 원장님 몫.
 - F5-파생 회수 메모: 둘째 식을 끈 동안 직접 입력 둘째 줄은 저장 검증에서 읽지 않고 빈 값으로 저장한다. 발행은 저장값을 읽어 빈 값을 0으로 찍으므로 `export.py`는 고치지 않았다. 리뷰 기각 2건 — 끈 동안 직접 입력은 빈 값·자동 계산은 0으로 저장(종이는 같음, 기존 테스트가 빈 값 고정), 끈 채 저장한 처방을 켠 뒤 열면 둘째 줄을 채워야 저장(변경 전과 같음).
 - F10 회수 메모: 처방 서식 창 닫기 단추를 누름 영역 48px·X 그림 24px·한 단계 진한 색으로 키웠다. 공용 단추의 아이콘 변형과 크기·색 클래스가 겹쳐 덮어쓰기 표시(`!`)를 붙였다 — 같은 요구가 또 생기면 공용 단추에 큰 아이콘 변형을 둔다(리뷰 의견). 육안 확인은 원장님 몫.
+- F11 회수 메모: 설정 약종 카드의 줄마다 「지우기」(약종 N 지우기) 단추가 그 줄 네 칸을 비운다 — 저장해야 반영되고, 네 칸이 다 비면 단추가 꺼진다. 서버는 이름 빈 약종의 빈 숫자 칸을 예전처럼 두지 않고 0(채운 적 없음 — 설정 화면에 빈 칸으로 보임)으로 되돌린다. 이름만 비우고 숫자를 남기면 예전대로 숫자를 검증해 저장. 칸 번호는 당기지 않는다. 리뷰 기각 1건 — 지우기 단추 40px(다른 아이콘 단추와 같음). 지운 약종으로 저장된 옛 처방은 보류(파생) F11-파생.
 - #13(GitHub 액션 판 고정)은 원장님 지시(2026-10-05)로 처리 — 액션 5개 커밋 해시·Node 24 판, uv 0.12.5. Inno 판 검사는 ISCC.exe 파일 판 정보가 0.0.0.0이라 빼고 설치 폴더 이름(6판)에 맡김. 푸시 빌드 run 37261071014 성공(Inno Setup 6.7.1).
 
 ## 묶음 표
@@ -124,5 +125,6 @@ harvested: 2026-10-05
 | F8 | 기능 | #43 | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 완료 | — | — |
 | F9 | 기능 | #50 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `SideCards.tsx` · `frontend/src/components/ui/TextField.tsx` | DEV_PLAN-001 | 완료 | — | — |
 | F10 | 기능외 | #51 | `frontend/src/features/prescription/PrescriptionPage.tsx` | DEV_PLAN-001 | 완료 | — | — |
-| F11 | 기능 | #52 | `frontend/src/features/settings/SettingsCards.tsx` · `src/yakdong_rx/settings.py` | DEV_PLAN-001 | 대기 | — | — |
+| F11 | 기능 | #52 | `frontend/src/features/settings/SettingsCards.tsx` · `src/yakdong_rx/settings.py` | DEV_PLAN-001 | 완료 | — | — |
 | F8-파생 | 기능 | 최대화 상태 기억 · 배율이 다른 모니터의 좌표 단위 확인(F8 리뷰 유보, 계획서 후속 작업에 등재) | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 보류(파생) | — | — |
+| F11-파생 | 기능외 | 지운 약종으로 저장된 옛 처방 — 약종 선택이 비어 보이고 다시 저장하면 막힘, 선택을 비울 길 없음(F11 착수 확인, 계획서 후속 작업에 등재) | `frontend/src/features/prescription/SideCards.tsx` · `src/yakdong_rx/rules.py` | DEV_PLAN-001 | 보류(파생) | — | — |

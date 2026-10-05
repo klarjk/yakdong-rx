@@ -254,6 +254,42 @@ describe("설정 화면", () => {
     expect(screen.queryByRole("button", { name: /찾아보기/ })).not.toBeInTheDocument();
   });
 
+  it("약종 지우기는 그 줄 네 칸을 비우고, 저장하면 그 슬롯만 빈 문자열로 간다", async () => {
+    const sent: Record<string, unknown>[] = [];
+    serve({
+      put: (body) => {
+        sent.push(body);
+        return json(settingsOut());
+      },
+    });
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.click(screen.getByRole("button", { name: "약종 1 지우기" }));
+
+    expect(screen.getByLabelText("약종 1")).toHaveValue("");
+    expect(screen.getByLabelText("약종 1 첩수")).toHaveValue("");
+    expect(screen.getByLabelText("약종 1 용량 cc")).toHaveValue("");
+    expect(screen.getByLabelText("약종 1 포수")).toHaveValue("");
+    expect(screen.getByLabelText("약종 2")).toHaveValue("환약");
+    expect(sent).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+    await screen.findByText("설정을 저장했습니다.");
+
+    const kinds = sent[0]!.kinds as Record<string, unknown>[];
+    expect(kinds.find((k) => k.slot === 1)).toMatchObject({ name: "", chub_count: "", dose_cc: "", po_count: "" });
+    expect(kinds.find((k) => k.slot === 2)).toMatchObject({ name: "환약", chub_count: "10", dose_cc: "0", po_count: "0" });
+  });
+
+  it("네 칸이 모두 빈 약종 줄의 지우기 단추는 비활성이다", async () => {
+    serve({});
+    await renderPage();
+
+    expect(screen.getByRole("button", { name: "약종 3 지우기" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "약종 1 지우기" })).toBeEnabled();
+  });
+
   it("DB 파일과 포트는 입력칸이 아니라 글자로만 보이고, 포트가 null이면 「자동」이다", async () => {
     serve({});
     await renderPage();

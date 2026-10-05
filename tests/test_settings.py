@@ -285,9 +285,9 @@ def _kind_rows(conn):
     )]
 
 
-def test_save_all_saves_filled_kinds_and_leaves_empty_numbers_of_unnamed_kinds_untouched(conn):
-    # Arrange
-    before = {row[0]: row for row in _kind_rows(conn)}
+def test_save_all_saves_filled_kinds_and_resets_empty_numbers_of_unnamed_kinds_to_zero(conn):
+    # Arrange — 3번에 옛 숫자가 남아 있다(이름만 비웠던 칸)
+    conn.execute("UPDATE medicine_kind SET chub_count = 20, dose_cc = 120, po_count = 3 WHERE slot = 3")
     kinds = [
         _kind(1, "탕약", "20", "120", "3"),
         _kind(2, "환약", "10", "30", "2"),
@@ -302,8 +302,7 @@ def test_save_all_saves_filled_kinds_and_leaves_empty_numbers_of_unnamed_kinds_u
     assert after[1] == (1, "탕약", 20.0, 120.0, 3)
     assert after[2] == (2, "환약", 10.0, 30.0, 2)
     for slot in (3, 4, 5):
-        assert after[slot][2:] == before[slot][2:]
-        assert after[slot][1] == ""
+        assert after[slot] == (slot, "", 0.0, 0.0, 0)
     assert settings.load_snapshot(conn).don_to_gram == 3.75
 
 

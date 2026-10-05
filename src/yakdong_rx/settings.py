@@ -394,8 +394,9 @@ def _collect_kinds(
 ) -> tuple[list[tuple[int, dict[str, object]]], list[SettingsError]]:
     """약종 칸을 검증한다. 슬롯마다 ``(슬롯, 고칠 칸)``을 돌려준다.
 
-    **이름이 빈 약종은 쓰지 않는 칸이다.** 숫자도 비워 둘 수 있고, 빈 숫자 칸은 저장값을
-    건드리지 않는다(빈 칸을 0으로 채우지 않는다). 숫자를 넣었으면 범위는 그대로 본다.
+    **이름이 빈 약종은 쓰지 않는 칸이다.** 숫자도 비워 둘 수 있고, 빈 숫자 칸은 0(스키마 시드의
+    "채운 적 없음")으로 되돌린다 — 화면의 약종 지우기가 이 길로 칸을 처음 상태로 돌린다. 0은 설정
+    화면에 빈 칸으로 보이므로 화면과 저장값이 어긋나지 않는다. 숫자를 넣었으면 범위는 그대로 본다.
     """
     errors: list[SettingsError] = []
     slots = [kind.slot for kind in kinds]
@@ -417,6 +418,7 @@ def _collect_kinds(
         for field in _KIND_FIELDS:
             raw = raws[field.column]
             if not name and not raw.strip():
+                updates[field.column] = 0
                 continue
             try:
                 value = _parse_number(field, raw, prefix + field.column)
