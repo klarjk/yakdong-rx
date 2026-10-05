@@ -1,0 +1,90 @@
+# 후속·유보 항목 대장
+
+harvested: 2026-10-05
+
+출처 계획서:
+- `docs/dev/plan/DEV_PLAN-001-core-and-settings.md` — 「## 후속 작업」(322~355줄)·「## 유보 작업」(357~389줄)
+
+수집 규칙: 두 섹션의 항목 전부(체크박스 무관). HTML 주석 줄(324·327·340·341·344·380)은 제외.
+줄 번호는 항목 첫 줄이다. 유효성은 코드·git log 대조로 판정했다(체크박스 상태 아님).
+
+## 계획서 간·계획서 내부 불일치
+
+- 계획서는 하나뿐이라 사본·한쪽만 닫힘은 없다.
+- `nodes/001-N12.md` 「발견」(저장한 처방을 다시 여는 화면 경로·환자별 처방 이력 목록 없음)이 계획서 「후속 작업」에 올라와
+  있지 않다 — 원장님 판단 대기로만 적혀 있다. #18(갱신 이력 화면)·#34(지운 처방 표시)와 같은 화면 줄기다.
+- #22(유보 367줄 가족 처방)은 ADR-001(53·321줄 「가족 처방 폐기(확정)」)이 이미 닫았는데 계획서에는 미결로 남아 있다.
+- #37(유보 385줄 서식 압축 해제 크기)은 `export._read_template`가 001-N5(ea997df)부터 압축 해제 총량 50MB 상한을 보고 있다.
+  001-N9 보안 리뷰의 지적이 기존 코드를 놓친 것으로 보인다.
+
+## 항목 표
+
+| # | 요지 | 출처 | 유효성 | 성격 | 착지 파일 | 의존 | 필수성 | 판정 근거 | 대장 상태 |
+|---|------|------|--------|------|-----------|------|--------|-----------|-----------|
+| 1 | 데이터 이전 도우미(폴더 보관형·청구 프로그램 두 갈래), 선언 파일+앱 내장 실행기 | DEV_PLAN-001:325, 후속 | 유효 | 기능 추가 | 별도 계획서 DEV_PLAN-002(신규) · `src/yakdong_rx/patients.py`·`prescriptions.py`·`db.py` | 없음(새 계획서 선행) | 필수 | 이전 코드 없음. 새 명령·저장 대상 | |
+| 2 | 코드 서명(인증서 비용·명의 결정) | DEV_PLAN-001:328, 후속 | 유효 | 배포·운영 | `.github/workflows/windows-build.yml` · `packaging/yakdong-rx.iss` | #11과 같은 워크플로 | 비필수 | 원장님 결정 「이번엔 안 함」. 001-N19에서 첫 실행 경고·SAC 차단 없음 | |
+| 3 | 맥 배포판(.app·서명·공증) | DEV_PLAN-001:330, 후속 | 유효 | 기능 추가 | `.github/workflows/`(새 작업) · `src/yakdong_rx/desktop.py` | #2(서명 결정) | 필수 | 맥 배포물 없음. 새 배포 대상=기능 추가 | |
+| 4 | 자동 업데이트 | DEV_PLAN-001:331, 후속 | 유효 | 기능 추가 | `src/yakdong_rx/desktop.py` · `.github/workflows/windows-build.yml` · `packaging/yakdong-rx.iss` | #2·#11(서명·증명이 있어야 안전한 갱신) | 필수 | 갱신 코드 없음. 외부 연동 추가 | |
+| 5 | 기본 탑재 처방 데이터(저작권 만료 고전, 처방명은 `textnorm.clean`으로 적재) | DEV_PLAN-001:332, 후속 | 유효 | 기능 추가 | 별도 계획서 · `src/yakdong_rx/formulary.py` · `resources/schema.sql`(formula_template) · `docs/DATA-SOURCES.md` | #38(LIMIT)·#39(영문 정렬)이 대량 적재 때 함께 걸림 | 필수 | formula_template 적재 데이터 없음 | |
+| 6 | 약재 자동완성 기본 후보 목록을 둘지 | DEV_PLAN-001:334, 후속 | 유효 | 결정 대기 | `src/yakdong_rx/routes_rx.py`(약재 후보, 365줄) · `herbs.py` | #5(출처 자료 공유) | 필수 | 후보는 이력에서만(routes_rx 365줄). 결정 결과가 기능 추가 | |
+| 7 | 서식 좌표 1차 근거 문서 2종(실측 메모·정답지 PDF)을 옮길지 — 개인정보 확인 먼저 | DEV_PLAN-001:337, 후속 | 유효 | 조사 | `docs/`(옮길 경우) | #19(서식 좌표 지정 기능의 근거) | 비필수 | 미이식. 막히는 항목 없음 | |
+| 8 | 부트 설정 읽기·쓰기를 `config.py` 공개 함수로 모으기 | DEV_PLAN-001:342, 후속 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/config.py`(124줄) · `settings.py`(244·481·495줄) | #36(같은 쓰기 경로의 재시도) | 비필수 | settings.py가 아직 `config._load_boot_settings` 직접 호출. 겉동작 동일 정돈 | |
+| 9 | 설정 화면 경로 칸 「찾아보기」(폴더 고르기 창) | DEV_PLAN-001:343, 후속 | 유효 | 기능 추가 | `src/yakdong_rx/desktop.py` · `frontend/src/api/bridge.ts` · `frontend/src/features/settings/SettingsCards.tsx` | #10(ADR-002 갱신 — 창 다리 추가도 ADR-002 범위) | 필수 | 코드에 폴더 대화상자 없음. 사양서 3-4에 있는 단추 미구현 | |
+| 10 | ADR-002 Status에 001-N18 이탈 3건 기록(CSP `'unsafe-eval'`·IE 폴백 방어·TS 5.9.3) | DEV_PLAN-001:345, 후속 | 유효 | 문서 | `docs/adr/ADR-002-desktop-shell-and-frontend.md` | 없음 | 필수 | ADR-002에 `unsafe-eval`·5.9.3 기재 없음. 구속 문서와 코드 불일치(갈리면 필수) | |
+| 11 | 설치본 빌드 증명(attestation) — 저장소 공개 전환 때 | DEV_PLAN-001:346, 후속 | 유효 | 배포·운영 | `.github/workflows/windows-build.yml` | 선행 #12(공개 전환), #13(같은 파일) | 필수 | 워크플로에 SHA256만 있고 attest 없음. 산출물 추가=기능 추가 | |
+| 12 | v0.1.0 릴리스 초안 게시·저장소 공개 전환 — 원장님 승인 대기 | DEV_PLAN-001:347, 후속 | 유효 | 결정 대기 | GitHub 릴리스·저장소 설정(코드 없음) | #11이 이 항목을 기다림. 001-N12 통과로 선행 해소 | 필수 | 001-N20: 비공개 초안까지만. #11을 막고 있음 | |
+| 13 | GitHub 액션 커밋 해시 고정·Node 24 판·setup-uv·uv·Inno Setup 판 고정 | DEV_PLAN-001:348, 후속 | 유효 | 배포·운영 | `.github/workflows/windows-build.yml`(17·35·39·41·106줄 `@v4/@v5/@v6`, 94줄 ISCC) | #11·#2(같은 파일) | 필수 | 아직 태그 참조. Node 20 지원 종료 경고 — 방치 시 빌드 중단 | |
+| 14 | 디자인 사양서 3-3 정리 — 「고치기」 단추 추가, 찾기 칸 이름표 위치 | DEV_PLAN-001:350, 후속 | 유효 | 문서 | `docs/design/DESIGN-SPEC.md`(266~275줄) | 없음 | 필수 | 사양서 3-3에 고치기 없음, 코드(PatientsPage 131줄)엔 있음. 명세·코드 불일치(갈리면 필수) | |
+| 15 | FastAPI 기본 422가 입력값(`input`)을 되돌림 — 걷어낼지 | DEV_PLAN-001:351, 후속 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/app.py` | #33(같은 422 응답 문장) | 비필수 | app.py에 RequestValidationError 처리기 없음. 로컬 단일 클라이언트로 되돌아가는 것이라 결함 아님 | |
+| 16 | 처방전 결제수단 단추 「현금 / 카드」가 1440 폭에서 두 줄로 꺾임 | DEV_PLAN-001:352, 후속 | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/SideCards.tsx`(216~222줄, `w-24`) | 없음 | 필수 | 폭 그대로. 화면 결함 | |
+| 17 | 공통 `ConfirmDialog`가 요청 중에도 Esc·바깥 누름으로 닫힘 — 처방전 환자 찾기 대화상자도 | DEV_PLAN-001:353, 후속 | 유효 | 기능 외 코드 수정 | `frontend/src/components/ui/ConfirmDialog.tsx`(35~37줄) · `frontend/src/features/prescription/PatientDialog.tsx` | #35(같은 처방전 화면 테스트) | 필수 | onOpenChange가 busy와 무관하게 onCancel 호출. 오작동 | |
+| 18 | 저장된 처방의 갱신 이력 열람 화면 | DEV_PLAN-001:354, 후속 | 유효 | 기능 추가 | `src/yakdong_rx/prescriptions.py`(prescription_history) · `routes_rx.py` · `frontend/src/features/prescription/` · `frontend/src/app/routes.tsx` | 001-N12 발견(처방 다시 열기 경로, 계획서 미등재)과 같은 화면 줄기 · #34 | 필수 | 이력은 쌓이나 조회 API·화면 없음 | |
+| 19 | 사용자 자기 xlsx 서식 + 셀 좌표 화면 지정(빈 칸 3개 처리 규칙 포함) | DEV_PLAN-001:359, 유보 | 유효 | 기능 추가 | `src/yakdong_rx/sheetmap.py` · `export.py` · `config.py`(서식 검증) · `frontend/src/features/settings/` | #7(좌표 근거 문서) | 필수 | ADR-001이 좌표를 설정 파일로 빼지 않음(53줄). 미구현 | |
+| 20 | 약종 자동 추가 약재(녹용 등) | DEV_PLAN-001:362, 유보 | 폐기 | 기능 추가 | `src/yakdong_rx/rules.py`(531줄 주석) · `settings.py` | — | 비필수 | 원장님 결정(2026-10-02)으로 폐기. 수요 발생 근거 없음 | |
+| 21 | 첩수 자동 산정(구간을 설정으로 받아 되살림) | DEV_PLAN-001:365, 유보 | 유효 | 기능 추가 | `src/yakdong_rx/rules.py`(17줄) · `settings.py` · `frontend/src/features/settings/` | 없음 | 필수 | 미이식(ADR-001 53줄). 되살리면 새 설정·동작 | |
+| 22 | 가족 처방 표시를 환자 마스터로 옮길지 버릴지 | DEV_PLAN-001:367, 유보 | 폐기 | 결정 대기 | `docs/adr/ADR-001-portable-core.md`(53·321줄) | — | 비필수 | ADR-001이 「가족 처방 폐기(확정)」으로 이미 결정 — 계획서만 미결로 남음 | |
+| 23 | [미룬 방어] WebView2 고정 버전(오프라인) 동봉 | DEV_PLAN-001:370, 유보 | 유효 | 배포·운영 | `packaging/yakdong-rx.iss` · `.github/workflows/windows-build.yml` | #13(같은 워크플로) | 비필수 | 001-N19에서 부트스트래퍼 실패 없음, 오프라인 실패 보고 없음 | |
+| 24 | [미룬 방어] `TrustedHostMiddleware` 포트 검사 | DEV_PLAN-001:371, 유보 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/app.py`(226줄) · `config.py`(ALLOWED_HOSTS) | 없음 | 비필수 | 호스트 검사만 있음. 다른 포트 Host 재현 기록 없음 | |
+| 25 | [미룬 방어] 클라이언트 검증 라이브러리(react-hook-form·zod) | DEV_PLAN-001:372, 유보 | 유효 | 기능 추가 | `frontend/package.json` · `frontend/src/features/*` | #33(저장 거절 문장) | 비필수 | 001-N12 「모두 정상」 보고, 불편 보고 0건 | |
+| 26 | [미룬 방어] 처방 저장 중복 방지 멱등 키 | DEV_PLAN-001:373, 유보 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/routes_rx.py` · `prescriptions.py` · `PrescriptionPage.tsx` | 없음 | 비필수 | 이중 저장 관측 기록 없음(001-N11 E2E 통과) | |
+| 27 | [미룬 방어] 로그 끄기(마스킹보다 강한 처리) | DEV_PLAN-001:374, 유보 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/logsetup.py` · `app.py` | 없음 | 비필수 | 로그에서 개인정보 발견 기록 없음 | |
+| 28 | [미룬 방어] 맥 개발 실행의 단일 실행 판정 | DEV_PLAN-001:375, 유보 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/desktop.py` · `dev.py` | 없음 | 비필수 | 두 서버 DB 충돌 사례 기록 없음 | |
+| 29 | [미룬 방어] 개발 실행의 토큰 노출 차단 | DEV_PLAN-001:376, 유보 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/dev.py` · `config.py`(APP_DIR) | #28(같은 개발 실행 경로) | 비필수 | 맥 기본 자료 폴더에 실제 처방 유입 관측 기록 없음 | |
+| 30 | [미룬 방어] CI 설치본 기동 시험(`/health`) | DEV_PLAN-001:377, 유보 | 유효 | 배포·운영 | `.github/workflows/windows-build.yml` | #13·#11·#23(같은 파일) | 비필수 | 설치본 기동 실패 0건(001-N19·N12 통과) | |
+| 31 | [미룬 방어] WebView2 위 직접 E2E(`connectOverCDP`) | DEV_PLAN-001:378, 유보 | 유효 | 기능 외 코드 수정 | `frontend/e2e/`·Playwright 설정 | #30 | 비필수 | 설치본 전용 화면 버그 보고 0건 | |
+| 32 | [미룬 방어] 같은 사용자 권한 프로그램 방어(DB 암호화·자격 증명 저장소) | DEV_PLAN-001:379, 유보 | 유효 | 기능 추가 | `src/yakdong_rx/db.py` · `config.py` | 없음 | 비필수 | 공용 윈도우 계정 배포 대상이 계획서에 없음 | |
+| 33 | 저장 요청이 pydantic 문턱(1,000자·100줄·태그 정원)을 넘으면 사유 없는 "저장하지 못했습니다" | DEV_PLAN-001:381, 유보 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/routes_rx.py`(45·84~87줄) · `frontend/src/features/prescription/PrescriptionPage.tsx`(42·199줄) | #15(422 응답 손질과 같은 자리) | 필수 | 422는 `blocking` 갈래만 문장 처리. 사양서 2-1 「서버 사유를 문장으로」와 어긋남(갈리면 필수) | |
+| 34 | 지운 처방을 연 채 되살리면 "지운 처방" 표시가 남음 — 여는 경로 생길 때 | DEV_PLAN-001:382, 유보 | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/PrescriptionPage.tsx` · `DeletedPage.tsx` | 선행 #18·001-N12 발견(처방 다시 열기 경로) | 비필수 | 지운 처방을 여는 화면 경로가 아직 없어 지금은 재현 불가 | |
+| 35 | 저장 응답 판 불일치 갈래 화면 테스트 · 저장 뒤 약재 후보 질의 일괄 재발사 | DEV_PLAN-001:383, 유보 | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/PrescriptionPage.test.tsx` · `HerbTable.tsx`·`SuggestField.tsx` | #17·#33(같은 화면) | 비필수 | 테스트는 미리보기 판 2건뿐. 질의 재발사는 로컬이라 체감 없음 | |
+| 36 | 윈도우 `settings.json` 교체(`os.replace`) 충돌 시 500 — 재시도 넣을지 | DEV_PLAN-001:384, 유보 | 유효 | 결정 대기 | `src/yakdong_rx/settings.py`(495줄) | #8(같은 쓰기 경로) | 비필수 | 재시도 없음. 001-N12 윈도우 실측에서 설정 저장 문제 보고 없음 | |
+| 37 | 사용자 지정 서식 xlsx 압축 해제 크기 미검사 | DEV_PLAN-001:385, 유보 | 이미 반영 | 기능 외 코드 수정 | `src/yakdong_rx/export.py`(116·516줄) | — | 비필수 | `_read_template`가 압축 해제 총량 50MB 상한 검사(ea997df, 001-N5부터). config 검증은 목록만 읽음 | |
+| 38 | 처방 서식 찾기에 SQL `LIMIT` 없음 — 대량 적재 때 | DEV_PLAN-001:386, 유보 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/formulary.py`(130~135줄) · `userformula.py`(185줄) | 선행 #5 | 비필수 | 전량 읽고 `rank`에서 자름. 지금 기본 서식 0건이라 체감 없음 | |
+| 39 | 영문 처방명 찾기(대소문자 무시)와 접두 정렬(구분)이 어긋남 | DEV_PLAN-001:387, 유보 | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/formulary.py`(`rank`·`search_templates`) · `userformula.py` | #38·#5(같은 함수) | 필수 | 정렬 오작동(결함). 영문명 드묾 — 갈리면 필수 | |
+| 40 | 환자 화면 시험에 고치기 거절(422)·네트워크 오류 갈래 없음 | DEV_PLAN-001:388, 유보 | 유효 | 기능 외 코드 수정 | `frontend/src/features/patients/PatientsPage.test.tsx` | 없음 | 비필수 | 고치기 시험은 성공 1건(259줄)뿐. 테스트 보강 | |
+| 41 | API 번호 칸 정수 범위 없음 → 2^63 이상은 500 | DEV_PLAN-001:389, 유보 | 유효(일부 반영) | 기능 외 코드 수정 | `src/yakdong_rx/routes_rx.py`(79·104·175·176·201·414·423·434·444줄) · `routes_formula.py`(141·151·189줄) | 없음 | 필수 | `routes_patient.py`는 001-N8에서 `PatientId`(ge=1, le=2^63-1)로 닫힘. 처방·서식 경로는 그대로 500 | |
+
+| 42 | 저장한 처방을 다시 여는 화면 경로(환자별 처방 목록 → 처방 열기) | DEV_PLAN-001 후속(2026-10-05 추가), nodes/001-N12.md 「발견」 | 유효 | 기능 추가 | `src/yakdong_rx/prescriptions.py` · `routes_rx.py` · `frontend/src/features/prescription/` · `frontend/src/features/patients/` | #18·#34(같은 화면 줄기) | 필수 | 원장님 질의(2026-10-05)에서 발견 | |
+
+## 정리 게이트 결과 (2026-10-05)
+
+항목 표의 `대장 상태` 칸은 아래로 갈음한다.
+
+| 대장 상태 | 항목 |
+|---|---|
+| 닫힘(무효 — 출처에서 제거) | #20 · #22 · #37 |
+| 유보(비필수 강등, 후속→유보 이동) | #8 · #15 |
+| 유보(출처가 이미 유보) | #24 · #25 · #26 · #27 · #28 · #29 · #31 · #32 · #34 · #35 · #38 · #40 |
+| 보류(코드 아님) | 결정 대기 #6 · #12 · #36 / 배포·운영 #2 · #11 · #13 · #23 · #30 / 문서 #10 · #14 / 조사 #7 |
+| 보류(미승인) | #1 · #3 · #4 · #5 · #18 · #19 · #21 |
+| 대기(편성 대상) | 기능 외 #16 · #17 · #33 · #39 · #41 / 기능 추가(승인) #9 · #42 |
+
+- #13(GitHub 액션 판 고정)은 빌드가 멎을 위험이 있어 이번 판 뒤 별도 처리 권고(원장님께 보고).
+
+## 묶음 표
+
+| 묶음ID | 구분 | 항목 | 착지 파일 | 출처 계획서 | 상태 | 위임처 | 워크트리 |
+|---|---|---|---|---|---|---|---|
+| F1 | 기능외 | #16 · #17 · #33 | `frontend/src/features/prescription/SideCards.tsx` · `frontend/src/components/ui/ConfirmDialog.tsx` · `frontend/src/features/prescription/PatientDialog.tsx` · `frontend/src/features/prescription/PrescriptionPage.tsx` · `src/yakdong_rx/routes_rx.py` | DEV_PLAN-001 | 대기 | — | — |
+| F2 | 기능외 | #39 · #41 | `src/yakdong_rx/formulary.py` · `userformula.py` · `routes_rx.py` · `routes_formula.py` | DEV_PLAN-001 | 대기 | — | — |
+| F3 | 기능 | #42 | `src/yakdong_rx/prescriptions.py` · `routes_rx.py` · `frontend/src/features/prescription/` · `frontend/src/features/patients/` · `frontend/src/app/routes.tsx` | DEV_PLAN-001 | 대기 | — | — |
+| F4 | 기능 | #9 | `src/yakdong_rx/desktop.py` · `frontend/src/api/bridge.ts` · `frontend/src/features/settings/SettingsCards.tsx` | DEV_PLAN-001 | 대기 | — | — |
