@@ -336,3 +336,78 @@ def test_bind_socket_raises_startup_error_when_port_is_in_use():
 )
 def test_initial_window_size_fits_screen_but_not_below_minimum(screen, expected):
     assert desktop.initial_window_size(screen) == expected
+
+
+# ── 창 위치·크기 기억 ────────────────────────────────────────────────────────
+
+SCREEN = (0, 0, 1920, 1080)
+SECOND = (1920, 0, 1920, 1080)  # 오른쪽에 붙인 둘째 모니터
+
+
+def test_window_state_round_trips_through_file(tmp_path):
+    path = tmp_path / "window.json"
+
+    desktop.write_window_state(path, (100, 80, 1500, 1000))
+
+    assert desktop.read_window_state(path) == (100, 80, 1500, 1000)
+
+
+@pytest.mark.parametrize("content", [None, "", "{", "[]", '{"x": 1}', '{"x": "a", "y": 0, "width": 1, "height": 1}'])
+def test_unreadable_window_state_is_none(tmp_path, content):
+    path = tmp_path / "window.json"
+    if content is not None:
+        path.write_text(content, encoding="utf-8")
+
+    assert desktop.read_window_state(path) is None
+
+
+def test_no_saved_state_opens_at_default_position():
+    assert desktop.window_geometry(None, [SCREEN]) == (None, None, 1440, 960)
+
+
+def test_saved_state_on_screen_is_reused():
+    assert desktop.window_geometry((200, 100, 1500, 1000), [SCREEN]) == (200, 100, 1500, 1000)
+
+
+def test_saved_state_on_second_monitor_is_reused_while_it_is_attached():
+    assert desktop.window_geometry((2100, 50, 1440, 960), [SCREEN, SECOND]) == (2100, 50, 1440, 960)
+
+
+def test_saved_state_on_detached_monitor_falls_back_to_default():
+    # 둘째 모니터를 뗐다 — 저장된 자리가 어느 화면에도 없다.
+    assert desktop.window_geometry((2100, 50, 1440, 960), [SCREEN]) == (None, None, 1440, 960)
+
+
+def test_minimized_position_falls_back_to_default():
+    # 윈도우는 최소화된 창의 위치를 (-32000, -32000)으로 알린다.
+    assert desktop.window_geometry((-32000, -32000, 160, 28), [SCREEN]) == (None, None, 1440, 960)
+
+
+def test_maximized_position_slightly_off_edge_is_reused():
+    # 최대화된 창은 테두리만큼 화면 밖(-8, -8)에 놓인다 — 제목줄은 화면 안이다.
+    assert desktop.window_geometry((-8, -8, 1936, 1056), [SCREEN]) == (-8, -8, 1936, 1056)
+
+
+def test_title_bar_above_screen_falls_back_to_default():
+    assert desktop.window_geometry((200, -500, 1440, 960), [SCREEN]) == (None, None, 1440, 960)
+
+
+def test_saved_size_below_minimum_is_raised_to_minimum():
+    assert desktop.window_geometry((200, 100, 300, 200), [SCREEN]) == (200, 100, 1280, 800)
+
+
+def test_minimizing_does_not_overwrite_last_normal_geometry():
+    # 작업표시줄에서 최소화한 뒤 닫아도 직전의 정상 자리·크기가 남아야 한다.
+    geometry = {"x": None, "y": None, "width": 1440, "height": 960}
+    desktop.track_move(geometry, 300, 120)
+    desktop.track_resize(geometry, 1500, 1000)
+
+    desktop.track_move(geometry, -32000, -32000)
+    desktop.track_resize(geometry, 160, 28)
+
+    assert geometry == {"x": 300, "y": 120, "width": 1500, "height": 1000}
+
+
+def test_unknown_screens_fall_back_to_default():
+    # 화면 목록을 못 읽으면 저장된 자리가 보이는지 알 수 없다 — 기본 자리가 안전하다.
+    assert desktop.window_geometry((200, 100, 1500, 1000), []) == (None, None, 1440, 960)

@@ -26,7 +26,9 @@ pywebview는 다리의 공개 속성에 달린 객체의
 from __future__ import annotations
 
 import ctypes
+import json
 import logging
+import os
 import secrets
 import socket
 import sys
@@ -249,6 +251,93 @@ def initial_window_size(screen: tuple[int, int] | None) -> tuple[int, int]:
     )
 
 
+# ── 창 위치·크기 기억 ────────────────────────────────────────────────────────
+
+Geometry = tuple[int, int, int, int]  # x, y, 너비, 높이
+_GEOMETRY_KEYS = ("x", "y", "width", "height")
+
+#: 저장된 자리를 다시 쓰려면 제목줄(창 위쪽 이 높이)이 어느 화면과 가로·세로로 이만큼은 겹쳐야
+#: 한다 — 끌어 옮길 손잡이가 화면 안에 남아야 한다는 뜻이다.
+_TITLE_BAR_HEIGHT = 40
+_MIN_VISIBLE = 20
+
+
+def read_window_state(path: Path) -> Geometry | None:
+    """닫을 때 적어 둔 위치·크기. 없거나 깨졌으면 ``None`` — 기본 자리로 연다."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        values = tuple(data[key] for key in _GEOMETRY_KEYS)
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+    if not all(type(value) is int for value in values):
+        return None
+    return values  # type: ignore[return-value]
+
+
+def write_window_state(path: Path, geometry: Geometry) -> None:
+    """위치·크기를 적는다. 임시 파일에 다 쓴 뒤 바꿔친다 — 쓰다 끊겨도 반쪽 파일이 남지 않는다."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + ".tmp")
+    temp.write_text(json.dumps(dict(zip(_GEOMETRY_KEYS, geometry))), encoding="utf-8")
+    os.replace(temp, path)
+
+
+#: 윈도우가 최소화된 창의 위치로 알리는 값((-32000, -32000)). 이보다 작은 좌표는 기록하지 않는다.
+_MINIMIZED_POSITION = -30000
+
+
+def track_move(geometry: dict[str, int | None], x: int, y: int) -> None:
+    """창이 옮겨졌다는 알림을 기록한다. 최소화될 때의 알림은 버린다 — 직전의 자리를 지운다."""
+    if x <= _MINIMIZED_POSITION or y <= _MINIMIZED_POSITION:
+        return
+    geometry.update(x=int(x), y=int(y))
+
+
+def track_resize(geometry: dict[str, int | None], width: int, height: int) -> None:
+    """크기 알림을 기록한다. 최소 크기 아래(최소화될 때의 작은 막대)는 버린다."""
+    if width < WINDOW_MIN_SIZE[0] or height < WINDOW_MIN_SIZE[1]:
+        return
+    geometry.update(width=int(width), height=int(height))
+
+
+def _save_window_state(geometry: dict[str, int | None]) -> None:
+    """창이 닫힌 뒤 자리를 적는다. 한 번도 자리를 알리지 않았으면 적지 않는다. 실패해도 종료는 막지 않는다."""
+    from yakdong_rx import config
+
+    values = tuple(geometry[key] for key in _GEOMETRY_KEYS)
+    if any(value is None for value in values):
+        return
+    try:
+        write_window_state(config.WINDOW_STATE_PATH, values)  # type: ignore[arg-type]
+    except OSError as exc:
+        logger.warning("창 위치 저장 실패 (%s)", type(exc).__name__)
+
+
+def _overlap(start: int, length: int, other_start: int, other_length: int) -> int:
+    return min(start + length, other_start + other_length) - max(start, other_start)
+
+
+def window_geometry(saved: Geometry | None, screens: list[Geometry]) -> tuple[int | None, int | None, int, int]:
+    """이번에 열 창의 자리. ``x``·``y``가 ``None``이면 기본 자리(화면 가운데)다.
+
+    저장된 자리의 제목줄이 지금 붙은 어느 화면에도 걸치지 않으면(모니터를 뗐다, 최소화된 채
+    닫혔다) 버리고 기본 자리·기본 크기로 연다. 화면 목록을 못 읽었을 때도 같다.
+    """
+    default = initial_window_size((screens[0][2], screens[0][3]) if screens else None)
+    if saved is None:
+        return None, None, *default
+    x, y, width, height = saved
+    width, height = max(width, WINDOW_MIN_SIZE[0]), max(height, WINDOW_MIN_SIZE[1])
+    visible = any(
+        _overlap(x, width, sx, sw) >= _MIN_VISIBLE
+        and _overlap(y, _TITLE_BAR_HEIGHT, sy, sh) >= _MIN_VISIBLE
+        for sx, sy, sw, sh in screens
+    )
+    if not visible:
+        return None, None, *default
+    return x, y, width, height
+
+
 # ── 창 다리 ──────────────────────────────────────────────────────────────────
 
 
@@ -430,15 +519,18 @@ def main() -> int:
 
         bridge = make_bridge(token, origin, lambda: window.get_current_url(), set_confirm_close, pick_folder)
         try:
-            first = webview.screens[0]
-            screen = (first.width, first.height)
+            screens = [(s.x, s.y, s.width, s.height) for s in webview.screens]
         except Exception:
-            screen = None
-        width, height = initial_window_size(screen)
+            screens = []
+        x, y, width, height = window_geometry(read_window_state(config.WINDOW_STATE_PATH), screens)
+        # 닫을 때 적을 자리. 옮기거나 크기를 바꿀 때마다 pywebview가 알려 준다.
+        geometry = {"x": x, "y": y, "width": width, "height": height}
         window = webview.create_window(
             APP_TITLE,
             url=f"{origin}/",
             js_api=bridge,
+            x=x,
+            y=y,
             width=width,
             height=height,
             min_size=WINDOW_MIN_SIZE,
@@ -461,6 +553,15 @@ def main() -> int:
             return True
 
         window.events.initialized += on_initialized
+
+        def on_moved(x: int, y: int) -> None:
+            track_move(geometry, x, y)
+
+        def on_resized(width: int, height: int) -> None:
+            track_resize(geometry, width, height)
+
+        window.events.moved += on_moved
+        window.events.resized += on_resized
     except Exception as exc:
         logger.error("기동 실패", exc_info=True)
         if server is not None:
@@ -484,6 +585,7 @@ def main() -> int:
     finally:
         _stop_server(server, thread)
 
+    _save_window_state(geometry)
     if renderer_rejected.is_set():
         exit_code = 1
         _show_startup_error(_window_failure_message(), log_dir)
