@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 
 from yakdong_rx import db, formulary, routes_common, settings, sheetmap, userformula
 from yakdong_rx.prescriptions import DraftItem as ItemDraft
-from yakdong_rx.routes_rx import DraftItem, MessageOut, Text
+from yakdong_rx.routes_rx import DraftItem, MessageOut, RowIdPath, Text
 
 # 접두·태그 줄은 001-N18이 쓰고 이후 아무도 고치지 않는다(ADR-002 2-2).
 router = APIRouter(prefix="/api/formula", tags=["formula"])
@@ -138,7 +138,7 @@ def search(q: str = "") -> SearchOut:
 
 
 @router.get("/template/{template_id}", responses={404: {"model": MessageOut}})
-def template_applied(template_id: int) -> AppliedFormulaOut:
+def template_applied(template_id: RowIdPath) -> AppliedFormulaOut:
     """기본 서식 1건을 얹기 모양으로. 읽기만 한다 — 서식은 복사되어 처방전에 들어간다."""
     with db.connect() as conn:
         found = formulary.applied_template(conn, template_id)
@@ -148,7 +148,7 @@ def template_applied(template_id: int) -> AppliedFormulaOut:
 
 
 @router.get("/user/{formula_id}", responses={404: {"model": MessageOut}})
-def user_applied(formula_id: int) -> AppliedFormulaOut:
+def user_applied(formula_id: RowIdPath) -> AppliedFormulaOut:
     with db.connect() as conn:
         found = userformula.applied(conn, formula_id)
     if found is None:
@@ -186,7 +186,7 @@ def save_user(body: SaveUserIn, snapshot: SettingsSnapshot) -> SavedUserOut:
 
 
 @router.post("/user/{formula_id}/delete", responses={404: {"model": MessageOut}})
-def delete_user(formula_id: int) -> MessageOut:
+def delete_user(formula_id: RowIdPath) -> MessageOut:
     with db.connect() as conn:
         name = userformula.delete(conn, formula_id)
     if name is None:

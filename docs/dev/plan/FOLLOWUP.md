@@ -79,6 +79,7 @@ harvested: 2026-10-05
 | 대기(편성 대상) | 기능 외 #16 · #17 · #33 · #39 · #41 / 기능 추가(승인) #9 · #42 |
 
 - F1 회수 메모: #16 결제수단 단추는 글자 폭에 맞췄다 — 1440 폭에서 금액 칸 너비 육안 확인은 원장님 몫. 리뷰 유보: 기본 422의 입력값 되돌림은 #15와 같은 항목.
+- F2 회수 메모: #41의 약종 칸(`medicine_kind_slot`)은 저장 검증이 DB 전에 "약종을 알 수 없습니다"로 막아 500이 재현되지 않아 범위를 두지 않았다. 0·음수 번호는 404 대신 422가 된다(화면 동작은 같음).
 - #13(GitHub 액션 판 고정)은 빌드가 멎을 위험이 있어 이번 판 뒤 별도 처리 권고(원장님께 보고).
 
 ## 묶음 표
@@ -86,6 +87,7 @@ harvested: 2026-10-05
 | 묶음ID | 구분 | 항목 | 착지 파일 | 출처 계획서 | 상태 | 위임처 | 워크트리 |
 |---|---|---|---|---|---|---|---|
 | F1 | 기능외 | #16 · #17 · #33 | `frontend/src/features/prescription/SideCards.tsx` · `frontend/src/components/ui/ConfirmDialog.tsx` · `frontend/src/features/prescription/PatientDialog.tsx` · `frontend/src/features/prescription/PrescriptionPage.tsx` · `src/yakdong_rx/routes_rx.py` | DEV_PLAN-001 | 완료 | — | — |
-| F2 | 기능외 | #39 · #41 | `src/yakdong_rx/formulary.py` · `userformula.py` · `routes_rx.py` · `routes_formula.py` | DEV_PLAN-001 | 대기 | — | — |
+| F2 | 기능외 | #39 · #41 | `src/yakdong_rx/formulary.py` · `userformula.py` · `routes_rx.py` · `routes_formula.py` | DEV_PLAN-001 | 완료 | — | — |
+| F2-파생 | 기능외 | 행 번호 상한 정의 두 곳 합치기(F2 리뷰 유보, 계획서 유보 작업에 등재) | `src/yakdong_rx/routes_patient.py` · `routes_rx.py` | DEV_PLAN-001 | 보류(파생) | — | — |
 | F3 | 기능 | #42 | `src/yakdong_rx/prescriptions.py` · `routes_rx.py` · `frontend/src/features/prescription/` · `frontend/src/features/patients/` · `frontend/src/app/routes.tsx` | DEV_PLAN-001 | 대기 | — | — |
 | F4 | 기능 | #9 | `src/yakdong_rx/desktop.py` · `frontend/src/api/bridge.ts` · `frontend/src/features/settings/SettingsCards.tsx` | DEV_PLAN-001 | 대기 | — | — |

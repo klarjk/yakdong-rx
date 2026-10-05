@@ -76,11 +76,23 @@ def normalize_query(query: str | None) -> str:
     return textnorm.clean(str(query)[: _MAX_QUERY_LEN * 4])[:_MAX_QUERY_LEN].strip()
 
 
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def _ascii_lower(value: str) -> str:
+    """SQLite ``LIKE``처럼 영문 A~Z만 소문자로. ``str.lower``는 영문 밖 문자까지 바꿔 찾기와 어긋난다."""
+    return value.translate(_ASCII_LOWER)
+
+
 def rank(rows: list[sqlite3.Row], normalized: str, limit: int) -> list[Suggestion]:
-    """접두 일치 우선 · 이름순으로 ``limit``개."""
+    """접두 일치 우선 · 이름순으로 ``limit``개. 접두 판정은 찾기(``LIKE``)와 같이 영문 대소문자를 무시한다."""
+    prefix = _ascii_lower(normalized)
     ranked = sorted(
         rows,
-        key=lambda row: (not str(row["formula_name"]).startswith(normalized), str(row["formula_name"])),
+        key=lambda row: (
+            not _ascii_lower(str(row["formula_name"])).startswith(prefix),
+            str(row["formula_name"]),
+        ),
     )
     return [
         Suggestion(id=row["id"], formula_name=row["formula_name"], formula_source=row["formula_source"])

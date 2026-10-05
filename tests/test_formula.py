@@ -265,6 +265,16 @@ def test_prefix_match_comes_before_substring_match(client):
     assert names == ["보중익기탕", "가미보중익기탕"]
 
 
+def test_prefix_match_ignores_ascii_case_like_the_search_does(client):
+    # 찾기(LIKE)는 영문 대소문자를 무시하므로 접두 판정도 같아야 한다.
+    save(client, formula("Abojung"))
+    save(client, formula("Bojung"))
+
+    names = [c["formula_name"] for c in search(client, "bo")]
+
+    assert names == ["Bojung", "Abojung"]
+
+
 def test_user_formula_comes_before_template(client, db_path):
     insert_template(db_path, "보중익기탕")
     save(client, formula("가미보중익기탕"))
@@ -307,6 +317,14 @@ def test_unknown_ids_return_404(client):
     assert client.post("/api/formula/user/9999/delete", headers=HEADERS).status_code == 404
     assert client.get("/api/formula/user/9999", headers=HEADERS).status_code == 404
     assert client.get("/api/formula/template/9999", headers=HEADERS).status_code == 404
+
+
+def test_ids_beyond_sqlite_integer_range_are_422_not_500(client):
+    huge = 2**70
+
+    assert client.post(f"/api/formula/user/{huge}/delete", headers=HEADERS).status_code == 422
+    assert client.get(f"/api/formula/user/{huge}", headers=HEADERS).status_code == 422
+    assert client.get(f"/api/formula/template/{huge}", headers=HEADERS).status_code == 422
 
 
 # -- 10. 토큰 --------------------------------------------------------------

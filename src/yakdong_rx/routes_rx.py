@@ -16,7 +16,7 @@ from collections.abc import Callable, Coroutine
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Path, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -46,6 +46,12 @@ _MAX_ITEMS = 100
 
 SettingsSnapshot = Annotated[settings.Settings, Depends(routes_common.settings_snapshot)]
 Text = Annotated[str, Field(max_length=_MAX_TEXT)]
+
+# 행 번호(경로·본문). SQLite 정수 범위를 넘는 값은 바인딩에서 터져 500이 되므로 여기서 422로 막는다
+# (`routes_patient.PatientId`와 같은 범위).
+_MAX_ROW_ID = 2**63 - 1
+RowIdPath = Annotated[int, Path(ge=1, le=_MAX_ROW_ID)]
+RowId = Annotated[int, Field(ge=1, le=_MAX_ROW_ID)]
 
 
 # --------------------------------------------------------------------------- 모양
@@ -175,8 +181,8 @@ class PrescriptionOut(BaseModel):
 
 
 class SaveIn(BaseModel):
-    prescription_id: int | None = None
-    patient_id: int
+    prescription_id: RowId | None = None
+    patient_id: RowId
     confirm_warnings: bool = False
     draft: DraftIn
 
@@ -201,7 +207,7 @@ class MessageOut(BaseModel):
 
 
 class DeleteIn(BaseModel):
-    patient_id: int
+    patient_id: RowId
 
 
 class DeletedEntryOut(BaseModel):
@@ -460,7 +466,7 @@ router.add_api_route(
 
 
 @router.get("/{prescription_id}", responses={404: {"model": MessageOut}})
-def get_prescription(prescription_id: int) -> PrescriptionOut:
+def get_prescription(prescription_id: RowIdPath) -> PrescriptionOut:
     with db.connect() as conn:
         loaded = prescriptions.load(conn, prescription_id)
     if loaded is None:
@@ -469,7 +475,7 @@ def get_prescription(prescription_id: int) -> PrescriptionOut:
 
 
 @router.post("/{prescription_id}/delete", responses={409: {"model": MessageOut}})
-def delete(prescription_id: int, body: DeleteIn) -> MessageOut:
+def delete(prescription_id: RowIdPath, body: DeleteIn) -> MessageOut:
     """지우기 — 묘비 표시만 한다. 행을 지우는 경로는 없다."""
     with db.connect() as conn:
         try:
@@ -480,7 +486,7 @@ def delete(prescription_id: int, body: DeleteIn) -> MessageOut:
 
 
 @router.post("/{prescription_id}/restore", responses={409: {"model": MessageOut}})
-def restore(prescription_id: int) -> MessageOut:
+def restore(prescription_id: RowIdPath) -> MessageOut:
     with db.connect() as conn:
         try:
             prescriptions.restore(conn, prescription_id)
@@ -490,7 +496,7 @@ def restore(prescription_id: int) -> MessageOut:
 
 
 @router.post("/{prescription_id}/export", responses={409: {"model": MessageOut}})
-def export_prescription(prescription_id: int, snapshot: SettingsSnapshot) -> ExportOut:
+def export_prescription(prescription_id: RowIdPath, snapshot: SettingsSnapshot) -> ExportOut:
     """저장된 처방을 발행하고 연결 프로그램으로 연다. 발행 실패는 409 ``{message}``."""
     with db.connect() as conn:
         try:

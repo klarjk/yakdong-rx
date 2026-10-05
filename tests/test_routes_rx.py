@@ -305,6 +305,30 @@ def test_options_new_draft_carries_setting_default_as_exact_string(client):
     assert [t["key"] for t in body["caution_items"]][:2] == ["alcohol", "coffee"]
 
 
+def test_ids_beyond_sqlite_integer_range_are_422_not_500(client, db_path):
+    pid = register(client)
+    rx_id = post(client, "/api/prescription", save_body(pid)).json()["prescription"]["id"]
+    huge = 2**70
+
+    responses = {
+        "열기": get(client, f"/api/prescription/{huge}"),
+        "지우기 경로": post(client, f"/api/prescription/{huge}/delete", {"patient_id": pid}),
+        "지우기 환자": post(client, f"/api/prescription/{rx_id}/delete", {"patient_id": huge}),
+        "되살리기": post(client, f"/api/prescription/{huge}/restore", {}),
+        "발행": post(client, f"/api/prescription/{huge}/export", {}),
+        "저장 환자": post(client, "/api/prescription", save_body(huge)),
+        "저장 처방": post(client, "/api/prescription", save_body(pid, prescription_id=huge)),
+    }
+
+    assert {name: r.status_code for name, r in responses.items()} == dict.fromkeys(responses, 422)
+    assert len(query(db_path, "SELECT id FROM prescription")) == 1
+
+
+@pytest.mark.parametrize(("rx_id", "status"), [(0, 422), (2**63, 422), (2**63 - 1, 404)])
+def test_prescription_id_range_edges(client, rx_id, status):
+    assert get(client, f"/api/prescription/{rx_id}").status_code == status
+
+
 # ── 토큰·출처 ────────────────────────────────────────────────────────────────
 
 
