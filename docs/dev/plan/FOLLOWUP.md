@@ -76,6 +76,7 @@ harvested: 2026-10-05
 | 51 | 처방 서식 창 닫기 X 단추 키우기 | DEV_PLAN-001 후속(2026-10-05 4차) | 유효 | 기능 외 코드 수정 | `frontend/src/features/prescription/PrescriptionPage.tsx`(「처방 서식 닫기」) | 없음 | 필수 | 원장님 사용 의견 — 누르기 작음 | |
 | 52 | 약종 삭제(템플릿 하나를 통째로 지움 — 칸 번호는 당기지 않음) | 같음 | 유효 | 기능 추가 | `frontend/src/features/settings/SettingsCards.tsx` · `src/yakdong_rx/settings.py` | 없음 | 필수 | 원장님 사용 의견. 지금은 이름만 손으로 비울 수 있음. 저장된 처방이 칸 번호로 약종을 가리킴 | |
 | 53 | 창 위치 기억 보강 — ① 최대화 상태 기억 ② 배율이 다른 모니터의 좌표 단위 확인(윈도우 실기 배율 150% 먼저) | DEV_PLAN-001 후속(F8 리뷰 유보) | 유효 | 기능 추가 | `src/yakdong_rx/desktop.py` | F8(창 위치 기억) | 필수 | 최대화한 채 닫으면 일반 창으로 열림 · 혼합 배율 좌표 어긋남 가능 | |
+| 54 | 둘째 식 끈 동안 엑셀 발행물 둘째 줄 `0 cc` 비우기 | DEV_PLAN-001 후속(2026-10-05 5차) | 유효 | 기능 외 코드 수정 | `src/yakdong_rx/export.py` · `src/yakdong_rx/publish.py` | F5-파생(저장에서 둘째 줄 무시) | 필수 | 원장님 사용 의견 — 화면은 숨는데 종이에 `0 cc`. ADR-001 결정 3-5 개정 | |
 | 49 | 처방전 서식 파일 변경 비활성화(칸 숨김 + 발행은 기본 서식 고정) | 같음 | 유효 | 기능 추가 | `src/yakdong_rx/publish.py` · `frontend/src/features/settings/SettingsCards.tsx` | 유보 「서식 좌표 지정」 | 필수 | 설정 제거 — 갈리면 기능 추가 | |
 
 ## 정리 게이트 결과 (2026-10-05)
@@ -133,3 +134,4 @@ harvested: 2026-10-05
 | F11-파생 | 기능외 | 지운 약종으로 저장된 옛 처방 — 약종 선택이 비어 보이고 다시 저장하면 막힘, 선택을 비울 길 없음(F11 착수 확인, 계획서 후속 작업에 등재) | `frontend/src/features/prescription/SideCards.tsx` · `src/yakdong_rx/rules.py` | DEV_PLAN-001 | 보류(파생) | — | — |
 | F12 | 기능 | #53 (F8-파생에서 등재) | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 완료(① 최대화 기억) | — | — |
 | F12-파생 | 기능외 | #53 ② 배율 단위 — 화면 목록과 저장 좌표의 단위가 달라 화면 밖 판정이 150%에서 어긋날 수 있음. 윈도우 실기 확인 먼저(계획서 후속 작업에 절차 등재) | `src/yakdong_rx/desktop.py` | DEV_PLAN-001 | 보류(파생) | — | — |
+| F13 | 기능외 | #54 | `src/yakdong_rx/export.py` · `src/yakdong_rx/publish.py` | DEV_PLAN-001 | 완료 | — | — |
