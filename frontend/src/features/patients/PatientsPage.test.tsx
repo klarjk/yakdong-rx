@@ -255,6 +255,87 @@ describe("환자 등록", () => {
   });
 });
 
+describe("환자별 처방 목록", () => {
+  const ENTRIES = [
+    { id: 11, date: "2026.9.30", formula_name: "가미소요산" },
+    { id: 10, date: "2026.9.1", formula_name: "보중익기탕" },
+  ];
+
+  function serve(prescriptions: () => Response) {
+    fetchMock.mockImplementation(async (request: Request) => {
+      const { pathname } = new URL(request.url);
+      if (pathname === "/api/prescription/patient/1") return prescriptions();
+      return listResponse([ROW_A, ROW_B]);
+    });
+  }
+
+  async function openList(user: ReturnType<typeof userEvent.setup>) {
+    await renderPage();
+    await screen.findByText("0001");
+    await user.click(screen.getByRole("button", { name: "0001 홍길동 처방 목록" }));
+  }
+
+  it("처방 목록을 처방일·처방명으로 보이고 열기를 누르면 그 처방 번호로 처방전 화면에 간다", async () => {
+    const user = userEvent.setup();
+    serve(() => json({ entries: ENTRIES, total: 2 }));
+    await openList(user);
+
+    expect(await screen.findByText("가미소요산")).toBeInTheDocument();
+    expect(screen.getByText("보중익기탕")).toBeInTheDocument();
+    expect(screen.queryByText(/건만 보입니다/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "2026.9.1 보중익기탕 처방 열기" }));
+
+    expect(await screen.findByTestId("where")).toHaveTextContent("/prescription?id=10");
+  });
+
+  it("전체 건수가 보인 건수보다 많으면 최근 N건만 보인다는 문장을 보인다", async () => {
+    const user = userEvent.setup();
+    serve(() => json({ entries: ENTRIES, total: 5 }));
+    await openList(user);
+
+    expect(await screen.findByText("최근 2건만 보입니다(모두 5건).")).toBeInTheDocument();
+  });
+
+  it("새 처방 쓰기를 누르면 그 환자 번호를 달고 처방전 화면으로 간다", async () => {
+    const user = userEvent.setup();
+    serve(() => json({ entries: ENTRIES, total: 2 }));
+    await openList(user);
+    await screen.findByText("가미소요산");
+
+    await user.click(screen.getByRole("button", { name: "새 처방 쓰기" }));
+
+    expect(await screen.findByTestId("where")).toHaveTextContent("/prescription?patient=1");
+  });
+
+  it("닫기를 누르면 대화상자가 닫힌다", async () => {
+    const user = userEvent.setup();
+    serve(() => json({ entries: ENTRIES, total: 2 }));
+    await openList(user);
+    await screen.findByText("가미소요산");
+
+    await user.click(screen.getByRole("button", { name: "닫기" }));
+
+    await waitFor(() => expect(screen.queryByText("가미소요산")).not.toBeInTheDocument());
+  });
+
+  it("목록이 비면 저장한 처방이 없다고 알린다", async () => {
+    const user = userEvent.setup();
+    serve(() => json({ entries: [], total: 0 }));
+    await openList(user);
+
+    expect(await screen.findByText("저장한 처방이 없습니다.")).toBeInTheDocument();
+  });
+
+  it("서버가 오류를 주면 처방 목록을 읽지 못했다고 알린다", async () => {
+    const user = userEvent.setup();
+    serve(() => json({ message: "없음" }, 404));
+    await openList(user);
+
+    expect(await screen.findByText("처방 목록을 읽지 못했습니다.")).toBeInTheDocument();
+    expect(screen.queryByText("저장한 처방이 없습니다.")).not.toBeInTheDocument();
+  });
+});
+
 describe("환자 고치기", () => {
   it("기존 값이 채워진 대화상자에서 이름을 바꿔 고치면 그 환자 번호로 PUT을 보낸다", async () => {
     const user = userEvent.setup();

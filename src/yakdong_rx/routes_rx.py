@@ -26,6 +26,7 @@ from yakdong_rx import (
     db,
     herbs,
     numfmt,
+    patients,
     prescriptions,
     publish,
     routes_common,
@@ -224,6 +225,17 @@ class DeletedListOut(BaseModel):
     total: int
 
 
+class PatientEntryOut(BaseModel):
+    id: int
+    date: str
+    formula_name: str
+
+
+class PatientListOut(BaseModel):
+    entries: list[PatientEntryOut]
+    total: int
+
+
 class HerbSuggestions(BaseModel):
     names: list[str]
 
@@ -366,6 +378,17 @@ def deleted() -> DeletedListOut:
         entries, total = prescriptions.deleted_entries(conn)
     return DeletedListOut(
         entries=[DeletedEntryOut(**entry.__dict__) for entry in entries], total=total
+    )
+
+
+@router.get("/patient/{patient_id}", responses={404: {"model": MessageOut}})
+def patient_list(patient_id: RowIdPath) -> PatientListOut:
+    with db.connect() as conn:
+        if patients.get(conn, patient_id) is None:
+            return _message(404, "환자를 찾지 못했습니다.")  # type: ignore[return-value]
+        entries, total = prescriptions.patient_entries(conn, patient_id)
+    return PatientListOut(
+        entries=[PatientEntryOut(**entry.__dict__) for entry in entries], total=total
     )
 
 

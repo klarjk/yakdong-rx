@@ -1,6 +1,7 @@
 // 환자 화면(`#/patients`) — 진입 파일. 001-N8이 채운다. 파일 이름·기본 내보내기를 바꾸지 않는다.
 //
 // 사양서 3-3. 이름 또는 차트번호로 찾고, 고른 환자의 새 처방을 연다(`#/prescription?patient=<번호>`).
+// 처방 목록 대화상자에서 저장한 처방을 다시 연다(`#/prescription?id=<번호>`).
 // - **동명이인을 자동으로 고르지 않는다** — 같은 이름이 여럿이면 모두 보이고 사람이 고른다.
 // - 찾는 글자는 친 그대로 서버에 보낸다. 정규화는 서버가 저장과 같은 함수로 한다(ADR-002 3-5).
 // - 마지막 처방일 표기는 서버가 만든 문자열 그대로다.
@@ -12,12 +13,17 @@ import { api } from "@/api/client";
 import { Button, Card, Notice, TextField } from "@/components/ui";
 
 import { PatientFormDialog } from "./PatientFormDialog";
+import { PatientPrescriptionsDialog } from "./PatientPrescriptionsDialog";
 import type { PatientRef } from "./types";
 
 /** 치는 동안 요청을 줄이는 기다림. 처방전 미리보기와 같은 값이다. */
 const SEARCH_DELAY_MS = 300;
 
-type Dialog = { kind: "closed" } | { kind: "register" } | { kind: "edit"; patient: PatientRef };
+type Dialog =
+  | { kind: "closed" }
+  | { kind: "register" }
+  | { kind: "edit"; patient: PatientRef }
+  | { kind: "prescriptions"; patient: PatientRef };
 
 export default function PatientsPage() {
   const navigate = useNavigate();
@@ -132,6 +138,16 @@ export default function PatientsPage() {
                         </Button>
                         <Button
                           variant="soft"
+                          aria-label={`${patient.chart_no} ${patient.name} 처방 목록`}
+                          onClick={() => {
+                            setNotice(null);
+                            setDialog({ kind: "prescriptions", patient });
+                          }}
+                        >
+                          처방 목록
+                        </Button>
+                        <Button
+                          variant="soft"
                           aria-label={`${patient.chart_no} ${patient.name} 처방 쓰기`}
                           onClick={() => void navigate(`/prescription?patient=${patient.id}`)}
                         >
@@ -152,7 +168,14 @@ export default function PatientsPage() {
         </Card>
       ) : null}
 
-      {dialog.kind !== "closed" ? (
+      {dialog.kind === "prescriptions" ? (
+        <PatientPrescriptionsDialog
+          patient={dialog.patient}
+          onClose={() => setDialog({ kind: "closed" })}
+          onOpen={(id) => void navigate(`/prescription?id=${id}`)}
+          onNew={() => void navigate(`/prescription?patient=${dialog.patient.id}`)}
+        />
+      ) : dialog.kind !== "closed" ? (
         <PatientFormDialog
           key={dialog.kind === "edit" ? dialog.patient.id : "register"}
           editing={dialog.kind === "edit" ? dialog.patient : null}

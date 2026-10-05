@@ -38,6 +38,9 @@ MAX_MANUAL_LIQUID_CC = 100_000
 #: 되돌리기 화면 목록의 상한. 잘렸다는 사실은 화면이 총 건수로 알린다.
 MAX_DELETED = 200
 
+#: 환자별 처방 목록의 상한. 잘렸다는 사실은 화면이 총 건수로 알린다.
+MAX_PATIENT_ENTRIES = 200
+
 LIQUID_AUTO = "auto"
 LIQUID_MANUAL = "manual"
 
@@ -688,6 +691,40 @@ def deleted_entries(conn: sqlite3.Connection, limit: int = MAX_DELETED) -> tuple
                 date=rules.format_pres_date(row["date"]),
                 patient_no=row["patient_no"],
                 patient_name=row["patient_name"],
+                formula_name=row["formula_name"] or "",
+            )
+            for row in rows
+        ],
+        int(total),
+    )
+
+
+@dataclass(frozen=True)
+class PatientEntry:
+    id: int
+    date: str
+    formula_name: str
+
+
+def patient_entries(
+    conn: sqlite3.Connection, patient_id: int, limit: int = MAX_PATIENT_ENTRIES
+) -> tuple[list[PatientEntry], int]:
+    """한 환자의 지우지 않은 처방(처방일이 늦은 것이 위)과 총 건수. 같은 날 둘은 ``id``로 정한다."""
+    rows = conn.execute(
+        "SELECT id, date, formula_name FROM prescription "
+        "WHERE patient_id = ? AND deleted_at IS NULL "
+        "ORDER BY date DESC, id DESC LIMIT ?",
+        (patient_id, limit),
+    ).fetchall()
+    total = conn.execute(
+        "SELECT COUNT(*) FROM prescription WHERE patient_id = ? AND deleted_at IS NULL",
+        (patient_id,),
+    ).fetchone()[0]
+    return (
+        [
+            PatientEntry(
+                id=row["id"],
+                date=rules.format_pres_date(row["date"]),
                 formula_name=row["formula_name"] or "",
             )
             for row in rows

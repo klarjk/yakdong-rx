@@ -324,6 +324,35 @@ def test_ids_beyond_sqlite_integer_range_are_422_not_500(client, db_path):
     assert len(query(db_path, "SELECT id FROM prescription")) == 1
 
 
+def test_patient_list_returns_entries_newest_first_without_deleted_or_others(client):
+    pid = register(client)
+    other = register(client, "0002", "김철수")
+    early = post(client, "/api/prescription", save_body(pid, draft_body(pres_date="2026.1.3"))).json()
+    late = post(client, "/api/prescription", save_body(pid, draft_body(pres_date="2026.1.5"))).json()
+    gone = post(client, "/api/prescription", save_body(pid, draft_body(pres_date="2026.1.9"))).json()
+    post(client, "/api/prescription", save_body(other))
+    post(client, f"/api/prescription/{gone['prescription']['id']}/delete", {"patient_id": pid})
+
+    response = get(client, f"/api/prescription/patient/{pid}")
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["total"] == 2
+    assert [(e["id"], e["date"]) for e in body["entries"]] == [
+        (late["prescription"]["id"], "2026.1.5"),
+        (early["prescription"]["id"], "2026.1.3"),
+    ]
+
+
+def test_patient_list_of_unknown_patient_is_404_and_zero_is_422(client):
+    unknown = get(client, "/api/prescription/patient/999")
+    zero = get(client, "/api/prescription/patient/0")
+
+    assert unknown.status_code == 404
+    assert unknown.json() == {"message": "환자를 찾지 못했습니다."}
+    assert zero.status_code == 422
+
+
 @pytest.mark.parametrize(("rx_id", "status"), [(0, 422), (2**63, 422), (2**63 - 1, 404)])
 def test_prescription_id_range_edges(client, rx_id, status):
     assert get(client, f"/api/prescription/{rx_id}").status_code == status

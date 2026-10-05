@@ -429,6 +429,49 @@ def test_deleted_entries_lists_newest_first_with_total(conn, patient):
     assert entries[0].patient_no == "0001" and entries[0].patient_name == "홍길동"
 
 
+def test_patient_entries_lists_latest_date_first_with_display_date_and_total(conn, patient):
+    early = save(conn, make_draft(pres_date="2026.1.3", formula_name="갑"), patient.id)
+    late = save(conn, make_draft(pres_date="2026.1.5", formula_name="을"), patient.id)
+
+    entries, total = prescriptions.patient_entries(conn, patient.id)
+
+    assert total == 2
+    assert [e.id for e in entries] == [late.prescription_id, early.prescription_id]
+    assert [e.date for e in entries] == ["2026.1.5", "2026.1.3"]
+    assert [e.formula_name for e in entries] == ["을", "갑"]
+
+
+def test_patient_entries_same_date_orders_by_id_descending(conn, patient):
+    first = save(conn, make_draft(pres_date="2026.1.5"), patient.id)
+    second = save(conn, make_draft(pres_date="2026.1.5"), patient.id)
+
+    entries, _ = prescriptions.patient_entries(conn, patient.id)
+
+    assert [e.id for e in entries] == [second.prescription_id, first.prescription_id]
+
+
+def test_patient_entries_excludes_deleted_and_other_patients(conn, patient):
+    other = patients.register(conn, "0002", "김철수")
+    kept = save(conn, make_draft(), patient.id)
+    gone = save(conn, make_draft(), patient.id)
+    save(conn, make_draft(), other.id)
+    prescriptions.delete(conn, gone.prescription_id, patient_id=patient.id, now="2026-10-04T11:00:00")
+
+    entries, total = prescriptions.patient_entries(conn, patient.id)
+
+    assert total == 1
+    assert [e.id for e in entries] == [kept.prescription_id]
+
+
+def test_patient_entries_truncates_to_limit_but_total_counts_all(conn, patient):
+    ids = [save(conn, make_draft(), patient.id).prescription_id for _ in range(3)]
+
+    entries, total = prescriptions.patient_entries(conn, patient.id, limit=2)
+
+    assert total == 3
+    assert [e.id for e in entries] == [ids[2], ids[1]]
+
+
 def test_source_has_no_physical_delete_of_prescription_or_patient_rows():
     source_dir = Path(prescriptions.__file__).parent
     # `prescription_item` 교체용 DELETE는 허용 — 뒤에 `_`가 이어지는 이름은 걸리지 않는다.
