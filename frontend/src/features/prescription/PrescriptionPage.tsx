@@ -357,9 +357,10 @@ function Editor({ options }: { options: Options }) {
         )}
         <TextField
           label="처방일"
+          calendar
           value={draft.pres_date}
           onChange={(value) => dispatch({ type: "field", field: "pres_date", value })}
-          className="w-35"
+          className="w-44"
         />
         <TextField
           label="처방명"

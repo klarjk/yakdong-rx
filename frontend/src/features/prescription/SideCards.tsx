@@ -1,5 +1,5 @@
 // 처방전 오른쪽 묶음 — 사양서 3-1. 약종 카드 · 총물량 카드(2-8) · 복용주의·참고 카드 · 메모 줄 · 결제 줄.
-import { useRef, useState, type Dispatch } from "react";
+import { useState, type Dispatch } from "react";
 
 import type { components } from "@/api/schema";
 import {
@@ -209,31 +209,16 @@ export function MemoRow({ draft, dispatch }: { draft: PrescriptionDraft; dispatc
 }
 
 export function PaymentRow({ draft, dispatch }: { draft: PrescriptionDraft; dispatch: Dispatch<Action> }) {
-  // 달력은 단추 자리에 겹친 날짜 칸이 띄운다. 고른 값은 브라우저가 주는 yyyy-mm-dd 그대로 넣는다.
-  const picker = useRef<HTMLInputElement>(null);
   return (
     <div className="flex items-end gap-2">
       <TextField
         label="결제일"
+        calendar
         value={draft.payment_date}
         placeholder="yyyy-mm-dd"
         onChange={(value) => dispatch({ type: "field", field: "payment_date", value })}
-        className="w-40"
+        className="w-44"
       />
-      <span className="relative shrink-0">
-        <Button variant="icon" aria-label="결제일 달력에서 고르기" onClick={() => picker.current?.showPicker?.()}>
-          📅
-        </Button>
-        <input
-          ref={picker}
-          type="date"
-          tabIndex={-1}
-          aria-hidden
-          value={draft.payment_date}
-          onChange={(event) => dispatch({ type: "field", field: "payment_date", value: event.target.value })}
-          className="pointer-events-none absolute inset-0 opacity-0"
-        />
-      </span>
       <TextField
         label="금액"
         numeric
