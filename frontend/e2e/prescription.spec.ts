@@ -18,11 +18,11 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
   // 환자 등록
   await page.getByRole("button", { name: "새로 입력" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("새 환자로 등록합니다")).toBeVisible();
+  await expect(dialog.getByText("차트번호나 이름으로 찾습니다.")).toBeVisible();
   await dialog.getByLabel("차트번호").fill("0001");
   await dialog.getByLabel("이름").fill("홍길동");
   await dialog.getByRole("button", { name: "찾기" }).click();
-  await expect(dialog.getByText("등록되지 않은 차트번호입니다.")).toBeVisible();
+  await expect(dialog.getByText("없는 차트번호입니다.")).toBeVisible();
   await dialog.getByRole("button", { name: "새로 등록" }).click();
   await expect(page.getByText("차트번호 0001")).toBeVisible();
 
