@@ -86,7 +86,7 @@ def test_save_stores_server_recomputed_values_and_returns_form_strings(client, d
     assert response.status_code == 200, response.text
     saved = response.json()["prescription"]
     assert saved["revision"] == 1
-    assert saved["patient_no"] == "0001" and saved["patient_name"] == "홍길동"
+    assert saved["patient_no"] == "1" and saved["patient_name"] == "홍길동"
     assert saved["draft"]["items"][0]["don"] == "3.75"  # 3.8이 아니다
     assert saved["draft"]["don_to_gram"] == "4"
     row = query(db_path, "SELECT * FROM prescription")[0]
@@ -374,7 +374,7 @@ def test_save_without_token_is_401_and_without_origin_headers_is_403(client):
 # ── 환자 API ─────────────────────────────────────────────────────────────────
 
 
-def test_patient_lookup_register_round_trip_keeps_leading_zero(client, db_path):
+def test_patient_lookup_register_round_trip_treats_leading_zero_number_as_same_patient(client, db_path):
     assert get(client, "/api/patients/lookup", chart_no="0123").json() == {
         "status": "not_found", "patient": None,
     }
@@ -385,8 +385,9 @@ def test_patient_lookup_register_round_trip_keeps_leading_zero(client, db_path):
     other = get(client, "/api/patients/lookup", chart_no="123").json()
 
     assert registered.status_code == 201
-    assert found["status"] == "found" and found["patient"]["chart_no"] == "0123"
-    assert other["status"] == "not_found"
+    assert found["status"] == "found" and found["patient"]["chart_no"] == "123"
+    assert other["status"] == "found" and other["patient"] == found["patient"]
+    assert query(db_path, "SELECT chart_no FROM patient")[0]["chart_no"] == "123"
 
 
 def test_patient_lookup_with_different_name_is_name_mismatch(client):

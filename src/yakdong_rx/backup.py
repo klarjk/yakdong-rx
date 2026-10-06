@@ -44,6 +44,9 @@ MIGRATION_LABEL = "migration"
 #: 창을 닫을 때의 종료 백업 라벨(ADR-002 7-4). 그날 저장분이 그날 사본을 갖는다.
 EXIT_LABEL = "exit"
 
+#: 엑셀 가져오기 직전 백업 라벨(ADR-003 §8). 가져오기마다 뜨고 최소 간격이 없다.
+IMPORT_LABEL = "import"
+
 #: 기동 백업의 최소 간격(초). 이 안에 이미 백업이 있으면 건너뛴다.
 STARTUP_MIN_INTERVAL_SECONDS = 3600
 

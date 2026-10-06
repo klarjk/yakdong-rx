@@ -443,17 +443,7 @@ def validate_for_save(
     blocking: list[str] = []
     warnings: list[str] = list(computed.warnings)
 
-    raw_date = str(form_data.get("pres_date") or "").strip()
-    if not raw_date:
-        blocking.append("처방일이 비어 있습니다.")
-    else:
-        # 관대 파서라 축약(`260820` 등)도 받는다 — **미래 날짜 차단은 그대로 둔다.** 표기가
-        # 관대해졌다고 방어가 헐거워지면 안 된다.
-        parsed_date = parse_pres_date_input(raw_date)
-        if parsed_date is None:
-            blocking.append("처방일을 2026.7.24 형식으로 읽을 수 없습니다.")
-        elif parsed_date > (today or date.today()):
-            blocking.append("처방일이 미래입니다.")
+    _check_pres_date(form_data, today, blocking)
 
     # 결제 금액은 **차단하지 않는다.** 서식 인쇄물에도 비어 있는 칸이고, 종이에 적으려는
     # 기록값일 뿐 이 앱이 정산·대사하는 값이 아니다. 글자(`자보`·`건보`)도 정상 사용이다.
@@ -490,8 +480,33 @@ def validate_for_save(
     if not _is_blank(kind_raw) and find_kind(kinds, kind_raw) is None:
         blocking.append("약종을 알 수 없습니다.")
 
-    # 길이 초과는 **자르지 않고 막는다.** 문구의 숫자는 상수에서 만든다 — 손으로 박으면
-    # 상한을 바꿨을 때 안내만 옛 값을 말한다. 문구에 값을 담지 않는다.
+    _check_lengths(form_data, rows, blocking)
+    return blocking, warnings
+
+
+def _check_pres_date(form_data: Mapping[str, str], today: date | None, blocking: list[str]) -> None:
+    """처방일 검사 — 빈 값·읽지 못함·미래. 화면 저장과 가져오기가 함께 부른다(같은 문장)."""
+    raw_date = str(form_data.get("pres_date") or "").strip()
+    if not raw_date:
+        blocking.append("처방일이 비어 있습니다.")
+        return
+    # 관대 파서라 축약(`260820` 등)도 받는다 — **미래 날짜 차단은 그대로 둔다.** 표기가
+    # 관대해졌다고 방어가 헐거워지면 안 된다.
+    parsed_date = parse_pres_date_input(raw_date)
+    if parsed_date is None:
+        blocking.append("처방일을 2026.7.24 형식으로 읽을 수 없습니다.")
+    elif parsed_date > (today or date.today()):
+        blocking.append("처방일이 미래입니다.")
+
+
+def _check_lengths(
+    form_data: Mapping[str, str], rows: list[tuple[int, str, str]], blocking: list[str]
+) -> None:
+    """길이 상한 검사 — 화면 저장과 가져오기가 함께 부른다.
+
+    길이 초과는 **자르지 않고 막는다.** 문구의 숫자는 상수에서 만든다 — 손으로 박으면
+    상한을 바꿨을 때 안내만 옛 값을 말한다. 문구에 값을 담지 않는다.
+    """
     for field_name, label, limit in _TEXT_LIMITS:
         if len(textnorm.clean(form_data.get(field_name))) > limit:
             blocking.append(f"{label} 칸이 너무 깁니다 — {limit}자 이내로 줄여 주세요.")
@@ -505,7 +520,19 @@ def validate_for_save(
                 f"{row_no}번 줄의 수치 칸이 너무 깁니다 — {MAX_SHORT_TEXT}자 이내로 줄여 주세요."
             )
 
-    return blocking, warnings
+
+def validate_imported(form_data: Mapping[str, str], today: date | None = None) -> list[str]:
+    """가져온 처방의 막는 사유만 돌려준다(ADR-003 §6-2). 순수 함수.
+
+    화면 저장 검증(:func:`validate_for_save`)과 처방일·길이 조각을 함께 쓴다. 약재 0줄은 막지
+    않는다 — 가져오기에서 약재는 선택이다. 같은 약재·결제·약종 경고는 보지 않는다(원본 그대로
+    옮기는 것이 목적이고 확인 왕복이 없다). 약재 30줄 초과는 폼 모양이 30줄까지만 담으므로
+    부르는 쪽(``importing``)이 기존 문장(``prescriptions.too_many_items_message``)으로 막는다.
+    """
+    blocking: list[str] = []
+    _check_pres_date(form_data, today, blocking)
+    _check_lengths(form_data, _herb_rows(form_data), blocking)
+    return blocking
 
 
 def remove_item(items: list[dict], index: int) -> list[dict]:

@@ -43,7 +43,7 @@ def make_draft(**overrides) -> Draft:
 
 @pytest.fixture
 def patient(conn):
-    return patients.register(conn, "0001", "홍길동")
+    return patients.register(conn, "4821", "홍길동")
 
 
 def save(conn, draft, patient_id, *, prescription_id=None, confirm=False, now="2026-10-04T09:00:00"):
@@ -340,7 +340,7 @@ def test_name_and_chart_no_are_copied_from_master_and_rename_is_flagged_on_load(
     after = prescriptions.load(conn, outcome.prescription_id)
 
     assert after.patient_name == "홍길동"
-    assert after.patient_no == "0001"
+    assert after.patient_no == "4821"
     assert after.patient.name == "김철수"
     assert after.name_changed is True
 
@@ -348,7 +348,7 @@ def test_name_and_chart_no_are_copied_from_master_and_rename_is_flagged_on_load(
 # ── 7. 차트번호 앞의 0 ───────────────────────────────────────────────────────
 
 
-def test_chart_no_leading_zero_survives_register_lookup_save_and_load(conn):
+def test_chart_no_without_leading_zero_is_the_stored_form_through_register_lookup_save_and_load(conn):
     registered = patients.register(conn, "0123", "홍길동")
     found = patients.lookup_by_chart_no(conn, "0123").patient
     assert found == registered
@@ -356,10 +356,10 @@ def test_chart_no_leading_zero_survives_register_lookup_save_and_load(conn):
     outcome = save(conn, make_draft(), found.id)
     loaded = prescriptions.load(conn, outcome.prescription_id)
 
-    assert loaded.patient_no == "0123"
-    assert loaded.patient.chart_no == "0123"
+    assert loaded.patient_no == "123"
+    assert loaded.patient.chart_no == "123"
     stored = conn.execute("SELECT patient_no, typeof(patient_no) AS t FROM prescription").fetchone()
-    assert (stored["patient_no"], stored["t"]) == ("0123", "text")
+    assert (stored["patient_no"], stored["t"]) == ("123", "text")
 
 
 # ── 9. 지우기·되살리기 ───────────────────────────────────────────────────────
@@ -441,7 +441,7 @@ def test_deleted_entries_lists_newest_first_with_total(conn, patient):
 
     assert total == 2
     assert [e.id for e in entries] == [second.prescription_id, first.prescription_id]
-    assert entries[0].patient_no == "0001" and entries[0].patient_name == "홍길동"
+    assert entries[0].patient_no == "4821" and entries[0].patient_name == "홍길동"
 
 
 def test_patient_entries_lists_latest_date_first_with_display_date_and_total(conn, patient):

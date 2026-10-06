@@ -29,6 +29,7 @@ from yakdong_rx import (
     db,
     routes_common,
     routes_formula,
+    routes_import,
     routes_patient,
     routes_rx,
     routes_settings,
@@ -197,6 +198,7 @@ def create_app(*, frozen: bool = config.FROZEN, web_dir: Path | None = WEB_DIR) 
     application.include_router(routes_patient.router)
     application.include_router(routes_settings.router)
     application.include_router(routes_formula.router)
+    application.include_router(routes_import.router)  # ADR-003이 허락한 한 줄(002-N4)
 
     if web_files is not None:
         # 라우트 뒤에 둔다 — 위의 경로가 먼저 맞고, 남은 GET만 빌드 화면 파일로 간다.

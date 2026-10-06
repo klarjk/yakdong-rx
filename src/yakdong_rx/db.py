@@ -21,10 +21,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 
-from yakdong_rx import backup, config
+from yakdong_rx import backup, config, textnorm
 
 #: 이 판이 요구하는 스키마 버전. ``resources/schema.sql`` 끝의 ``PRAGMA user_version``과 같아야 한다.
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class Migration(NamedTuple):
@@ -51,10 +51,51 @@ def _v2_name_format(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v3_import(conn: sqlite3.Connection) -> None:
+    """v2 → v3: 엑셀 가져오기(ADR-003 §2). 한 단계에 셋이다.
+
+    1. 차트번호 앞 0 정리(§1-3) — 정규화 묶음에 행이 **하나**일 때만 고친다. 둘 이상이면 어느
+       행도 고치지 않는다(합치지 않는다 — 정리 대기). 고친 환자의 처방 행 ``patient_no``도 함께
+       고친다. 이력 스냅샷은 고치지 않는다.
+    2. ``prescription.import_batch`` 칸 — 가져온 묶음 번호. ``NULL`` = 앱에서 쓴 처방.
+    3. 샘플 템플릿 표 ``import_template``.
+
+    정규화는 공용 ``textnorm.chart_no``를 그대로 부른다 — 함수를 바꾸는 일이 곧 이 단계를 다시
+    보는 일이다(§1-3).
+    """
+    groups: dict[str, list[sqlite3.Row]] = {}
+    for row in conn.execute("SELECT id, chart_no FROM patient").fetchall():
+        groups.setdefault(textnorm.chart_no(row[1]), []).append(row)
+    for key, rows in groups.items():
+        if len(rows) != 1:
+            continue
+        patient_id, stored = rows[0][0], rows[0][1]
+        if stored == key:
+            continue
+        conn.execute("UPDATE patient SET chart_no = ? WHERE id = ?", (key, patient_id))
+        for pres_id, patient_no in conn.execute(
+            "SELECT id, patient_no FROM prescription WHERE patient_id = ?", (patient_id,)
+        ).fetchall():
+            normalized = textnorm.chart_no(patient_no)
+            if normalized != patient_no:
+                conn.execute(
+                    "UPDATE prescription SET patient_no = ? WHERE id = ?", (normalized, pres_id)
+                )
+
+    conn.execute("ALTER TABLE prescription ADD COLUMN import_batch TEXT")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS import_template ("
+        "id INTEGER PRIMARY KEY CHECK(id = 1), body TEXT NOT NULL, saved_at TEXT NOT NULL)"
+    )
+
+
 #: 새 DB는 ``resources/schema.sql`` 하나로 완전한 모양을 한 번에 만들므로 이 목록을 지나지
 #: 않는다. 이미 쓰던 DB만 여기를 지난다 — 이것이 없으면 업데이트에서 사용자에게 "DB를 지우고
 #: 다시 시작하라"고 말해야 하고, 이 앱에서 그 말은 "처방 기록을 버려라"와 같다.
-MIGRATIONS: tuple[Migration, ...] = (Migration(2, _v2_name_format),)
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(2, _v2_name_format),
+    Migration(3, _v3_import),
+)
 
 
 class SchemaError(Exception):

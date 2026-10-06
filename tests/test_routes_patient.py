@@ -78,8 +78,8 @@ def test_search_returns_last_prescription_date_in_screen_format_without_zero_pad
     body = response.json()
     assert body["more"] is False
     assert body["patients"] == [
-        {"patient": {"id": pid, "chart_no": "0001", "name": "홍길동"}, "last_date": "2026.1.5"},
-        {"patient": {"id": other, "chart_no": "0002", "name": "김철수"}, "last_date": None},
+        {"patient": {"id": pid, "chart_no": "1", "name": "홍길동"}, "last_date": "2026.1.5"},
+        {"patient": {"id": other, "chart_no": "2", "name": "김철수"}, "last_date": None},
     ]
 
 
@@ -89,7 +89,7 @@ def test_put_updates_patient_and_returns_new_ref(client):
     response = put(client, f"/api/patients/{pid}", {"chart_no": "0002", "name": "김철수"})
 
     assert response.status_code == 200
-    assert response.json() == {"id": pid, "chart_no": "0002", "name": "김철수"}
+    assert response.json() == {"id": pid, "chart_no": "2", "name": "김철수"}
     assert get(client, f"/api/patients/{pid}").json()["name"] == "김철수"
 
 
@@ -102,7 +102,7 @@ def test_put_with_another_patients_chart_no_is_422_with_message_and_changes_noth
     assert response.status_code == 422
     assert response.json()["message"]
     assert response.json()["field"] == "chart_no"
-    assert get(client, f"/api/patients/{first}").json()["chart_no"] == "0001"
+    assert get(client, f"/api/patients/{first}").json()["chart_no"] == "1"
 
 
 def test_put_with_blank_name_is_422_with_message(client):
@@ -156,23 +156,53 @@ def test_search_and_put_without_token_are_401(client):
 
     assert searched.status_code == 401
     assert updated.status_code == 401
-    assert get(client, f"/api/patients/{pid}").json()["chart_no"] == "0001"
+    assert get(client, f"/api/patients/{pid}").json()["chart_no"] == "1"
 
 
-def test_leading_zero_chart_no_survives_register_lookup_save_and_search(client):
-    # Arrange / Act — 등록 → 조회 → 처방 저장 → 검색·조회
+def test_leading_zero_chart_no_round_trip_register_lookup_save_and_search(client):
+    """ADR-003 §1-5 왕복 — `0123`으로 등록 → 저장값 `"123"` → 세 꼴로 찾아 같은 환자 → 처방 행 `"123"`."""
+    # Arrange / Act — 등록 → 조회 → 처방 저장 → 검색
     pid = register(client, "0123", "홍길동")
-    looked = get(client, "/api/patients/lookup", chart_no="0123").json()
+    looked = [
+        get(client, "/api/patients/lookup", chart_no=typed).json()
+        for typed in ("123", "0123", "00123")
+    ]
     saved = save_rx(client, pid)
-    searched = get(client, "/api/patients", q="0123").json()
-    looked_again = get(client, "/api/patients/lookup", chart_no="0123").json()
+    searched = get(client, "/api/patients", q="00123").json()
 
-    # Assert — 네 지점 모두 문자열 "0123"
-    assert looked["status"] == "found" and looked["patient"]["chart_no"] == "0123"
-    assert saved["patient_no"] == "0123"
-    assert [p["patient"]["chart_no"] for p in searched["patients"]] == ["0123"]
-    assert looked_again["patient"]["chart_no"] == "0123"
-    # 부분 일치 검색에는 나오지만 앞의 0을 뺀 조회는 다른 환자(없음)다
-    partial = get(client, "/api/patients", q="123").json()
-    assert [p["patient"]["chart_no"] for p in partial["patients"]] == ["0123"]
-    assert get(client, "/api/patients/lookup", chart_no="123").json()["status"] == "not_found"
+    # Assert — 문자열 동등 비교
+    assert all(item["status"] == "found" and item["patient"]["id"] == pid for item in looked)
+    assert looked[0]["patient"]["chart_no"] == "123"
+    assert saved["patient_no"] == "123"
+    assert [p["patient"]["chart_no"] for p in searched["patients"]] == ["123"]
+
+
+def test_chart_no_conflicts_is_an_empty_group_list_on_an_empty_database(client):
+    response = get(client, "/api/patients/chart-no-conflicts")
+
+    assert response.status_code == 200  # `/{patient_id}`가 먼저 잡았다면 422다
+    assert response.json() == {"groups": []}
+
+
+def test_chart_no_conflicts_lists_pending_group_with_normal_row_first(client, db_path):
+    # Arrange — 정리 대기 행은 API로 만들 수 없으므로 원시 INSERT
+    import sqlite3
+
+    with sqlite3.connect(db_path) as raw:
+        raw.execute("INSERT INTO patient (chart_no, name) VALUES ('123', '김철수')")
+        raw.execute("INSERT INTO patient (chart_no, name) VALUES ('0123', '홍길동')")
+
+    # Act
+    response = get(client, "/api/patients/chart-no-conflicts")
+
+    # Assert
+    assert response.status_code == 200
+    groups = response.json()["groups"]
+    assert [[p["chart_no"] for p in group] for group in groups] == [["123", "0123"]]
+    assert [p["name"] for p in groups[0]] == ["김철수", "홍길동"]
+
+
+def test_chart_no_conflicts_without_token_is_401(client):
+    response = client.get("/api/patients/chart-no-conflicts", headers={"sec-fetch-site": "same-origin"})
+
+    assert response.status_code == 401

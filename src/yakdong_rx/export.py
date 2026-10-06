@@ -30,7 +30,6 @@ import os
 import re
 import tempfile
 import zipfile
-import zlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -38,7 +37,7 @@ from pathlib import Path
 
 from lxml import etree
 
-from . import drawing, sheetmap, textnorm
+from . import drawing, sheetmap, textnorm, xlsxsafe
 
 _NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
@@ -111,13 +110,6 @@ _XML_UNSAFE_RE = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff￾￿]")
 
 # 엑셀이 숫자 셀에서 정확히 보존하는 자릿수. 이보다 긴 숫자열 차트번호를 숫자로 쓰면 뒤가 잘린다.
 _EXCEL_DIGITS = 15
-
-# 서식 zip의 압축 해제 총량 상한. 함께 배포하는 서식은 100KB 남짓이다 — 사용자가 꽂은 서식이
-# 압축 폭탄이어도 발행이 메모리를 다 먹으며 멈추지 않게 한다.
-_MAX_TEMPLATE_BYTES = 50 * 1024 * 1024
-
-# 서식 zip을 열고 읽을 때 손상·암호화·미지원 압축에서 나는 예외들. 전부 "서식을 열지 못했다"다.
-_TEMPLATE_READ_ERRORS = (OSError, zipfile.BadZipFile, zlib.error, NotImplementedError, RuntimeError)
 
 # 서식이 수식을 갖고 있는 계산 셀(34칸). 여기에는 `<v>`(캐시값)만 갈아끼우고 `<f>`는 남긴다.
 _FORMULA_CACHE_CELLS = frozenset(
@@ -535,14 +527,12 @@ def _read_template(template: Path) -> list[tuple[zipfile.ZipInfo, bytes]]:
     다른 자리에서 터진다. 항목을 디스크에 풀지 않으므로 항목 이름의 경로 탈출은 닿지 않는다.
     """
     try:
-        with zipfile.ZipFile(template, "r") as archive:
-            infos = archive.infolist()
-            if sum(info.file_size for info in infos) > _MAX_TEMPLATE_BYTES:
-                raise ExportRejected(
-                    "처방전 서식 파일이 너무 큽니다 — 서식 파일을 확인해 주세요."
-                )
-            return [(info, archive.read(info.filename)) for info in infos]
-    except _TEMPLATE_READ_ERRORS:
+        return xlsxsafe.read_entries(template)
+    except xlsxsafe.TooLarge:
+        raise ExportRejected("처방전 서식 파일이 너무 큽니다 — 서식 파일을 확인해 주세요.") from None
+    except xlsxsafe.Unsafe:
+        raise ExportRejected("처방전 서식 파일을 읽지 못했습니다 — 서식 파일을 확인해 주세요.") from None
+    except xlsxsafe.ZIP_READ_ERRORS:
         raise ExportRejected("처방전 서식 파일을 열지 못했습니다 — 서식 파일을 확인해 주세요.") from None
 
 

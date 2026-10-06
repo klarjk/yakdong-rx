@@ -15,7 +15,7 @@ from yakdong_rx import app as app_module
 TOKEN = "test-token-0123456789"
 AUTH = {"x-yakdong-token": TOKEN}
 
-_TAGS = ("common", "prescription", "patients", "settings", "formula")
+_TAGS = ("common", "prescription", "patients", "settings", "formula", "import")
 
 
 @pytest.fixture
@@ -66,10 +66,11 @@ def _api_routes(application):
     return [r for r in application.routes if isinstance(r, APIRoute)]
 
 
-def test_five_routers_declare_their_fixed_prefix_and_tag():
+def test_six_routers_declare_their_fixed_prefix_and_tag():
     from yakdong_rx import (
         routes_common,
         routes_formula,
+        routes_import,
         routes_patient,
         routes_rx,
         routes_settings,
@@ -77,7 +78,7 @@ def test_five_routers_declare_their_fixed_prefix_and_tag():
 
     declared = {
         (m.router.prefix, tuple(m.router.tags))
-        for m in (routes_common, routes_rx, routes_patient, routes_settings, routes_formula)
+        for m in (routes_common, routes_rx, routes_patient, routes_settings, routes_formula, routes_import)
     }
 
     assert declared == {
@@ -86,6 +87,7 @@ def test_five_routers_declare_their_fixed_prefix_and_tag():
         ("/api/patients", ("patients",)),
         ("/api/settings", ("settings",)),
         ("/api/formula", ("formula",)),
+        ("/api/import", ("import",)),
     }
 
 
@@ -106,7 +108,7 @@ def test_api_operation_ids_follow_tag_prefix_rule_and_are_unique():
         for op in item.values()
     ]
 
-    pattern = re.compile(r"^(common|prescription|patients|settings|formula)_[a-z0-9_]+$")
+    pattern = re.compile(r"^(common|prescription|patients|settings|formula|import)_[a-z0-9_]+$")
     assert ids, "API 경로가 하나도 없으면 규칙 시험이 비어 통과한다"
     assert all(pattern.fullmatch(i) for i in ids), ids
     assert len(ids) == len(set(ids))

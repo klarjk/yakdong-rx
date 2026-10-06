@@ -179,6 +179,8 @@ class PrescriptionOut(BaseModel):
     patient_name: str
     name_changed: bool
     draft: DraftOut
+    #: 엑셀에서 가져온 뒤 다시 저장하지 않은 처방 — 화면이 원본 값 경고 띠를 띄운다(ADR-003 §6-7).
+    imported_original: bool
 
 
 class SaveIn(BaseModel):
@@ -323,6 +325,7 @@ def _prescription_out(loaded: prescriptions.Loaded) -> PrescriptionOut:
         patient_name=loaded.patient_name,
         name_changed=loaded.name_changed,
         draft=_draft_out(loaded.draft),
+        imported_original=loaded.imported_original,
     )
 
 

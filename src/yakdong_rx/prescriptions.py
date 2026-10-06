@@ -301,42 +301,15 @@ def _tags(selected: Sequence[str], allowed: tuple[str, ...]) -> str:
     return ",".join(key for key in allowed if key in chosen)
 
 
-def _record(
-    draft: Draft,
-    patient: patients.Patient,
-    computed: rules.Computed,
-    manual: tuple[float | None, float | None],
-) -> tuple[dict[str, object], list[dict[str, object]]]:
-    """편집 상태 + 서버 계산 결과 → ``prescription`` 1행 + 약재 N행."""
-    items: list[dict[str, object]] = []
-    for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
-        herb_name = textnorm.clean(item.herb_name)
-        if not herb_name:
-            continue
-        items.append(
-            {
-                "item_no": len(items) + 1,
-                "herb_name": herb_name,
-                "processing": textnorm.clean(item.processing) or None,
-                "don": rules.parse_number(item.don),
-                "gram": computed.raw_grams[row_no - 1],
-            }
-        )
+def _normalized_fields(draft: Draft) -> dict[str, object]:
+    """편집 상태의 **계산값이 아닌 칸**을 저장 모양으로 바꾼다. 화면 저장과 가져오기가 함께 지난다.
 
-    if draft.liquid_source == LIQUID_MANUAL:
-        liquid1, liquid2 = manual
-        source = LIQUID_MANUAL
-    else:
-        liquid1, liquid2 = computed.raw_total_liquid_cc_1, computed.raw_total_liquid_cc_2
-        source = LIQUID_AUTO
-
+    환자 세 칸·그램·약재총량·총물량·출처는 여기 없다 — 부르는 쪽이 채운다(ADR-003 §6-1).
+    """
     pres_date = rules.parse_pres_date_input(textnorm.clean(draft.pres_date))
     payment_date = rules.parse_pres_date(textnorm.clean(draft.payment_date))
     payment_amount, payment_text = rules.split_payment(draft.payment_amount)
-    record: dict[str, object] = {
-        "patient_id": patient.id,
-        "patient_no": patient.chart_no,
-        "patient_name": patient.name,
+    return {
         # 검증을 통과한 뒤에만 오므로 읽히지 않는 날짜는 오지 않는다. 그래도 빈 문자열로 바꾸지
         # 않는다 — `date`는 NOT NULL이라 빈 문자열이 통과해 조용한 소실이 된다.
         "date": pres_date.isoformat() if pres_date is not None else textnorm.clean(draft.pres_date),
@@ -346,10 +319,6 @@ def _record(
         "dose_cc": rules.parse_number(draft.dose_cc),
         "po_count": rules.parse_number(draft.po_count),
         "don_to_gram": rules.parse_number(draft.don_to_gram),
-        "total_herb_g": computed.raw_total_herb_g,
-        "total_liquid_cc": liquid1,
-        "total_liquid2_cc": liquid2,
-        "total_liquid_source": source,
         "medicine_kind_slot": draft.medicine_kind_slot,
         "reference": textnorm.clean(draft.reference) or None,
         "etc_caution": textnorm.clean(draft.etc_caution) or None,
@@ -360,6 +329,64 @@ def _record(
         "payment_text": payment_text,
         "payment_date": payment_date.isoformat() if payment_date is not None else None,
         "payment_method": draft.payment_method,
+    }
+
+
+def _normalized_items(draft: Draft) -> list[tuple[int, dict[str, object]]]:
+    """이름 있는 약재 줄을 ``(편집 줄 번호, 저장 모양)``으로. 그램은 부르는 쪽이 더한다."""
+    items: list[tuple[int, dict[str, object]]] = []
+    for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
+        herb_name = textnorm.clean(item.herb_name)
+        if not herb_name:
+            continue
+        items.append(
+            (
+                row_no,
+                {
+                    "item_no": len(items) + 1,
+                    "herb_name": herb_name,
+                    "processing": textnorm.clean(item.processing) or None,
+                    "don": rules.parse_number(item.don),
+                },
+            )
+        )
+    return items
+
+
+def _patient_fields(patient: patients.Patient) -> dict[str, object]:
+    """이름·차트번호는 마스터에서 복사한다(ADR-001 §2-3)."""
+    return {
+        "patient_id": patient.id,
+        "patient_no": patient.chart_no,
+        "patient_name": patient.name,
+    }
+
+
+def _record(
+    draft: Draft,
+    patient: patients.Patient,
+    computed: rules.Computed,
+    manual: tuple[float | None, float | None],
+) -> tuple[dict[str, object], list[dict[str, object]]]:
+    """편집 상태 + 서버 계산 결과 → ``prescription`` 1행 + 약재 N행."""
+    items = [
+        {**item, "gram": computed.raw_grams[row_no - 1]} for row_no, item in _normalized_items(draft)
+    ]
+
+    if draft.liquid_source == LIQUID_MANUAL:
+        liquid1, liquid2 = manual
+        source = LIQUID_MANUAL
+    else:
+        liquid1, liquid2 = computed.raw_total_liquid_cc_1, computed.raw_total_liquid_cc_2
+        source = LIQUID_AUTO
+
+    record: dict[str, object] = {
+        **_patient_fields(patient),
+        **_normalized_fields(draft),
+        "total_herb_g": computed.raw_total_herb_g,
+        "total_liquid_cc": liquid1,
+        "total_liquid2_cc": liquid2,
+        "total_liquid_source": source,
     }
     return record, items
 
@@ -373,6 +400,83 @@ def _insert_items(conn: sqlite3.Connection, prescription_id: int, items: list[di
             for it in items
         ],
     )
+
+
+def _insert_new(
+    conn: sqlite3.Connection,
+    record: dict[str, object],
+    items: list[dict[str, object]],
+    stamp: str,
+    *,
+    import_batch: str | None = None,
+) -> int:
+    """처방 1행 + 약재 N행을 넣는다. **커밋하지 않는다** — 화면 저장과 가져오기가 함께 쓴다.
+
+    ``import_batch``는 주어질 때만 칸 목록에 더한다. :data:`_RECORD_COLUMNS`에 넣지 않는다 —
+    재저장 UPDATE가 그 목록만 쓰므로 가져온 처방을 다시 저장해도 묶음 번호가 남는다.
+    """
+    columns = list(_RECORD_COLUMNS)
+    values = [record[column] for column in columns]
+    if import_batch is not None:
+        columns.append("import_batch")
+        values.append(import_batch)
+    placeholders = ", ".join("?" for _ in columns)
+    cur = conn.execute(
+        f"INSERT INTO prescription ({', '.join(columns)}, revision, created_at, updated_at) "
+        f"VALUES ({placeholders}, 1, ?, ?)",
+        (*values, stamp, stamp),
+    )
+    new_id = int(cur.lastrowid)
+    _insert_items(conn, new_id, items)
+    return new_id
+
+
+@dataclass(frozen=True)
+class ImportedRecord:
+    """엑셀 파일에서 읽은 처방 1건(ADR-003 §6-1).
+
+    ``draft``는 파일 글자로 채운 편집 상태다(가져오지 않는 칸은 빈 값). 나머지는 **파일 값**이고
+    저장 때 다시 계산하지 않는다. ``grams``는 ``draft.items``와 같은 줄 순서다.
+    """
+
+    draft: Draft
+    grams: tuple[float | None, ...]
+    total_herb_g: float | None
+    total_liquid_cc: float | None
+    total_liquid2_cc: float | None
+
+
+def insert_imported(
+    conn: sqlite3.Connection,
+    imported: ImportedRecord,
+    patient: patients.Patient,
+    *,
+    batch: str,
+    stamp: str,
+) -> int:
+    """가져온 처방 1건을 넣는다. **계산하지 않고 커밋하지 않는다**(트랜잭션은 부르는 쪽이 쥔다).
+
+    정규화는 화면 저장과 같은 :func:`_normalized_fields`를 지난다. 그램·약재총량·총물량은 파일
+    값 그대로, 총물량 출처는 ``manual``(저장값을 그대로 쓴다는 뜻, ADR-003 §6-3). 환산 1돈이
+    비었으면 ``NULL`` 그대로 — 설정 기본값으로 채우지 않는다.
+
+    이 입구는 HTTP 요청 모양(``DraftIn``)에서 닿지 않는다 — 가져오기 라우트는 파일 번호만 받는다.
+    화면 저장 API에 그램 칸이 생기는 길은 열리지 않는다.
+    """
+    draft = imported.draft
+    items = [
+        {**item, "gram": imported.grams[row_no - 1] if row_no <= len(imported.grams) else None}
+        for row_no, item in _normalized_items(draft)
+    ]
+    record: dict[str, object] = {
+        **_patient_fields(patient),
+        **_normalized_fields(draft),
+        "total_herb_g": imported.total_herb_g,
+        "total_liquid_cc": imported.total_liquid_cc,
+        "total_liquid2_cc": imported.total_liquid2_cc,
+        "total_liquid_source": LIQUID_MANUAL,
+    }
+    return _insert_new(conn, record, items, stamp, import_batch=batch)
 
 
 def _snapshot_json(conn: sqlite3.Connection, prescription_id: int) -> str:
@@ -428,14 +532,7 @@ def save(
 
     try:
         if prescription_id is None:
-            placeholders = ", ".join("?" for _ in columns)
-            cur = conn.execute(
-                f"INSERT INTO prescription ({', '.join(columns)}, revision, created_at, updated_at) "
-                f"VALUES ({placeholders}, 1, ?, ?)",
-                (*values, stamp, stamp),
-            )
-            new_id = int(cur.lastrowid)
-            _insert_items(conn, new_id, items)
+            new_id = _insert_new(conn, record, items, stamp)
             conn.commit()
             return SaveOutcome(prescription_id=new_id, revision=1, created=True, saved_at=stamp)
 
@@ -506,6 +603,9 @@ class Loaded:
     patient_name: str
     name_changed: bool
     draft: Draft
+    #: 엑셀에서 가져온 뒤 한 번도 다시 저장하지 않았다 — 저장값이 파일 원본이라 화면의 계산값과
+    #: 다를 수 있다. 서버가 계산하고 화면은 경고 띠만 띄운다(ADR-003 §6-7).
+    imported_original: bool = False
 
 
 def _exact(value) -> str:
@@ -573,6 +673,7 @@ def load(conn: sqlite3.Connection, prescription_id: int) -> Loaded | None:
             or row["patient_no"] != patient.chart_no
         ),
         draft=draft,
+        imported_original=row["import_batch"] is not None and row["revision"] == 1,
     )
 
 

@@ -8,8 +8,11 @@
   사람이 이름을 넣고 누르는 :func:`register` 한 길뿐이다(§2-1-1).
 - 사람이 이름도 함께 쳤는데 마스터 이름과 다르면 **확정하지 않는다**(§2-1-2). 쌍 키를 버린
   대신 서는 유일한 대조 자리다.
-- 글자는 저장과 조회가 같은 :func:`textnorm.clean`을 지난다. **앞의 0을 벗기지 않는다**
-  (``0123``과 ``123``은 다른 환자다, §2-2).
+- 글자는 저장과 조회가 같은 정규화를 지난다 — 이름은 :func:`textnorm.clean`, 차트번호는
+  :func:`textnorm.chart_no`. 숫자로만 된 차트번호는 앞의 0을 뺀 값이 정본이다(``0123``과 ``123``은
+  같은 환자, ADR-003 §1).
+- 앞 0 정리(스키마 v3) 뒤 같은 번호가 된 환자는 합치지 않고 남는다(정리 대기). 그 번호로는 새로
+  등록하지 않는다 — 같은 번호에 셋째 사람이 생긴다(ADR-003 §1-4).
 """
 from __future__ import annotations
 
@@ -82,7 +85,7 @@ def lookup_by_chart_no(
     - 1건이고 이름을 안 쳤거나 같음 → ``FOUND``(자동 확정).
     - 1건인데 친 이름이 다름 → ``NAME_MISMATCH``(확정하지 않는다).
     """
-    key = textnorm.clean(chart_no)
+    key = textnorm.chart_no(chart_no)
     if not key:
         return Lookup(status=NOT_FOUND, patient=None)
     row = conn.execute(
@@ -99,7 +102,7 @@ def lookup_by_chart_no(
 
 def _checked(chart_no: str | None, name: str | None) -> tuple[str, str]:
     """등록·고치기가 함께 지나는 검사. 정규화한 (차트번호, 이름)을 돌려준다."""
-    key = textnorm.clean(chart_no)
+    key = textnorm.chart_no(chart_no)
     clean_name = textnorm.clean(name)
     if not key:
         raise PatientRejected("차트번호를 넣어 주세요.", "chart_no")
@@ -114,11 +117,43 @@ def _checked(chart_no: str | None, name: str | None) -> tuple[str, str]:
     return key, clean_name
 
 
-def register(
+def check_new(chart_no: str | None, name: str | None) -> None:
+    """등록하기 전 검사만 한다. 가져오기 미리보기가 등록 때와 같은 거절을 미리 보인다(ADR-003 §4-5)."""
+    _checked(chart_no, name)
+
+
+#: 정리 대기 번호로 등록하려 할 때의 문장(ADR-003 §1-4). 가져오기의 ``chart_conflict``도 이 문장이다.
+PENDING_CONFLICT_MESSAGE = "같은 번호로 정리를 기다리는 환자가 있습니다 — 환자 화면에서 먼저 정리해 주세요."
+
+
+def _pending_rows(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    """정리 대기 행 — 저장값이 :func:`textnorm.chart_no`를 지난 값과 다른 행.
+
+    앞 0 정리 뒤 정상 행은 모두 정규화 값이므로, 다른 행은 정리가 합치지 않고 남긴 행뿐이다.
+    따로 적어 두지 않고 언제나 계산으로 찾는다 — 사람이 고치는 순간 저절로 빠진다.
+    """
+    rows = conn.execute(
+        "SELECT id, chart_no, name FROM patient WHERE chart_no GLOB '0*'"
+    ).fetchall()
+    return [row for row in rows if textnorm.chart_no(row["chart_no"]) != row["chart_no"]]
+
+
+def has_pending_conflict(conn: sqlite3.Connection, key: str) -> bool:
+    """정규화 차트번호 ``key``로 정리를 기다리는 행이 있는가."""
+    return any(textnorm.chart_no(row["chart_no"]) == key for row in _pending_rows(conn))
+
+
+def add(
     conn: sqlite3.Connection, chart_no: str | None, name: str | None, now: str | None = None
 ) -> Patient:
-    """새 환자를 등록하고 커밋한다. 같은 차트번호가 이미 있으면 거절한다(덮지 않는다)."""
+    """새 환자를 넣는다. **커밋도 롤백도 하지 않는다** — 트랜잭션 경계는 부르는 쪽이 쥔다.
+
+    UNIQUE 위반은 SQLite 기본 충돌 처리(ABORT)가 그 문장만 되돌리므로, 바깥 트랜잭션의 앞
+    작업은 살아 있다. 정리 대기 번호로는 넣지 않는다(ADR-003 §1-4).
+    """
     key, clean_name = _checked(chart_no, name)
+    if has_pending_conflict(conn, key):
+        raise PatientRejected(PENDING_CONFLICT_MESSAGE, "chart_no")
     stamp = now or datetime.now().isoformat(timespec="seconds")
     try:
         cur = conn.execute(
@@ -126,10 +161,21 @@ def register(
             (key, clean_name, stamp, stamp),
         )
     except sqlite3.IntegrityError:
-        conn.rollback()
         raise PatientRejected("이미 등록된 차트번호입니다.", "chart_no") from None
-    conn.commit()
     return Patient(id=int(cur.lastrowid), chart_no=key, name=clean_name)
+
+
+def register(
+    conn: sqlite3.Connection, chart_no: str | None, name: str | None, now: str | None = None
+) -> Patient:
+    """새 환자를 등록하고 커밋한다. 같은 차트번호가 이미 있으면 거절한다(덮지 않는다)."""
+    try:
+        patient = add(conn, chart_no, name, now)
+    except PatientRejected:
+        conn.rollback()
+        raise
+    conn.commit()
+    return patient
 
 
 # --- 001-N8: 검색·목록·고치기 -------------------------------------------------------------
@@ -160,9 +206,11 @@ def search(conn: sqlite3.Connection, query: str | None, limit: int = SEARCH_LIMI
     """이름 또는 차트번호로 찾는다. 빈 질의는 최근 처방 순 목록이다.
 
     **아무것도 확정하지 않는다** — 같은 이름이 여럿이면 모두 돌려주고 사람이 고른다(사양서 3-3).
-    질의어는 저장과 같은 :func:`textnorm.clean`을 지난다. 차트번호가 질의와 똑같은 환자가 맨 위다.
+    질의어는 저장과 같은 정규화를 지난다 — 숫자로만 된 질의는 차트번호 쪽을 :func:`textnorm.chart_no`를
+    지난 값으로 찾는다(이름 쪽은 :func:`textnorm.clean` 그대로). 차트번호가 질의와 똑같은 환자가 맨 위다.
     """
     key = textnorm.clean(query)
+    chart_key = textnorm.chart_no(key)
     # 처방일은 ISO 날짜로 저장되지만, 읽지 못한 입력은 원문 그대로 남는 길이 있다(`prescriptions._record`).
     # 원문이 문자열 최댓값을 차지하지 않게 ISO 꼴만 센다.
     last_date = (
@@ -172,12 +220,13 @@ def search(conn: sqlite3.Connection, query: str | None, limit: int = SEARCH_LIMI
     sql = f"SELECT p.id, p.chart_no, p.name, {last_date} AS last_date FROM patient p "
     params: list = []
     if key:
-        pattern = f"%{_like_escape(key)}%"
+        chart_pattern = f"%{_like_escape(chart_key)}%"
+        name_pattern = f"%{_like_escape(key)}%"
         sql += (
             "WHERE p.chart_no LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\' "
             "ORDER BY p.chart_no = ? DESC, p.name = ? DESC, last_date DESC NULLS LAST, p.chart_no "
         )
-        params += [pattern, pattern, key, key]
+        params += [chart_pattern, name_pattern, chart_key, key]
     else:
         sql += "ORDER BY last_date DESC NULLS LAST, p.id DESC "
     sql += "LIMIT ?"
@@ -215,3 +264,25 @@ def update(
         return None
     conn.commit()
     return Patient(id=patient_id, chart_no=key, name=clean_name)
+
+
+# --- 002-N4: 앞 0 정리 뒤 같은 번호가 된 환자 -------------------------------------------------
+
+
+def chart_no_conflicts(conn: sqlite3.Connection) -> list[list[Patient]]:
+    """정리 대기 묶음 목록. 묶음 = 같은 정규화 차트번호를 가진 정리 대기 행 + 정상 행(있으면).
+
+    합치지 않는다 — 사람이 「환자 고치기」로 한쪽 번호를 바꾼다(ADR-003 §1-4). 묶음은 정규화
+    번호 순, 묶음 안은 정상 행이 먼저이고 나머지는 저장값 순이다.
+    """
+    groups: dict[str, list[Patient]] = {}
+    for row in _pending_rows(conn):
+        groups.setdefault(textnorm.chart_no(row["chart_no"]), []).append(_row_to_patient(row))
+    result: list[list[Patient]] = []
+    for key in sorted(groups, key=lambda k: (len(k), k)):
+        normal = conn.execute(
+            "SELECT id, chart_no, name FROM patient WHERE chart_no = ?", (key,)
+        ).fetchone()
+        members = sorted(groups[key], key=lambda p: (len(p.chart_no), p.chart_no))
+        result.append(([_row_to_patient(normal)] if normal is not None else []) + members)
+    return result

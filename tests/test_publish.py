@@ -54,7 +54,7 @@ def default_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def rx_id(conn) -> int:
-    patient = patients.register(conn, "0001", "홍길동")
+    patient = patients.register(conn, "4821", "홍길동")
     outcome = prescriptions.save(
         conn, make_draft(), patient_id=patient.id, prescription_id=None,
         settings=settings.load_snapshot(conn), kinds=settings.medicine_kinds(conn),
@@ -75,7 +75,7 @@ def test_publish_creates_file_records_it_and_keeps_revision(conn, snap, out_dir,
 
     done = publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
-    assert done.file_name == "261001_0001_홍길동.xlsx"
+    assert done.file_name == "261001_4821_홍길동.xlsx"
     assert (out_dir / done.file_name).is_file()
     after = row_of(conn, rx_id)
     assert after["exported_file"] == str(out_dir / done.file_name)
@@ -97,7 +97,7 @@ def test_same_name_gets_numbered_and_existing_file_is_not_overwritten(
     third = publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert (second.file_name, third.file_name) == (
-        "261001_0001_홍길동-2.xlsx", "261001_0001_홍길동-3.xlsx",
+        "261001_4821_홍길동-2.xlsx", "261001_4821_홍길동-3.xlsx",
     )
     assert marker.read_bytes() == original
     assert row_of(conn, rx_id)["exported_file"] == str(out_dir / third.file_name)
@@ -112,7 +112,7 @@ def test_blocked_beyond_max_suffix_is_rejected(conn, snap, out_dir, opened, rx_i
         publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert sorted(p.name for p in out_dir.iterdir()) == [
-        "261001_0001_홍길동-2.xlsx", "261001_0001_홍길동.xlsx",
+        "261001_4821_홍길동-2.xlsx", "261001_4821_홍길동.xlsx",
     ]
 
 
@@ -143,7 +143,7 @@ def test_non_collision_rejection_stops_without_numbering(
         with pytest.raises(publish.PublishRejected):
             publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
-    assert calls == ["261001_0001_홍길동.xlsx"]
+    assert calls == ["261001_4821_홍길동.xlsx"]
     assert list(out_dir.iterdir()) == []
     assert row_of(conn, rx_id)["exported_file"] is None
 
@@ -229,7 +229,7 @@ def test_open_failure_keeps_file_and_logs_no_name(conn, snap, out_dir, rx_id, mo
 
     assert done.opened is False
     assert (out_dir / done.file_name).is_file()
-    assert "홍길동" not in caplog.text and "0001" not in caplog.text
+    assert "홍길동" not in caplog.text and "4821" not in caplog.text
     assert done.file_name not in caplog.text and str(out_dir) not in caplog.text
     assert "OSError" in caplog.text
 

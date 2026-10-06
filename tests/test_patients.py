@@ -57,7 +57,7 @@ def test_register_rejects_same_chart_no_and_keeps_original_row(conn):
         patients.register(conn, "0001", "김철수")
 
     rows = conn.execute("SELECT chart_no, name FROM patient").fetchall()
-    assert [(r["chart_no"], r["name"]) for r in rows] == [("0001", "홍길동")]
+    assert [(r["chart_no"], r["name"]) for r in rows] == [("1", "홍길동")]
 
 
 @pytest.mark.parametrize(
@@ -67,7 +67,7 @@ def test_register_rejects_same_chart_no_and_keeps_original_row(conn):
         ("0001", ""),
         (None, "홍길동"),
         ("0001", None),
-        ("0" * (patients.MAX_CHART_NO + 1), "홍길동"),
+        ("1" * (patients.MAX_CHART_NO + 1), "홍길동"),
         ("0001", "가" * (patients.MAX_NAME + 1)),
     ],
 )
@@ -84,28 +84,33 @@ def test_register_accepts_fields_exactly_at_the_length_limit(conn):
     assert patients.get(conn, patient.id) == patient
 
 
-def test_chart_no_keeps_leading_zero_as_text(conn):
+def test_chart_no_drops_leading_zero_and_stays_text(conn):
+    """숫자로만 된 차트번호는 앞의 0을 뺀 값이 정본이다(ADR-003 §1). 문자열 동등 비교로 단언한다."""
     patient = patients.register(conn, "0123", "홍길동")
 
-    found = patients.lookup_by_chart_no(conn, "0123")
-
-    assert found.patient is not None
-    assert found.patient.chart_no == "0123"
-    assert patient.chart_no == "0123"
+    assert patient.chart_no == "123"
     stored = conn.execute("SELECT chart_no, typeof(chart_no) AS t FROM patient").fetchone()
-    assert stored["chart_no"] == "0123"
+    assert stored["chart_no"] == "123"
     assert stored["t"] == "text"
 
 
-def test_chart_no_with_and_without_leading_zero_are_different_patients(conn):
-    zero = patients.register(conn, "0123", "홍길동")
+@pytest.mark.parametrize("typed", ["123", "0123", "00123", " 0123 "])
+def test_chart_no_with_or_without_leading_zero_finds_the_same_patient(conn, typed):
+    patient = patients.register(conn, "0123", "홍길동")
 
-    assert patients.lookup_by_chart_no(conn, "123").status == patients.NOT_FOUND
-    plain = patients.register(conn, "123", "김철수")
+    found = patients.lookup_by_chart_no(conn, typed)
 
-    assert plain.id != zero.id
-    assert patients.lookup_by_chart_no(conn, "123").patient == plain
-    assert patients.lookup_by_chart_no(conn, "0123").patient == zero
+    assert found.status == patients.FOUND
+    assert found.patient == patient
+
+
+def test_register_rejects_a_number_that_differs_only_by_leading_zero(conn):
+    patients.register(conn, "0123", "홍길동")
+
+    with pytest.raises(patients.PatientRejected) as caught:
+        patients.register(conn, "123", "김철수")
+
+    assert str(caught.value) == "이미 등록된 차트번호입니다."
 
 
 def test_get_returns_none_for_unknown_id(conn):
@@ -168,7 +173,7 @@ def test_search_matches_partial_chart_no(conn):
 def test_search_puts_exact_chart_no_match_first(conn):
     # Arrange — 부분 일치 환자가 더 최근 처방·더 큰 id를 가져도 정확 일치가 맨 위다
     exact = patients.register(conn, "123", "가나")
-    partial = patients.register(conn, "0123", "다라")
+    partial = patients.register(conn, "1123", "다라")
     _add_rx(conn, partial, "2026-05-05")
 
     found = patients.search(conn, "123")
@@ -251,7 +256,7 @@ def test_update_changes_name_and_chart_no(conn):
 
     result = patients.update(conn, patient.id, "0002", "김철수", now="2026-02-01T00:00:00")
 
-    assert result == patients.Patient(id=patient.id, chart_no="0002", name="김철수")
+    assert result == patients.Patient(id=patient.id, chart_no="2", name="김철수")
     assert patients.get(conn, patient.id) == result
     assert patients.lookup_by_chart_no(conn, "0001").status == patients.NOT_FOUND
 
@@ -273,7 +278,7 @@ def test_update_allows_renaming_while_keeping_own_chart_no(conn):
 
     result = patients.update(conn, patient.id, "0001", "홍길순")
 
-    assert result == patients.Patient(id=patient.id, chart_no="0001", name="홍길순")
+    assert result == patients.Patient(id=patient.id, chart_no="1", name="홍길순")
 
 
 def test_update_returns_none_for_unknown_id_and_changes_nothing(conn):
@@ -289,7 +294,7 @@ def test_update_returns_none_for_unknown_id_and_changes_nothing(conn):
 @pytest.mark.parametrize(
     ("chart_no", "name", "field"),
     [("", "홍길동", "chart_no"), ("0001", "  ", "name"),
-     ("0" * (patients.MAX_CHART_NO + 1), "홍길동", "chart_no"),
+     ("1" * (patients.MAX_CHART_NO + 1), "홍길동", "chart_no"),
      ("0001", "가" * (patients.MAX_NAME + 1), "name")],
 )
 def test_update_rejects_blank_or_overlong_fields_with_field_and_keeps_row(
@@ -313,7 +318,7 @@ def test_update_keeps_chart_no_and_name_already_stored_on_prescriptions(conn):
     row = conn.execute(
         "SELECT patient_no, patient_name FROM prescription WHERE id = ?", (rx_id,)
     ).fetchone()
-    assert (row["patient_no"], row["patient_name"]) == ("0001", "홍길동")
+    assert (row["patient_no"], row["patient_name"]) == ("1", "홍길동")
 
 
 def test_register_rejects_duplicate_chart_no_with_chart_no_field(conn):
@@ -336,3 +341,90 @@ def test_search_last_date_ignores_unparsed_raw_dates(conn):
 
     # Assert
     assert found.rows[0].last_date == "2026-01-05"
+
+
+# --- 002-N4: add·정리 대기 -----------------------------------------------------------------
+
+
+def _raw_patient(conn, chart_no: str, name: str = "홍길동") -> int:
+    """앞 0 정리가 합치지 않고 남긴 행을 흉내 내는 원시 INSERT — `add`를 지나지 않는다."""
+    cur = conn.execute("INSERT INTO patient (chart_no, name) VALUES (?, ?)", (chart_no, name))
+    conn.commit()
+    return int(cur.lastrowid)
+
+
+def test_add_does_not_commit_so_a_rollback_on_the_same_connection_removes_the_row(conn):
+    # Arrange
+    patient = patients.add(conn, "0123", "홍길동")
+    assert patients.get(conn, patient.id) == patient
+
+    # Act
+    conn.rollback()
+
+    # Assert
+    assert patients.get(conn, patient.id) is None
+    assert _count(conn) == 0
+
+
+def test_add_rejects_duplicate_but_keeps_earlier_insert_in_the_same_transaction(conn):
+    # Arrange
+    patients.register(conn, "7", "기존")
+    first = patients.add(conn, "8", "김철수")
+
+    # Act
+    with pytest.raises(patients.PatientRejected) as raised:
+        patients.add(conn, "007", "박영희")
+
+    # Assert — 실패한 문장만 되돌아가고 앞의 INSERT는 살아 있다.
+    assert raised.value.field == "chart_no"
+    assert patients.get(conn, first.id) == first
+    assert _count(conn) == 2
+
+
+def test_chart_no_conflicts_is_empty_when_every_row_is_normal(conn):
+    patients.register(conn, "0123", "홍길동")
+
+    assert patients.chart_no_conflicts(conn) == []
+
+
+def test_chart_no_conflicts_groups_pending_rows_with_the_normal_row_first(conn):
+    # Arrange — 정상 행 123, 정리 대기 행 0123·00123, 그리고 따로 선 대기 행 0045 한 쌍
+    normal_id = _raw_patient(conn, "123", "김철수")
+    long_id = _raw_patient(conn, "00123", "박영희")
+    short_id = _raw_patient(conn, "0123", "홍길동")
+    lone_id = _raw_patient(conn, "0045", "이몽룡")
+
+    # Act
+    groups = patients.chart_no_conflicts(conn)
+
+    # Assert — 묶음은 정규화 번호 순(45 < 123), 묶음 안은 정상 행 먼저, 나머지는 저장값 순.
+    assert [[p.id for p in group] for group in groups] == [[lone_id], [normal_id, short_id, long_id]]
+    assert [p.chart_no for p in groups[1]] == ["123", "0123", "00123"]
+
+
+def test_chart_no_conflicts_drops_a_pending_row_once_update_gives_it_another_number(conn):
+    # Arrange
+    _raw_patient(conn, "123", "김철수")
+    pending_id = _raw_patient(conn, "0123", "홍길동")
+    assert len(patients.chart_no_conflicts(conn)) == 1
+
+    # Act
+    patients.update(conn, pending_id, "456", "홍길동")
+
+    # Assert
+    assert patients.chart_no_conflicts(conn) == []
+    assert patients.has_pending_conflict(conn, "123") is False
+
+
+def test_register_rejects_a_number_whose_group_has_a_pending_row(conn):
+    # Arrange
+    _raw_patient(conn, "0123", "홍길동")
+
+    # Act
+    with pytest.raises(patients.PatientRejected) as raised:
+        patients.register(conn, "123", "김철수")
+
+    # Assert
+    assert str(raised.value) == patients.PENDING_CONFLICT_MESSAGE
+    assert raised.value.field == "chart_no"
+    assert _count(conn) == 1

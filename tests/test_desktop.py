@@ -126,7 +126,7 @@ def test_bridge_choose_folder_returns_empty_when_cancelled():
     assert bridge.choose_folder() == ""
 
 
-def test_bridge_exposes_exactly_three_public_names():
+def test_bridge_exposes_exactly_four_public_names():
     """pywebview는 밑줄 없는 이름을 노출한다 — 창·서버 참조가 새지 않아야 한다."""
     # Arrange
     bridge = desktop.make_bridge("t", ORIGIN, lambda: None, lambda d: None)
@@ -135,7 +135,192 @@ def test_bridge_exposes_exactly_three_public_names():
     public = {name for name in dir(bridge) if not name.startswith("_")}
 
     # Assert
-    assert public == {"get_token", "set_dirty", "choose_folder"}
+    assert public == {"get_token", "set_dirty", "choose_folder", "choose_import"}
+
+
+# ── choose_import·드롭 처리기 ────────────────────────────────────────────────
+
+
+@pytest.fixture
+def import_session():
+    from yakdong_rx import importing
+
+    importing.SESSION.reset()
+    yield importing.SESSION
+    importing.SESSION.reset()
+
+
+def _xlsx(folder, name: str):
+    path = folder / name
+    path.write_bytes(b"PK")
+    return path
+
+
+def test_choose_import_files_adds_picked_paths_and_returns_count_only(tmp_path, import_session):
+    # Arrange
+    picked = [str(_xlsx(tmp_path, "홍길동_0001.xlsx")), str(_xlsx(tmp_path, "홍길동_0002.xlsx"))]
+    kinds: list[str] = []
+
+    def pick(kind: str) -> list[str]:
+        kinds.append(kind)
+        return picked
+
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None, pick_import=pick)
+
+    # Act
+    result = bridge.choose_import("files")
+
+    # Assert
+    assert result == {"added": 2, "error": ""}
+    assert kinds == ["files"]
+    assert [s.display for s in import_session.snapshot()[1]] == ["홍길동_0001.xlsx", "홍길동_0002.xlsx"]
+
+
+def test_choose_import_folder_walks_subfolders(tmp_path, import_session):
+    # Arrange
+    root = tmp_path / "처방"
+    (root / "2024").mkdir(parents=True)
+    _xlsx(root / "2024", "홍길동_0001.xlsx")
+    _xlsx(root, "~$잠금.xlsx")
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None, pick_import=lambda k: [str(root)])
+
+    # Act
+    result = bridge.choose_import("folder")
+
+    # Assert
+    assert result == {"added": 1, "error": ""}
+    assert [s.display for s in import_session.snapshot()[1]] == ["처방/2024/홍길동_0001.xlsx"]
+
+
+def test_choose_import_sample_sets_sample_not_sources(tmp_path, import_session):
+    # Arrange
+    path = _xlsx(tmp_path, "샘플.xlsx")
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None, pick_import=lambda k: [str(path)])
+
+    # Act
+    result = bridge.choose_import("sample")
+
+    # Assert
+    sample, sources = import_session.snapshot()
+    assert result == {"added": 1, "error": ""}
+    assert sample is not None and sample.path == path
+    assert sources == []
+
+
+@pytest.mark.parametrize("url", ["https://evil.example/", None])
+def test_choose_import_does_not_open_dialog_elsewhere(url: str | None, import_session):
+    # Arrange
+    calls: list[str] = []
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: url, lambda d: None, pick_import=lambda k: calls.append(k))
+
+    # Act
+    result = bridge.choose_import("files")
+
+    # Assert
+    assert result == {"added": 0, "error": "origin"}
+    assert calls == []
+
+
+@pytest.mark.parametrize("kind", ["", "Files", "/etc/passwd", None])
+def test_choose_import_unknown_kind_opens_nothing(kind, import_session):
+    # Arrange
+    calls: list[str] = []
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None, pick_import=lambda k: calls.append(k))
+
+    # Act
+    result = bridge.choose_import(kind)
+
+    # Assert
+    assert result == {"added": 0, "error": "unknown"}
+    assert calls == []
+
+
+def test_choose_import_cancelled_adds_nothing(import_session):
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None, pick_import=lambda k: None)
+
+    assert bridge.choose_import("files") == {"added": 0, "error": ""}
+    assert import_session.snapshot() == (None, [])
+
+
+def test_choose_import_over_limit_returns_message_and_adds_nothing(tmp_path, monkeypatch, import_session):
+    # Arrange
+    from yakdong_rx import importing
+
+    monkeypatch.setattr(importing, "MAX_SOURCES", 1)
+    picked = [str(_xlsx(tmp_path, "a.xlsx")), str(_xlsx(tmp_path, "b.xlsx"))]
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None, pick_import=lambda k: picked)
+
+    # Act
+    result = bridge.choose_import("files")
+
+    # Assert
+    assert result == {"added": 0, "error": importing.TOO_MANY_SOURCES_MESSAGE}
+    assert import_session.snapshot()[1] == []
+
+
+def test_choose_import_dialog_failure_logs_only_kind(caplog, import_session):
+    # Arrange
+    def pick(kind: str):
+        raise RuntimeError("/Users/hong/홍길동_0001.xlsx")
+
+    bridge = desktop.make_bridge("t", ORIGIN, lambda: f"{ORIGIN}/", lambda d: None, pick_import=pick)
+
+    # Act
+    with caplog.at_level("WARNING"):
+        result = bridge.choose_import("files")
+
+    # Assert
+    assert result == {"added": 0, "error": "failed"}
+    assert "RuntimeError" in caplog.text
+    assert "홍길동" not in caplog.text
+
+
+def _drop_event(*paths) -> dict:
+    return {"dataTransfer": {"files": [{"name": "x", "pywebviewFullPath": str(p)} for p in paths]}}
+
+
+def test_drop_adds_paths_and_sends_fixed_event(tmp_path, import_session):
+    # Arrange
+    path = _xlsx(tmp_path, "홍길동_0001.xlsx")
+    notified: list[int] = []
+    on_drop = desktop.make_drop_handler(ORIGIN, lambda: f"{ORIGIN}/", lambda: notified.append(1))
+
+    # Act
+    on_drop(_drop_event(path))
+
+    # Assert
+    assert [s.path for s in import_session.snapshot()[1]] == [path]
+    assert notified == [1]
+    assert "홍길동" not in desktop.IMPORT_SOURCES_EVENT_JS
+
+
+def test_drop_elsewhere_is_ignored(tmp_path, import_session):
+    # Arrange
+    notified: list[int] = []
+    on_drop = desktop.make_drop_handler(ORIGIN, lambda: "https://evil.example/", lambda: notified.append(1))
+
+    # Act
+    on_drop(_drop_event(_xlsx(tmp_path, "a.xlsx")))
+
+    # Assert
+    assert import_session.snapshot()[1] == []
+    assert notified == []
+
+
+def test_drop_without_paths_or_with_broken_event_does_nothing(caplog, import_session):
+    # Arrange
+    notified: list[int] = []
+    on_drop = desktop.make_drop_handler(ORIGIN, lambda: f"{ORIGIN}/", lambda: notified.append(1))
+
+    # Act
+    with caplog.at_level("WARNING"):
+        on_drop({"dataTransfer": {"files": [{"name": "a.xlsx"}]}})
+        on_drop({"dataTransfer": "깨짐"})
+
+    # Assert
+    assert notified == []
+    assert import_session.snapshot()[1] == []
+    assert "AttributeError" in caplog.text
 
 
 # ── wait_for_first_instance ──────────────────────────────────────────────────

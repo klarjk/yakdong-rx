@@ -107,6 +107,21 @@ def lookup(chart_no: str = "", name: str = "") -> PatientLookup:
     )
 
 
+class ChartNoConflicts(BaseModel):
+    """앞 0 정리 뒤 같은 번호가 된 환자 묶음(ADR-003 §1-4). 비었으면 환자 화면에 알림 띠가 없다."""
+
+    groups: list[list[PatientRef]]
+
+
+# ⚠ `/{patient_id}`보다 **먼저** 선언한다 — 번호 경로가 먼저 잡으면 422가 난다.
+@router.get("/chart-no-conflicts")
+def chart_no_conflicts() -> ChartNoConflicts:
+    """정리를 기다리는 환자 묶음. 합치지 않는다 — 사람이 「환자 고치기」로 한쪽 번호를 바꾼다."""
+    with db.connect() as conn:
+        groups = patients.chart_no_conflicts(conn)
+    return ChartNoConflicts(groups=[[to_ref(p) for p in group] for group in groups])
+
+
 @router.get("/{patient_id}", responses={404: {"model": PatientError}})
 def get_patient(patient_id: PatientId) -> PatientRef:
     with db.connect() as conn:

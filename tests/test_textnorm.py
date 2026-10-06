@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import unicodedata
 
+import pytest
+
 from yakdong_rx import textnorm
 
 
@@ -51,7 +53,7 @@ def test_clean_returns_empty_string_for_none_and_blank():
 
 
 def test_clean_keeps_leading_zeros():
-    """`0123`과 `123`은 다른 번호다 — 숫자로 파싱했다 되돌리지 않는다."""
+    """`clean`은 모든 글자가 지나므로 앞의 0을 벗기지 않는다 — 차트번호의 앞 0 제거는 `chart_no`만 한다."""
     # Act
     result = textnorm.clean("0123")
 
@@ -72,3 +74,39 @@ def test_clean_is_idempotent():
 
     # Act & Assert
     assert textnorm.clean(once) == once
+
+
+# ── chart_no — 숫자로만 된 차트번호는 앞의 0을 뺀 값이 정본(ADR-003 §1) ─────────
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        ("0123", "123"),
+        ("123", "123"),
+        (" 0123 ", "123"),
+        ("0", "0"),
+        ("000", "0"),
+        ("", ""),
+        (None, ""),
+        ("A012", "A012"),
+        ("0-12", "0-12"),
+    ],
+)
+def test_chart_no_drops_leading_zeros_only_for_ascii_digit_strings(typed, expected):
+    # Act
+    result = textnorm.chart_no(typed)
+
+    # Assert
+    assert result == expected
+
+
+def test_chart_no_does_not_treat_fullwidth_digits_as_numbers():
+    # Arrange — 전각 숫자는 ASCII 숫자가 아니므로 그대로 둔다
+    fullwidth = "０１２３"
+
+    # Act
+    result = textnorm.chart_no(fullwidth)
+
+    # Assert
+    assert result == fullwidth

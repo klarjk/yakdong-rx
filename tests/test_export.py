@@ -820,7 +820,7 @@ def test_corrupted_compressed_data_is_rejected_and_leaves_folder_empty(tmp_path)
 
 def test_template_over_size_limit_is_rejected(tmp_path, monkeypatch):
     # Arrange
-    monkeypatch.setattr(export, "_MAX_TEMPLATE_BYTES", 1000)
+    monkeypatch.setattr(export.xlsxsafe, "MAX_UNCOMPRESSED_BYTES", 1000)
     out_dir, target = out_dir_and_target(tmp_path)
 
     # Act / Assert

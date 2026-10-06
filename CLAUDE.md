@@ -88,6 +88,12 @@ uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — YAKDONG_RX_H
 - **발행은 임시 파일에 완성한 뒤 덮지 않는 놓기(`export._place`)로만 쓴다.** 최종 이름에 직접 쓰지 않는다.
 - **설치기는 자료 폴더(`%LOCALAPPDATA%\yakdong-rx`)를 모른다.** 설치 스크립트(`.iss`)에 `[UninstallDelete]`·
   `[InstallDelete]`·`[Dirs]` 절을 두지 않고 `{localappdata}`·`{userappdata}`를 쓰지 않는다. Inno `AppId`와 단일 실행 뮤텍스 이름은 바꾸지 않는다.
+- **차트번호는 `textnorm.chart_no` 한 곳을 지난다.** 숫자로만 된 번호는 앞의 0을 뺀 값이 정본이다(ADR-003). 다른 자리에서
+  `lstrip("0")`·`int()` 왕복을 하지 않는다. 칸의 타입 선언 공백과 타입 검사 CHECK는 그대로 둔다.
+- **가져오기는 계산하지 않는다.** 파일 값을 그대로 `prescriptions.insert_imported`로 넣는다. 화면 저장(`save`)에 파일 값·그램을
+  받는 입력을 더하지 않는다.
+- **남이 만든 xlsx는 `xlsxsafe.read_entries`를 먼저 지나고, 그 바이트를 `BytesIO`로 openpyxl에 넘긴다.** `read_only=True`로 열지 않고(병합 범위가 사라진다) 저장도 하지 않는다.
+- **가져올 파일의 경로는 화면으로 돌려주지 않는다.** 다리·드롭 처리기가 서버의 가져오기 목록에 넣고 화면은 번호만 본다.
 
 ## 윈도우·맥 분기
 

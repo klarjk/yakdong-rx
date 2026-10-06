@@ -19,7 +19,7 @@
 창 닫은 뒤(6단계)는 감싸지 않는다.
 
 **토큰은 창 다리(``js_api``)로만 건넨다.** 디스크·명령행·환경 변수에 쓰지 않는다. 다리 객체는
-공개 메서드 셋(``get_token``·``set_dirty``·``choose_folder``)만 갖는다 —
+공개 메서드 넷(``get_token``·``set_dirty``·``choose_folder``·``choose_import``)만 갖는다 —
 pywebview는 다리의 공개 속성에 달린 객체의
 메서드까지 노출하므로, 창·서버 참조는 밑줄 속성의 닫힌 함수 안에만 둔다.
 """
@@ -420,16 +420,17 @@ def is_own_origin(url: str | None, origin: str) -> bool:
 
 
 class Bridge:
-    """창 안 스크립트에 노출되는 다리. **공개 메서드는 셋뿐이다.**
+    """창 안 스크립트에 노출되는 다리. **공개 메서드는 넷뿐이다.**
 
     창·서버 참조를 공개 속성으로 두지 않는다 — 밑줄 속성은 pywebview가 노출하지 않는다.
     """
 
     def __init__(self, get_token: Callable[[], str], set_dirty: Callable[[bool], None],
-                 choose_folder: Callable[[], str]) -> None:
+                 choose_folder: Callable[[], str], choose_import: Callable[[str], dict]) -> None:
         self._get_token = get_token
         self._set_dirty = set_dirty
         self._choose_folder = choose_folder
+        self._choose_import = choose_import
 
     def get_token(self) -> str:
         return self._get_token()
@@ -440,15 +441,37 @@ class Bridge:
     def choose_folder(self) -> str:
         return self._choose_folder()
 
+    def choose_import(self, kind: str) -> dict:
+        return self._choose_import(kind)
+
+
+#: 다리 ``choose_import``가 받는 값(ADR-003 3-2). 이 밖의 값이면 아무 창도 열지 않는다.
+IMPORT_KINDS = ("sample", "files", "folder")
+
+
+def _add_import_paths(kind: str, paths: list[Path]) -> int:
+    """고른 경로를 서버의 가져오기 목록에 넣고 넣은 개수를 돌려준다. 샘플은 첫 경로 하나다."""
+    from yakdong_rx import importing
+
+    if kind == "sample":
+        importing.SESSION.set_sample_path(paths[0])
+        return 1
+    return importing.SESSION.add_paths(importing.expand_paths(paths))
+
 
 def make_bridge(token: str, origin: str, current_url: Callable[[], str | None],
                 set_confirm_close: Callable[[bool], None],
-                pick_folder: Callable[[], str | None] = lambda: None) -> Bridge:
+                pick_folder: Callable[[], str | None] = lambda: None,
+                pick_import: Callable[[str], list[str] | None] = lambda kind: None) -> Bridge:
     """다리를 만든다. 토큰과 폴더 고르기는 창이 자기 서버 출처에 있을 때만 내준다(아니면 빈 문자열).
 
     폴더 고르기는 인자를 받지 않는다 — 화면이 보낸 경로로 창을 열지 않는다. 고른 경로는 칸에
     채워질 뿐이고 저장 때 서버 검증을 지난다.
+
+    가져오기 고르기는 열거값 하나만 받고, 고른 경로를 화면에 돌려주지 않고 가져오기 목록에 넣은 뒤
+    개수만 돌려준다(``{"added": n, "error": ""}``). 목록 상한을 넘으면 ``error``에 안내 문장이 실린다.
     """
+    from yakdong_rx import importing
 
     def get_token() -> str:
         return token if is_own_origin(current_url(), origin) else ""
@@ -458,7 +481,56 @@ def make_bridge(token: str, origin: str, current_url: Callable[[], str | None],
             return ""
         return pick_folder() or ""
 
-    return Bridge(get_token, set_confirm_close, choose_folder)
+    def choose_import(kind: str) -> dict:
+        try:
+            if not is_own_origin(current_url(), origin):
+                return {"added": 0, "error": "origin"}
+            if kind not in IMPORT_KINDS:
+                return {"added": 0, "error": "unknown"}
+            chosen = pick_import(kind)
+            if not chosen:
+                return {"added": 0, "error": ""}
+            return {"added": _add_import_paths(kind, [Path(p) for p in chosen]), "error": ""}
+        except importing.SourceLimit as exc:
+            return {"added": 0, "error": str(exc)}
+        except Exception as exc:
+            logger.warning("가져오기 다리 실패 (reason=%s)", type(exc).__name__)
+            return {"added": 0, "error": "failed"}
+
+    return Bridge(get_token, set_confirm_close, choose_folder, choose_import)
+
+
+#: 드롭 뒤 화면에 내는 사건. **고정 문자열이다** — 경로·파일 이름을 싣지 않는다(ADR-003 3-2).
+IMPORT_SOURCES_EVENT_JS = "window.dispatchEvent(new Event('yakdong:import-sources'))"
+
+
+def dropped_paths(event: dict) -> list[Path]:
+    """pywebview ``drop`` 사건에서 놓은 파일·폴더의 실제 경로(``pywebviewFullPath``)를 꺼낸다."""
+    files = (event.get("dataTransfer") or {}).get("files") or []
+    return [Path(f["pywebviewFullPath"]) for f in files if isinstance(f, dict) and f.get("pywebviewFullPath")]
+
+
+def make_drop_handler(origin: str, current_url: Callable[[], str | None],
+                      notify: Callable[[], None]) -> Callable[[dict], None]:
+    """드롭 처리기. 창이 자기 출처일 때만 놓은 경로를 가져오기 목록에 넣고 화면에 알린다.
+
+    pywebview는 처리기 예외를 traceback째 남기므로 본문 전체를 감싸 종류만 남긴다. 목록 상한을
+    넘은 드롭은 아무것도 넣지 않고 알리지도 않는다.
+    """
+
+    def on_drop(event: dict) -> None:
+        try:
+            if not is_own_origin(current_url(), origin):
+                return
+            paths = dropped_paths(event)
+            if not paths:
+                return
+            _add_import_paths("files", paths)
+            notify()
+        except Exception as exc:
+            logger.warning("가져오기 드롭 실패 (reason=%s)", type(exc).__name__)
+
+    return on_drop
 
 
 # ── 서버 ─────────────────────────────────────────────────────────────────────
@@ -583,7 +655,22 @@ def main() -> int:
             chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
             return chosen[0] if chosen else None
 
-        bridge = make_bridge(token, origin, lambda: window.get_current_url(), set_confirm_close, pick_folder)
+        def pick_import(kind: str) -> list[str] | None:
+            if kind == "folder":
+                chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
+            else:
+                chosen = window.create_file_dialog(
+                    webview.FileDialog.OPEN,
+                    allow_multiple=kind == "files",
+                    file_types=("엑셀 파일 (*.xlsx)",),
+                )
+            return list(chosen) if chosen else None
+
+        def current_url() -> str | None:
+            return window.get_current_url()
+
+        bridge = make_bridge(token, origin, current_url, set_confirm_close, pick_folder, pick_import)
+        on_drop = make_drop_handler(origin, current_url, lambda: window.evaluate_js(IMPORT_SOURCES_EVENT_JS))
         try:
             screens = [(s.x, s.y, s.width, s.height) for s in webview.screens]
         except Exception:
@@ -621,6 +708,17 @@ def main() -> int:
             return True
 
         window.events.initialized += on_initialized
+
+        def on_loaded() -> None:
+            # 쪽을 새로 읽을 때마다 pywebview가 DOM 처리기를 비우므로 그때마다 다시 단다.
+            from webview.dom import DOMEventHandler
+
+            try:
+                window.dom.document.events.drop += DOMEventHandler(on_drop, prevent_default=True, stop_propagation=True)
+            except Exception as exc:
+                logger.warning("가져오기 드롭 처리기 등록 실패 (reason=%s)", type(exc).__name__)
+
+        window.events.loaded += on_loaded
 
         def on_moved(x: int, y: int) -> None:
             track_move(geometry, x, y)

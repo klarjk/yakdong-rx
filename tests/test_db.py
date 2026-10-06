@@ -20,6 +20,7 @@ _TABLES = {
     "user_formula_item",
     "app_setting",
     "medicine_kind",
+    "import_template",
 }
 
 
@@ -58,7 +59,7 @@ def _add_prescription(conn: sqlite3.Connection, patient_id: int, **overrides) ->
 # ── 스키마: 정상 경로 ────────────────────────────────────────────────────────
 
 
-def test_schema_creates_eleven_tables(conn):
+def test_schema_creates_twelve_tables(conn):
     assert _table_names(conn) == _TABLES
 
 
@@ -359,11 +360,13 @@ def test_open_or_die_refuses_when_no_migration_path_reaches_current_version(db_f
 
 
 def _make_v1(path: Path) -> None:
-    """001-N19로 깔린 v1 DB의 모양 — v2의 `name_format` 칸이 없다."""
+    """001-N19로 깔린 v1 DB의 모양 — v2의 `name_format` 칸과 v3의 칸·표가 없다."""
     db.open_or_die(path)
     with db.connect(path) as conn:
         conn.execute("UPDATE app_setting SET don_to_gram = 3.75")
         conn.execute("ALTER TABLE app_setting DROP COLUMN name_format")
+        conn.execute("ALTER TABLE prescription DROP COLUMN import_batch")
+        conn.execute("DROP TABLE import_template")
         conn.execute("PRAGMA user_version = 1")
         conn.commit()
 
@@ -381,7 +384,7 @@ def test_v1_database_is_migrated_to_v2_with_the_default_name_format(
     assert result.migrated_from == 1
     assert result.backup_path is not None and result.backup_path.exists()
     with db.connect(db_file) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
         row = conn.execute("SELECT don_to_gram, name_format FROM app_setting").fetchone()
     assert row["don_to_gram"] == 3.75
     with db.connect(db_file.with_name("fresh.db")) as fresh:
@@ -503,3 +506,144 @@ def test_apply_migrations_runs_steps_in_order(conn, monkeypatch: pytest.MonkeyPa
     # Assert
     assert order == [1]
     assert reached == db.SCHEMA_VERSION
+
+
+# ── v2 → v3: 차트번호 앞 0 정리 · import_batch · import_template ──────────────
+
+
+def _make_v2(path: Path) -> None:
+    """v2 DB의 모양 — v3의 `import_batch` 칸과 `import_template` 표가 없다."""
+    db.open_or_die(path)
+    with db.connect(path) as conn:
+        conn.execute("ALTER TABLE prescription DROP COLUMN import_batch")
+        conn.execute("DROP TABLE import_template")
+        conn.execute("PRAGMA user_version = 2")
+        conn.commit()
+
+
+def _raw_patient(path: Path, chart_no: str, name: str = "홍길동") -> int:
+    with db.connect(path) as conn:
+        patient_id = _add_patient(conn, chart_no, name)
+        conn.commit()
+    return patient_id
+
+
+def _raw_prescription(path: Path, patient_id: int, patient_no: str) -> int:
+    with db.connect(path) as conn:
+        pres_id = _add_prescription(conn, patient_id, patient_no=patient_no)
+        conn.execute(
+            "INSERT INTO prescription_history "
+            "(prescription_id, revision, schema_version, snapshot_json, saved_at) "
+            "VALUES (?, 1, 1, ?, '2026-09-02T09:00:00')",
+            (pres_id, f'{{"patient_no": "{patient_no}"}}'),
+        )
+        conn.commit()
+    return pres_id
+
+
+def test_v3_migration_strips_leading_zero_of_a_lone_patient_and_its_prescriptions(
+    db_file: Path, backup_root: Path
+):
+    # Arrange
+    _make_v2(db_file)
+    patient_id = _raw_patient(db_file, "0123")
+    pres_id = _raw_prescription(db_file, patient_id, "0123")
+
+    # Act
+    result = db.open_or_die(db_file)
+
+    # Assert — 환자·처방 행은 고치고, 발행 당시 스냅샷(이력)은 그대로 둔다.
+    assert result.migrated_from == 2
+    with db.connect(db_file) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert conn.execute("SELECT chart_no FROM patient").fetchone()[0] == "123"
+        assert (
+            conn.execute("SELECT patient_no FROM prescription WHERE id = ?", (pres_id,)).fetchone()[0]
+            == "123"
+        )
+        snapshot = conn.execute("SELECT snapshot_json FROM prescription_history").fetchone()[0]
+    assert snapshot == '{"patient_no": "0123"}'
+
+
+def test_v3_migration_leaves_both_rows_untouched_when_a_group_collides(
+    db_file: Path, backup_root: Path
+):
+    # Arrange — 정규화하면 같은 번호가 되는 두 환자
+    _make_v2(db_file)
+    zero = _raw_patient(db_file, "0123", "홍길동")
+    plain = _raw_patient(db_file, "123", "김철수")
+    zero_rx = _raw_prescription(db_file, zero, "0123")
+
+    # Act
+    db.open_or_die(db_file)
+
+    # Assert — 합치지 않고 둘 다 그대로 남긴다(정리 대기).
+    with db.connect(db_file) as conn:
+        stored = {r["id"]: r["chart_no"] for r in conn.execute("SELECT id, chart_no FROM patient")}
+        rx_no = conn.execute(
+            "SELECT patient_no FROM prescription WHERE id = ?", (zero_rx,)
+        ).fetchone()[0]
+    assert stored == {zero: "0123", plain: "123"}
+    assert rx_no == "0123"
+
+
+def test_v3_migration_keeps_two_zero_padded_variants_and_blocks_registering_that_number(
+    db_file: Path, backup_root: Path
+):
+    # Arrange — 정상 행 없이 앞 0만 다른 두 환자
+    from yakdong_rx import patients
+
+    _make_v2(db_file)
+    _raw_patient(db_file, "0123", "홍길동")
+    _raw_patient(db_file, "00123", "김철수")
+
+    # Act
+    db.open_or_die(db_file)
+
+    # Assert
+    with db.connect(db_file) as conn:
+        stored = sorted(r["chart_no"] for r in conn.execute("SELECT chart_no FROM patient"))
+        assert stored == ["00123", "0123"]
+        with pytest.raises(patients.PatientRejected) as raised:
+            patients.register(conn, "123", "박영희")
+        assert str(raised.value) == patients.PENDING_CONFLICT_MESSAGE
+        assert conn.execute("SELECT COUNT(*) FROM patient").fetchone()[0] == 2
+
+
+def test_v3_migration_adds_import_batch_column_and_import_template_table(
+    db_file: Path, backup_root: Path
+):
+    # Arrange
+    _make_v2(db_file)
+
+    # Act
+    db.open_or_die(db_file)
+
+    # Assert
+    with db.connect(db_file) as conn:
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(prescription)")}
+        assert "import_batch" in columns
+        assert _table_names(conn) == _TABLES
+
+
+def test_v3_migration_runs_after_the_migration_backup_is_taken(
+    db_file: Path, backup_root: Path, monkeypatch: pytest.MonkeyPatch
+):
+    # Arrange — 실제 v2·v3 단계를 쓰되 v3만 감싸 적용 시점의 백업 개수를 기록한다.
+    _make_v2(db_file)
+    seen: list[int] = []
+
+    def wrapped(conn):
+        seen.append(len(backup.list_backups(backup_root, backup.MIGRATION_LABEL)))
+        db._v3_import(conn)
+
+    monkeypatch.setattr(
+        db, "MIGRATIONS", (db.Migration(2, db._v2_name_format), db.Migration(3, wrapped))
+    )
+
+    # Act
+    result = db.open_or_die(db_file)
+
+    # Assert
+    assert seen == [1]
+    assert result.backup_path is not None and result.backup_path.exists()

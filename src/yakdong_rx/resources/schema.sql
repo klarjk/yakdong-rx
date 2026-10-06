@@ -1,6 +1,7 @@
--- yakdong-rx 스키마 v2 (공개 배포판). v1 → v2는 `app_setting.name_format` 한 칸이다.
+-- yakdong-rx 스키마 v3 (공개 배포판). v1 → v2는 `app_setting.name_format` 한 칸이다.
+-- v2 → v3은 차트번호 앞 0 정리 · `prescription.import_batch` · `import_template` 표다(ADR-003 §2).
 --
--- 테이블 11개다. 새 DB는 이 파일 하나로 **완전한 모양을 한 번에** 만든다 —
+-- 테이블 12개다. 새 DB는 이 파일 하나로 **완전한 모양을 한 번에** 만든다 —
 -- 컬럼을 나중에 붙이는 `ALTER TABLE` 목록이 없다. 이미 쓰던 사용자의 DB에 컬럼이
 -- 늘어나는 경우는 `db.MIGRATIONS`가 맡고, 이 파일은 그때도 손대지 않는다.
 --
@@ -18,7 +19,9 @@ PRAGMA foreign_keys = ON;
 -- 매달려 있어 물리 삭제는 애초에 불가능하다.
 CREATE TABLE IF NOT EXISTS patient (
     id         INTEGER PRIMARY KEY,
-    -- **앞의 0이 의미를 갖는다.** `0123`과 `123`은 다른 차트번호다.
+    -- **숫자로만 된 번호는 앞의 0을 뺀 값이 정본이다.** `0123`과 `123`은 같은 차트번호이고,
+    -- 앞 0 제거는 `textnorm.chart_no` 한 곳에서만 한다(ADR-003 §1). 정리(v3) 때 같은 번호가 된
+    -- 환자는 합치지 않아 앞 0이 남은 행이 있을 수 있다(정리 대기).
     --
     -- ⚠ **타입 이름을 일부러 적지 않았다. `TEXT`를 도로 붙이면 아래 CHECK가 죽는다.**
     -- 선언 타입에 `TEXT`가 들어가면 그 컬럼은 TEXT 친화성을 갖고, SQLite는 CHECK를
@@ -28,8 +31,8 @@ CREATE TABLE IF NOT EXISTS patient (
     -- 바인딩하는 경로를 그 자리에서 실패시킨다.
     --
     -- 이 CHECK가 **못 막는 것**도 적어 둔다: 문자열인 채로 앞의 0이 벗겨지는 경로
-    -- (`str(int(v))`·`lstrip("0")`)는 결과가 TEXT라 그대로 통과한다. 앞의 0을 실제로
-    -- 지키는 것은 "정규화 함수에 앞의 0을 벗기는 단계를 넣지 않는다"는 계약이다.
+    -- (`str(int(v))`·`lstrip("0")`)는 결과가 TEXT라 그대로 통과한다. 그 벗기기가
+    -- `textnorm.chart_no` 밖에서 일어나지 않게 지키는 것은 코드의 계약이다.
     chart_no   NOT NULL UNIQUE CHECK(typeof(chart_no) = 'text'),
     name       TEXT NOT NULL,
     created_at TEXT,   -- ISO8601
@@ -89,7 +92,18 @@ CREATE TABLE IF NOT EXISTS prescription (
     revision        INTEGER NOT NULL DEFAULT 1,   -- 재저장마다 +1
     created_at      TEXT,              -- ISO8601
     updated_at      TEXT,              -- ISO8601
-    deleted_at      TEXT               -- 묘비. NULL=살아있음
+    deleted_at      TEXT,              -- 묘비. NULL=살아있음
+    -- 가져온 묶음 번호(v3). NULL = 앱에서 쓴 처방. 출처와 묶음을 이 칸 하나가 함께 말한다(ADR-003 §2).
+    -- 재저장 UPDATE의 칸 목록에 없어 다시 저장해도 남는다.
+    import_batch    TEXT
+);
+
+-- 샘플 템플릿(v3). **한 행만 존재한다**(갈아 끼움). 행이 없으면 템플릿 없음.
+-- 본문은 칸 좌표와 이름표 글자뿐이다 — 샘플의 환자 정보 칸을 담지 않는다(ADR-003 §5-1).
+CREATE TABLE IF NOT EXISTS import_template (
+    id       INTEGER PRIMARY KEY CHECK(id = 1),
+    body     TEXT NOT NULL,   -- JSON(판 번호 있음)
+    saved_at TEXT NOT NULL    -- ISO8601
 );
 
 -- 삭제·복구 조작 이력 (append-only).
@@ -253,4 +267,4 @@ CREATE INDEX IF NOT EXISTS idx_user_formula_item     ON user_formula_item(formul
 INSERT OR IGNORE INTO app_setting (id) VALUES (1);
 INSERT OR IGNORE INTO medicine_kind (slot) VALUES (1), (2), (3), (4), (5);
 
-PRAGMA user_version = 2;
+PRAGMA user_version = 3;
