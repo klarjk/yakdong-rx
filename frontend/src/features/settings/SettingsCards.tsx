@@ -27,7 +27,7 @@ export function KindsCard({
     <Card title="약종" className="self-start">
       <p className="m-0 mb-4 text-small text-muted">
         약종을 고르면 첩수·용량·포수가 이 값으로 채워집니다. 약재 목록은 바뀌지 않습니다. 이름을 비운 칸은
-        처방전에 나오지 않습니다. 「지우기」는 그 칸을 통째로 비우고, 저장해야 반영됩니다.
+        처방전에 나오지 않습니다. 줄 끝의 ✕는 그 칸을 통째로 비우고, 저장해야 반영됩니다.
       </p>
       {errors.kinds ? <p className="m-0 mb-3 text-small font-bold text-danger">{errors.kinds}</p> : null}
       <div className="flex flex-col gap-4">
@@ -70,8 +70,9 @@ export function KindsCard({
                 })}
                 {/* 지우기는 이 칸만 처음 상태로 비운다 — 칸 번호는 당기지 않는다(저장된 처방이 번호로 약종을 가리킨다). 저장해야 반영된다. */}
                 <div className="flex shrink-0 flex-col gap-1.5">
-                  <span className="text-caption text-muted" aria-hidden="true">
-                    지우기
+                  {/* 머리글 자리만 비워 둔다 — ✕가 옆 입력칸과 같은 높이에 선다. */}
+                  <span className="text-caption" aria-hidden="true">
+                    &nbsp;
                   </span>
                   <div className="flex h-11.5 items-center">
                     <Button
