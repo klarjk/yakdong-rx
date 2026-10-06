@@ -24,7 +24,8 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
   await dialog.getByRole("button", { name: "찾기" }).click();
   await expect(dialog.getByText("없는 차트번호입니다.")).toBeVisible();
   await dialog.getByRole("button", { name: "새로 등록" }).click();
-  await expect(page.getByText("차트번호 0001")).toBeVisible();
+  // 앞의 0은 빠진 값으로 등록된다(ADR-003 §1)
+  await expect(page.getByText("차트번호 1", { exact: true })).toBeVisible();
 
   // 약재와 세 칸 — 같은 약재 두 줄은 저장 때 경고 확인을 부른다
   await page.getByLabel("첩수").fill("2");

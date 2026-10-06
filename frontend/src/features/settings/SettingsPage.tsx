@@ -5,6 +5,7 @@
 // 서버가 만든다.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 
 import { api } from "@/api/client";
 import { Button, Notice, type NoticeTone } from "@/components/ui";
@@ -17,7 +18,7 @@ import {
   type SettingsForm,
   type SettingsOut,
 } from "./form";
-import { DataCard, KindsCard, LiquidCard, PrintCard } from "./SettingsCards";
+import { DataCard, ImportCard, KindsCard, LiquidCard, PrintCard } from "./SettingsCards";
 
 /** 파일 이름 예시를 묻기 전에 기다리는 시간(ms) — 칠 때마다 묻지 않는다. */
 const PREVIEW_DELAY = 250;
@@ -66,6 +67,7 @@ function Title({ action }: { action?: ReactNode }) {
 
 function SettingsEditor({ initial }: { initial: SettingsOut }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [saved, setSaved] = useState(initial);
   const [form, setForm] = useState<SettingsForm>(() => toForm(initial));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -143,6 +145,7 @@ function SettingsEditor({ initial }: { initial: SettingsOut }) {
             nameExample={nameExample}
           />
           <DataCard form={form} errors={errors} update={update} boot={saved.boot} />
+          <ImportCard onOpen={() => void navigate("/settings/import")} />
         </div>
       </div>
     </>

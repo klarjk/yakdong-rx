@@ -361,6 +361,23 @@ export function DataCard({
   );
 }
 
+/** 엑셀 처방전 가져오기 진입(ADR-003 §10). 설정 값이 아니라 저장 단추와 무관하다. */
+export function ImportCard({ onOpen }: { onOpen: () => void }) {
+  return (
+    <Card title="엑셀 처방전 가져오기">
+      <div className="flex flex-col items-start gap-3">
+        <p className="m-0 text-small text-muted">
+          처방마다 엑셀 파일 하나로 보관하던 옛 처방을 이 앱으로 옮깁니다. 샘플 처방전 한 장으로 칸 위치를 맞춘 뒤
+          폴더째 가져옵니다.
+        </p>
+        <Button variant="outline" onClick={onOpen}>
+          가져오기 시작
+        </Button>
+      </div>
+    </Card>
+  );
+}
+
 function ReadOnly({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
     <div className="flex flex-col gap-1">

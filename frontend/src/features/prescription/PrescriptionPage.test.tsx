@@ -91,7 +91,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderPage() {
+async function renderPage(entry = "/") {
   // 편집 상태는 모듈 변수에 보관된다 — 테스트마다 모듈을 새로 읽어 앞 테스트의 편집을 버린다.
   // 세션 문맥도 같은 모듈 판에서 가져와야 화면이 그 문맥을 찾는다.
   vi.resetModules();
@@ -101,7 +101,7 @@ async function renderPage() {
   render(
     <QueryClientProvider client={client}>
       <SessionProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[entry]}>
           <PrescriptionPage />
         </MemoryRouter>
       </SessionProvider>
@@ -142,6 +142,54 @@ describe("총물량 자동 → 직접 입력", () => {
     expect(await screen.findByLabelText("총물량 첫 줄 cc")).toHaveValue("정확25.375");
     expect(screen.getByLabelText("총물량 둘째 줄 cc")).toHaveValue("정확2-25.125");
     await waitFor(() => expect(previewCalls()).toBeGreaterThan(before));
+  });
+});
+
+describe("엑셀에서 가져온 처방 경고 띠", () => {
+  /** `?id=5`로 저장된 처방을 연다 — 열기 응답의 imported_original만 시험마다 다르다. */
+  function serveOpened(importedOriginal: boolean) {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (request: Request) => {
+      if (new URL(request.url).pathname === "/api/prescription/5") {
+        return json({
+          id: 5,
+          revision: 1,
+          deleted: false,
+          patient: { id: 1, chart_no: "0001", name: "홍길동" },
+          patient_no: "0001",
+          patient_name: "홍길동",
+          name_changed: false,
+          draft: { ...NEW_DRAFT, formula_name: "가미소요산" },
+          imported_original: importedOriginal,
+        });
+      }
+      return base(request);
+    });
+  }
+
+  it("열기 응답의 imported_original이 true면 띠를 보인다", async () => {
+    serveOpened(true);
+
+    await renderPage("/?id=5");
+
+    // 처방이 열린 뒤(환자 줄이 채워진 뒤)의 띠다.
+    expect(await screen.findByText("차트번호 0001")).toBeInTheDocument();
+    expect(screen.getByText(/엑셀에서 가져온 처방입니다/)).toBeInTheDocument();
+  });
+
+  it("false면 띠가 없다", async () => {
+    serveOpened(false);
+
+    await renderPage("/?id=5");
+
+    expect(await screen.findByText("차트번호 0001")).toBeInTheDocument();
+    expect(screen.queryByText(/엑셀에서 가져온 처방입니다/)).not.toBeInTheDocument();
+  });
+
+  it("새 처방에는 띠가 없다", async () => {
+    await renderPage();
+
+    expect(screen.queryByText(/엑셀에서 가져온 처방입니다/)).not.toBeInTheDocument();
   });
 });
 

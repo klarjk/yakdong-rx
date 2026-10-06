@@ -9,17 +9,17 @@ test("환자를 등록·찾기·고치고 그 환자의 새 처방을 연다", a
   await page.goto("/#/patients");
   await expect(page.getByRole("heading", { name: "환자" })).toBeVisible();
 
-  // 등록 — 차트번호는 글자다. 앞의 0이 살아남는다(ADR-001 §2-2)
+  // 등록 — 숫자로만 된 차트번호는 앞의 0을 뺀 값이 정본이다(ADR-003 §1)
   await page.getByRole("button", { name: "새 환자 등록" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("차트번호").fill("0123");
   await dialog.getByLabel("이름").fill("홍길동");
   await dialog.getByRole("button", { name: "등록" }).click();
-  await expect(page.getByText("등록했습니다 — 0123 홍길동")).toBeVisible();
+  await expect(page.getByText("등록했습니다 — 123 홍길동")).toBeVisible();
 
-  // 같은 차트번호는 거절되고 대화상자가 열린 채 칸 아래에 사유가 붙는다
+  // 앞의 0만 다른 번호는 같은 번호로 거절되고 대화상자가 열린 채 칸 아래에 사유가 붙는다
   await page.getByRole("button", { name: "새 환자 등록" }).click();
-  await dialog.getByLabel("차트번호").fill("0123");
+  await dialog.getByLabel("차트번호").fill("123");
   await dialog.getByLabel("이름").fill("김철수");
   await dialog.getByRole("button", { name: "등록" }).click();
   await expect(dialog.getByText("이미 등록된 차트번호입니다.")).toBeVisible();
@@ -28,29 +28,29 @@ test("환자를 등록·찾기·고치고 그 환자의 새 처방을 연다", a
 
   // 동명이인 — 둘 다 보이고 아무것도 자동으로 고르지 않는다
   await page.getByRole("button", { name: "새 환자 등록" }).click();
-  await dialog.getByLabel("차트번호").fill("123");
+  await dialog.getByLabel("차트번호").fill("456");
   await dialog.getByLabel("이름").fill("홍길동");
   await dialog.getByRole("button", { name: "등록" }).click();
-  await expect(page.getByText("등록했습니다 — 123 홍길동")).toBeVisible();
+  await expect(page.getByText("등록했습니다 — 456 홍길동")).toBeVisible();
 
   const search = page.getByRole("searchbox", { name: "환자 찾기" });
   await search.fill("홍길동");
   const rows = page.getByRole("row").filter({ hasText: "홍길동" });
   await expect(rows).toHaveCount(2);
-  await expect(rows.filter({ hasText: "0123" })).toHaveCount(1);
+  await expect(rows.filter({ hasText: "123" })).toHaveCount(1);
 
   // 고치기 — 이름만 바꾼다
-  await page.getByRole("button", { name: "0123 홍길동 고치기" }).click();
-  await expect(dialog.getByLabel("차트번호")).toHaveValue("0123");
+  await page.getByRole("button", { name: "123 홍길동 고치기" }).click();
+  await expect(dialog.getByLabel("차트번호")).toHaveValue("123");
   await dialog.getByLabel("이름").fill("홍길순");
   await dialog.getByRole("button", { name: "고치기" }).click();
-  await expect(page.getByText("고쳤습니다 — 0123 홍길순")).toBeVisible();
+  await expect(page.getByText("고쳤습니다 — 123 홍길순")).toBeVisible();
 
-  // 처방 쓰기 — 처방전 화면이 그 환자로 열린다
+  // 처방 쓰기 — 앞의 0을 붙여 찾아도 같은 환자다. 처방전 화면이 그 환자로 열린다
   await search.fill("0123");
-  await page.getByRole("button", { name: "0123 홍길순 처방 쓰기" }).click();
+  await page.getByRole("button", { name: "123 홍길순 처방 쓰기" }).click();
   // 처방전 화면은 환자를 연 뒤 주소의 환자 번호를 지운다 — 주소가 아니라 화면으로 확인한다
   await expect(page).toHaveURL(/#\/prescription/);
-  await expect(page.getByText("차트번호 0123")).toBeVisible();
+  await expect(page.getByText("차트번호 123")).toBeVisible();
   await expect(page.getByText("홍길순", { exact: true })).toBeVisible();
 });

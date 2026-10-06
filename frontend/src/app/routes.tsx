@@ -1,6 +1,7 @@
 // 화면 경로표 — 해시 라우터(ADR-002 2-5). 001-N18 단독 소유, 이후 아무도 고치지 않는다.
 // 서버는 `/` 하나만 안다. 각 경로는 화면 폴더의 진입 파일을 지연 불러오기로 가리킨다 —
 // 노드는 자기 진입 파일 안만 고치고, 파일 이름과 기본 내보내기를 바꾸지 않는다.
+// 예외: `/settings/import` 한 줄은 002-N5가 더했다(ADR-003 §10이 허락).
 import { lazy } from "react";
 import { createHashRouter, Navigate } from "react-router";
 
@@ -10,6 +11,7 @@ const PrescriptionPage = lazy(() => import("@/features/prescription/Prescription
 const DeletedPage = lazy(() => import("@/features/prescription/DeletedPage"));
 const PatientsPage = lazy(() => import("@/features/patients/PatientsPage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
+const ImportPage = lazy(() => import("@/features/import/ImportPage"));
 
 export const routes = [
   {
@@ -20,6 +22,7 @@ export const routes = [
       { path: "/prescription/deleted", element: <DeletedPage /> },
       { path: "/patients", element: <PatientsPage /> },
       { path: "/settings", element: <SettingsPage /> },
+      { path: "/settings/import", element: <ImportPage /> },
       { path: "*", element: <Navigate to="/prescription" replace /> },
     ],
   },

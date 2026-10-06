@@ -1,6 +1,6 @@
 // 환자 화면 — 목록·찾기·처방 쓰기 이동·등록·고치기. 서버는 fetch 흉내로 대신한다.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,7 +60,18 @@ beforeEach(() => {
     }
     return json({ message: "없음" }, 404);
   });
-  vi.stubGlobal("fetch", fetchMock);
+  // 차트번호 충돌 띠의 조회는 따로 답한다 — 개별 시험의 흉내·호출 횟수 단언에 섞이지 않게.
+  vi.stubGlobal("fetch", (request: Request) =>
+    new URL(request.url).pathname === "/api/patients/chart-no-conflicts"
+      ? Promise.resolve(conflicts())
+      : fetchMock(request),
+  );
+});
+
+/** 충돌 띠 조회의 응답. 기본은 묶음 없음. */
+let conflicts: () => Response = () => json({ groups: [] });
+afterEach(() => {
+  conflicts = () => json({ groups: [] });
 });
 
 afterEach(() => {
@@ -333,6 +344,61 @@ describe("환자별 처방 목록", () => {
 
     expect(await screen.findByText("처방 목록을 읽지 못했습니다.")).toBeInTheDocument();
     expect(screen.queryByText("저장한 처방이 없습니다.")).not.toBeInTheDocument();
+  });
+});
+
+describe("차트번호 정리 띠", () => {
+  // 앞의 0을 정리하면 같은 번호가 되는 두 환자 — 서버가 묶음으로 알려 준다.
+  const GROUP = [
+    { id: 1, chart_no: "0001", name: "홍길동" },
+    { id: 3, chart_no: "001", name: "홍길순" },
+  ];
+
+  it("묶음이 있으면 띠와 환자마다의 고치기 단추를 보이고, 누르면 그 환자의 고치기 대화상자가 열린다", async () => {
+    const user = userEvent.setup();
+    conflicts = () => json({ groups: [GROUP] });
+    await renderPage();
+    await screen.findByText("0002");
+
+    expect(await screen.findByText(/같은 번호가 된 환자 1묶음/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "차트번호 정리 — 0001 홍길동 고치기" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "차트번호 정리 — 001 홍길순 고치기" }));
+
+    expect(await screen.findByLabelText("이름")).toHaveValue("홍길순");
+    expect(screen.getByLabelText("차트번호")).toHaveValue("001");
+    expect(screen.getByRole("button", { name: "고치기" })).toBeInTheDocument();
+  });
+
+  it("묶음이 둘이면 묶음 수를 보인다", async () => {
+    conflicts = () =>
+      json({
+        groups: [
+          GROUP,
+          [
+            { id: 4, chart_no: "0007", name: "김철수" },
+            { id: 5, chart_no: "07", name: "김영희" },
+          ],
+        ],
+      });
+    await renderPage();
+
+    expect(await screen.findByText(/같은 번호가 된 환자 2묶음/)).toBeInTheDocument();
+  });
+
+  it("묶음이 0이면 띠를 보이지 않는다", async () => {
+    const asked = vi.fn(() => json({ groups: [] }));
+    conflicts = asked;
+    await renderPage();
+    await screen.findByText("0001");
+
+    // 조회가 끝나고 응답이 반영될 때까지 기다린 뒤에 없음을 본다.
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+
+    expect(screen.queryByText(/같은 번호가 된 환자/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /차트번호 정리/ })).not.toBeInTheDocument();
   });
 });
 

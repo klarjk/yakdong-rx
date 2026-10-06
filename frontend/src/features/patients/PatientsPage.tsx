@@ -97,6 +97,13 @@ export default function PatientsPage() {
         </svg>
       </div>
 
+      <ConflictBand
+        onEdit={(patient) => {
+          setNotice(null);
+          setDialog({ kind: "edit", patient });
+        }}
+      />
+
       {notice ? <Notice tone="success" title={notice} /> : null}
       {isError ? <Notice tone="error" title="환자 목록을 읽지 못했습니다." /> : null}
 
@@ -184,5 +191,44 @@ export default function PatientsPage() {
         />
       ) : null}
     </section>
+  );
+}
+
+/**
+ * 앞의 0을 정리하다 같은 번호가 된 환자 묶음(ADR-003 1-4). 합치지 않았으므로 사람이 한쪽 차트번호를 고친다.
+ * 묶음이 없거나 읽지 못하면 띠를 보이지 않는다. 환자를 고치면 목록과 함께 다시 읽힌다(질의 열쇠 `patients`).
+ */
+function ConflictBand({ onEdit }: { onEdit: (patient: PatientRef) => void }) {
+  const { data } = useQuery({
+    queryKey: ["patients", "chart-no-conflicts"],
+    queryFn: async () => {
+      const { data } = await api.GET("/api/patients/chart-no-conflicts");
+      if (!data) throw new Error("conflicts");
+      return data;
+    },
+  });
+  if (!data || data.groups.length === 0) return null;
+  return (
+    <div role="alert" className="flex flex-col gap-2 rounded-field bg-manual-soft px-4 py-3 text-manual-ink">
+      <span className="text-body font-bold">
+        앞의 0을 정리하다 같은 번호가 된 환자 {data.groups.length}묶음 — 합치지 않았습니다. 한쪽 차트번호를 고쳐 주세요.
+      </span>
+      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+        {data.groups.map((group) => (
+          <li key={group.map((p) => p.id).join("-")} className="flex flex-wrap items-center gap-2">
+            {group.map((patient) => (
+              <Button
+                key={patient.id}
+                variant="round"
+                aria-label={`차트번호 정리 — ${patient.chart_no} ${patient.name} 고치기`}
+                onClick={() => onEdit(patient)}
+              >
+                <span className="tabular">{patient.chart_no}</span> {patient.name} · 고치기
+              </Button>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

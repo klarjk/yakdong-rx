@@ -1,11 +1,20 @@
 // pywebview 창 다리 — 화면이 토큰을 받는 유일한 길(ADR-002 4-3·4-5). 001-N18 소유.
-// 다리가 노출하는 메서드는 셋뿐이다: get_token · set_dirty · choose_folder.
+// 다리가 노출하는 메서드는 넷뿐이다: get_token · set_dirty · choose_folder · choose_import(ADR-003 3-5).
+// choose_import는 고른 경로를 화면에 돌려주지 않는다 — 서버의 가져오기 목록에 넣고 개수만 준다.
+
+/** 가져오기 고르기의 종류 — 샘플 하나 · 여러 파일 · 폴더. */
+export type ImportKind = "sample" | "files" | "folder";
+
+/** `error`: `""`(정상·취소) · `"origin"` · `"unknown"` · `"failed"` · 목록 상한 안내 문장. */
+export type ImportChosen = { added: number; error: string };
 
 type BridgeApi = {
   get_token: () => Promise<string>;
   set_dirty: (dirty: boolean) => Promise<void>;
   /** 폴더 고르기 창. 취소하면 빈 문자열. */
   choose_folder?: () => Promise<string>;
+  /** 가져올 파일 고르기 창. 경로 대신 넣은 개수를 돌려준다. */
+  choose_import?: (kind: ImportKind) => Promise<ImportChosen>;
 };
 
 declare global {
@@ -86,6 +95,21 @@ export async function chooseFolder(): Promise<string | null> {
   if (!choose) return null;
   const path = await choose();
   return path || null;
+}
+
+/**
+ * 가져오기 고르기 창·파이썬 드롭 처리기를 쓸 수 있는가. 거짓이면(다리 없는 개발 실행) 화면이 파일 입력과
+ * 드롭을 올리기로 받는다. 참이면 화면의 드롭은 올리지 않는다 — 파이썬 처리기와 두 번 넣지 않게(ADR-003 3-2).
+ */
+export function canChooseImport(): boolean {
+  return typeof window.pywebview?.api?.choose_import === "function";
+}
+
+/** 가져오기 고르기 창을 띄운다. 다리가 없으면 `null`. */
+export async function chooseImport(kind: ImportKind): Promise<ImportChosen | null> {
+  const choose = window.pywebview?.api?.choose_import;
+  if (!choose) return null;
+  return choose(kind);
 }
 
 /** 시험 전용 — 붙잡아 둔 토큰을 비운다. */

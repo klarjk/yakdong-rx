@@ -1,4 +1,4 @@
-// 앱 껍데기가 화면들에 나눠 주는 상태 — 기동 사실·편집 상태 표시·토큰 실패. 001-N18 소유.
+// 앱 껍데기가 화면들에 나눠 주는 상태 — 기동 사실·편집 상태 표시·토큰 실패·가져오기 진행 중. 001-N18 소유.
 //
 // - 기동 사실(`GET /api/common/boot`)은 껍데기가 한 번 읽는다. 새 DB 알림을 첫 화면에 보이는 것은
 //   처방전 화면(001-N7)이 `useBoot()`로 읽어서 한다.
@@ -24,6 +24,8 @@ type Session = {
   authFailed: boolean;
   editStatus: EditStatus;
   setEditStatus: (status: EditStatus) => void;
+  importing: boolean;
+  setImporting: (importing: boolean) => void;
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -31,9 +33,12 @@ const SessionContext = createContext<Session | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [authFailed, setAuthFailed] = useState(false);
   const [editStatus, setEditStatus] = useState<EditStatus>({ kind: "none" });
+  // 엑셀 가져오기가 도는 중(ADR-003 7-2). 창 닫기 확인은 이 자리 한 곳에서만 건다 — 가져오기 페이지가
+  // 다리를 직접 부르면 끝날 때 보관 중인 처방 편집의 닫기 확인까지 꺼 버린다.
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => onAuthFailure(() => setAuthFailed(true)), []);
-  useEffect(() => setDirty(editStatus.kind === "dirty"), [editStatus.kind]);
+  useEffect(() => setDirty(editStatus.kind === "dirty" || importing), [editStatus.kind, importing]);
 
   const bootQuery = useQuery({
     queryKey: ["common", "boot"],
@@ -47,8 +52,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   const value = useMemo<Session>(
-    () => ({ boot: bootQuery.data, authFailed, editStatus, setEditStatus }),
-    [bootQuery.data, authFailed, editStatus],
+    () => ({ boot: bootQuery.data, authFailed, editStatus, setEditStatus, importing, setImporting }),
+    [bootQuery.data, authFailed, editStatus, importing],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
@@ -67,6 +72,11 @@ export function useBoot(): BootInfo | undefined {
 export function useEditStatus(): { status: EditStatus; set: (status: EditStatus) => void } {
   const session = useSession();
   return { status: session.editStatus, set: session.setEditStatus };
+}
+
+/** 가져오기 진행 중 표시. 참인 동안 창을 닫으려 하면 확인을 묻는다. */
+export function useImporting(): (importing: boolean) => void {
+  return useSession().setImporting;
 }
 
 export function useAuthFailed(): boolean {

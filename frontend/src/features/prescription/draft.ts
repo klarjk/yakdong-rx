@@ -29,6 +29,8 @@ export type EditorState = {
   /** 저장된 처방을 열었을 때 그 행의 차트번호·이름(종이에 찍힌 사실). 새 처방이면 null. */
   recorded: { patient_no: string; patient_name: string; name_changed: boolean } | null;
   deleted: boolean;
+  /** 엑셀에서 가져온 뒤 한 번도 다시 저장하지 않은 처방(서버 판정, ADR-003 6-7). 경고 띠를 띄운다. */
+  importedOriginal: boolean;
   /** 이 화면에서 저장에 성공한 서버 시각(HH:MM). */
   savedAt: string | null;
   /** 저장 요청 뒤에 더 친 글자가 있어 서버값으로 다시 채우지 않았다. */
@@ -111,6 +113,7 @@ function opened(prescription: PrescriptionOut, revision: number): Partial<Editor
       name_changed: prescription.name_changed,
     },
     deleted: prescription.deleted,
+    importedOriginal: prescription.imported_original,
     changedAfterSave: false,
   };
 }
@@ -192,6 +195,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         patient: action.patient,
         recorded: null,
         deleted: false,
+        importedOriginal: false,
         savedAt: null,
         changedAfterSave: false,
       };
@@ -205,6 +209,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
           ...state,
           prescriptionId: action.prescription.id,
           patient: action.prescription.patient,
+          importedOriginal: action.prescription.imported_original,
           savedAt: action.savedAt,
           changedAfterSave: true,
         };
@@ -226,6 +231,7 @@ export function initialState(newDraft: DraftOut): EditorState {
     patient: null,
     recorded: null,
     deleted: false,
+    importedOriginal: false,
     savedAt: null,
     changedAfterSave: false,
   };

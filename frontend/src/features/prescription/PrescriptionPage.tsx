@@ -326,6 +326,15 @@ function Editor({ options }: { options: Options }) {
         </div>
       ) : null}
 
+      {/* 가져온 처방 경고 띠(ADR-003 6-7) — 막지 않고 알리기만 한다. 다시 저장하면 서버가 거짓으로 돌려준다. */}
+      {state.importedOriginal ? (
+        <div role="status" className="bg-manual-soft px-7 py-2.5 text-body text-manual-ink">
+          엑셀에서 가져온 처방입니다. 화면의 그램·약재총량은 지금 설정으로 다시 계산한 값이라 원본과 다를 수 있습니다.
+          저장된 값과 발행되는 값은 원본 파일 값이고, 다시 저장하면 계산한 값으로 바뀝니다(이전 값은 이력에 남습니다).
+          원본에 총물량이 없던 처방은 총물량을 넣어야 다시 저장할 수 있습니다.
+        </div>
+      ) : null}
+
       {/* 환자·처방 줄 */}
       <div className="flex items-end gap-4 border-b border-line-strong bg-surface px-7 py-3">
         {state.patient ? (
