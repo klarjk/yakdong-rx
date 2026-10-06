@@ -300,6 +300,7 @@ def test_preview_rejects_new_patient_name_too_long_like_commit_does(conn, templa
     assert (committed.status, committed.reason) == ("skipped", "invalid")
 
 
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="윈도우에는 FIFO가 없다")
 def test_path_to_fifo_is_skipped_without_blocking(conn, template, tmp_path):
     # 폴더 안의 링크·특수 파일이 FIFO를 가리키면 읽기가 영영 멎는다 — 열기 전에 일반 파일만 받는다.
     fifo = tmp_path / "a.xlsx"
