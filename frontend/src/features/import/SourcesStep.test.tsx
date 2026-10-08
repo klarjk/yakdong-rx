@@ -151,22 +151,27 @@ async function bodiesTo<T>(path: string): Promise<T[]> {
 }
 
 describe("미리보기", () => {
-  it("번호를 20개씩 나눠 보내고 첫 묶음만 restart를 켠다", async () => {
+  it("번호를 5개씩 나눠 보내고 첫 묶음만 restart를 켠다", async () => {
     const user = userEvent.setup();
-    serverSources = makeSources(45);
+    serverSources = makeSources(12);
     await renderStep();
-    await loadByUpload(user, 45);
+    await loadByUpload(user, 12);
 
     await user.click(screen.getByRole("button", { name: "미리보기" }));
 
     expect(await screen.findByText("미리보기를 마쳤습니다.")).toBeInTheDocument();
     const bodies = await bodiesTo<{ ids: number[]; restart: boolean }>("/api/import/check");
-    expect(bodies.map((b) => b.ids.length)).toEqual([20, 20, 5]);
+    expect(bodies.map((b) => b.ids.length)).toEqual([5, 5, 2]);
     expect(bodies.map((b) => b.restart)).toEqual([true, false, false]);
     // 번호는 빠짐·겹침 없이 순서대로 간다.
     expect(bodies.flatMap((b) => b.ids)).toEqual(serverSources.map((s) => s.id));
-    expect(screen.getByText(/가져올 수 있음/).textContent).toBe("가져올 수 있음 45");
-    expect(screen.getByRole("button", { name: "가져오기 (45개)" })).toBeEnabled();
+    expect(screen.getByText(/가져올 수 있음/).textContent).toBe("가져올 수 있음 12");
+    expect(screen.getByRole("button", { name: "가져오기 (12개)" })).toBeEnabled();
+    // 끝까지 돌면 진행 막대가 가득 차고 걸린 시간을 보인다.
+    const bar = screen.getByRole("progressbar", { name: "미리보기 진행" });
+    expect(bar).toHaveAttribute("aria-valuenow", "12");
+    expect(bar).toHaveAttribute("aria-valuemax", "12");
+    expect(screen.getByText(/^100% · 12 \/ 12개 · 걸린 시간/)).toBeInTheDocument();
   });
 
   it("건너뛴 파일은 사유별로 묶어 세고 파일 이름과 서버 문장을 보인다", async () => {
@@ -212,9 +217,9 @@ describe("미리보기", () => {
     expect(screen.getByRole("button", { name: /^가져오기/ })).toBeDisabled();
   });
 
-  it("묶음 하나가 실패하면 거기서 멈추고 사유를 보이며 가져오기는 막힌다", async () => {
+  it("묶음 하나가 실패하면 거기서 멈추고 사유를 보이며 확인한 파일만 가져오기를 연다", async () => {
     const user = userEvent.setup();
-    serverSources = makeSources(45);
+    serverSources = makeSources(12);
     let call = 0;
     onCheck = async (ids) => {
       call += 1;
@@ -222,13 +227,64 @@ describe("미리보기", () => {
       return json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "ok")) });
     };
     await renderStep();
-    await loadByUpload(user, 45);
+    await loadByUpload(user, 12);
 
     await user.click(screen.getByRole("button", { name: "미리보기" }));
 
     expect(await screen.findByText("미리보기 중 오류가 났습니다.")).toBeInTheDocument();
     expect(callsTo("/api/import/check")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: /^가져오기/ })).toBeDisabled();
+    expect(screen.getByText("미리보기를 멈췄습니다.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "가져오기 (5개)" })).toBeEnabled();
+  });
+});
+
+describe("duration", () => {
+  it("밀리초를 초·분·시간 단위 문장으로 바꾼다(경계 포함)", async () => {
+    const { duration } = await import("./SourcesStep");
+
+    expect(duration(0)).toBe("0초");
+    expect(duration(59_499)).toBe("59초");
+    expect(duration(60_000)).toBe("1분 0초");
+    expect(duration(3_599_000)).toBe("59분 59초");
+    expect(duration(3_600_000)).toBe("1시간 0분");
+    expect(duration(-5_000)).toBe("0초");
+  });
+});
+
+describe("미리보기 진행 표시", () => {
+  it("첫 응답 전엔 남은 시간을 계산 중이라 하고, 첫 묶음 뒤엔 막대·백분율·남은 시간을 보인다", async () => {
+    const user = userEvent.setup();
+    serverSources = makeSources(12);
+    const gates: Array<() => void> = [];
+    let call = 0;
+    onCheck = (ids) => {
+      call += 1;
+      const response = () => json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "ok")) });
+      if (call > 2) return Promise.resolve(response());
+      return new Promise<Response>((resolve) => gates.push(() => resolve(response())));
+    };
+    await renderStep();
+    await loadByUpload(user, 12);
+
+    await user.click(screen.getByRole("button", { name: "미리보기" }));
+
+    // 첫 묶음 응답 전
+    expect(await screen.findByText(/남은 시간 계산 중/)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "미리보기 진행" })).toHaveAttribute("aria-valuenow", "0");
+
+    // 첫 묶음만 풀고 둘째 묶음은 잡아 둔다
+    await act(async () => gates[0]!());
+    await waitFor(() => expect(gates).toHaveLength(2));
+    const bar = screen.getByRole("progressbar", { name: "미리보기 진행" });
+    expect(bar).toHaveAttribute("aria-valuenow", "5");
+    expect(bar).toHaveAttribute("aria-valuemax", "12");
+    expect(screen.getByText(/41% · 5 \/ 12개/)).toBeInTheDocument();
+    expect(screen.getByText(/남은 시간 약/)).toBeInTheDocument();
+    expect(screen.queryByText(/남은 시간 계산 중/)).not.toBeInTheDocument();
+
+    // 마무리해 다음 시험에 새지 않게 한다
+    await act(async () => gates[1]!());
+    expect(await screen.findByText("미리보기를 마쳤습니다.")).toBeInTheDocument();
   });
 });
 
@@ -241,9 +297,9 @@ describe("가져오기", () => {
     return screen.findByRole("button", { name: `가져오기 (${n}개)` });
   }
 
-  it("begin으로 묶음 번호를 받은 뒤 20개씩 commit을 보낸다", async () => {
+  it("begin으로 묶음 번호를 받은 뒤 5개씩 commit을 보낸다", async () => {
     const user = userEvent.setup();
-    const commit = await previewed(user, 45);
+    const commit = await previewed(user, 12);
 
     await user.click(commit);
 
@@ -251,9 +307,9 @@ describe("가져오기", () => {
     expect(callsTo("/api/import/begin")).toHaveLength(1);
     const bodies = await bodiesTo<{ batch: string; ids: number[] }>("/api/import/commit");
     expect(bodies.map((b) => b.batch)).toEqual(["batch-1", "batch-1", "batch-1"]);
-    expect(bodies.map((b) => b.ids.length)).toEqual([20, 20, 5]);
+    expect(bodies.map((b) => b.ids.length)).toEqual([5, 5, 2]);
     expect(bodies.flatMap((b) => b.ids)).toEqual(serverSources.map((s) => s.id));
-    expect(screen.getByLabelText("가져오기 결과")).toHaveTextContent("가져옴 45");
+    expect(screen.getByLabelText("가져오기 결과")).toHaveTextContent("가져옴 12");
     // begin이 commit보다 먼저다.
     const order = fetchMock.mock.calls
       .map(([r]) => new URL(r.url).pathname)
@@ -276,7 +332,7 @@ describe("가져오기", () => {
 
   it("취소하면 다음 묶음을 보내지 않고 남은 파일을 취소로 가져오지 않음에 올린다", async () => {
     const user = userEvent.setup();
-    const commit = await previewed(user, 45);
+    const commit = await previewed(user, 12);
     let release: (r: Response) => void = () => undefined;
     onCommit = (_batch, ids) =>
       new Promise<Response>((resolve) => {
@@ -288,17 +344,17 @@ describe("가져오기", () => {
     await waitFor(() => expect(callsTo("/api/import/commit")).toHaveLength(1));
     await act(async () => release(json({})));
 
-    expect(await screen.findByText("가져오기를 마쳤습니다.")).toBeInTheDocument();
+    expect(await screen.findByText("가져오기를 멈췄습니다.")).toBeInTheDocument();
     expect(callsTo("/api/import/commit")).toHaveLength(1);
     const section = screen.getByLabelText("가져오기 결과");
-    expect(section).toHaveTextContent("가져옴 20");
-    expect(screen.getByText(/취소로 가져오지 않음/).textContent).toBe("취소로 가져오지 않음 25");
+    expect(section).toHaveTextContent("가져옴 5");
+    expect(screen.getByText(/취소로 가져오지 않음/).textContent).toBe("취소로 가져오지 않음 7");
     expect(screen.queryByRole("button", { name: "취소" })).not.toBeInTheDocument();
   });
 
   it("묶음이 실패하면 거기서 멈추고 그 묶음부터를 저장 실패로 올린다", async () => {
     const user = userEvent.setup();
-    const commit = await previewed(user, 45);
+    const commit = await previewed(user, 12);
     let call = 0;
     onCommit = async (_batch, ids) => {
       call += 1;
@@ -310,7 +366,7 @@ describe("가져오기", () => {
 
     expect(await screen.findByText("저장 중 오류가 났습니다.")).toBeInTheDocument();
     expect(callsTo("/api/import/commit")).toHaveLength(2);
-    expect(screen.getByText(/^저장하지 못했거나 확인하지 못함/).textContent).toBe("저장하지 못했거나 확인하지 못함 25");
+    expect(screen.getByText(/^저장하지 못했거나 확인하지 못함/).textContent).toBe("저장하지 못했거나 확인하지 못함 7");
   });
 
   it("가져오기가 끝나면 미리보기를 비우고 가져오기 단추를 다시 끈다", async () => {
@@ -327,28 +383,37 @@ describe("가져오기", () => {
 });
 
 describe("미리보기가 끝까지 돌지 않았을 때", () => {
-  it("취소하면 남은 파일을 확인하지 않음에 올리고 가져오기 단추는 막힌 채 둔다", async () => {
+  it("취소하면 남은 파일을 확인하지 않음에 올리고 확인한 파일만 가져온다", async () => {
     const user = userEvent.setup();
-    serverSources = makeSources(45);
+    serverSources = makeSources(12);
     let release: () => void = () => undefined;
     onCheck = (ids) =>
       new Promise<Response>((resolve) => {
         release = () => resolve(json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "ok")) }));
       });
     await renderStep();
-    await loadByUpload(user, 45);
+    await loadByUpload(user, 12);
 
     await user.click(screen.getByRole("button", { name: "미리보기" }));
     await user.click(await screen.findByRole("button", { name: "취소" }));
     await waitFor(() => expect(callsTo("/api/import/check")).toHaveLength(1));
     await act(async () => release());
 
-    expect(await screen.findByText("미리보기를 마쳤습니다.")).toBeInTheDocument();
+    expect(await screen.findByText("미리보기를 멈췄습니다.")).toBeInTheDocument();
     expect(callsTo("/api/import/check")).toHaveLength(1);
-    expect(screen.getByText(/취소로 확인하지 않음/).textContent).toBe("취소로 확인하지 않음 25");
-    // 확인한 20개는 가져올 수 있다고 나왔지만, 나머지를 확인하지 않았으므로 가져오기는 열리지 않는다.
-    expect(screen.getByText(/가져올 수 있음/).textContent).toBe("가져올 수 있음 20");
-    expect(screen.getByRole("button", { name: /^가져오기/ })).toBeDisabled();
+    expect(screen.getByText(/취소로 확인하지 않음/).textContent).toBe("취소로 확인하지 않음 7");
+    expect(screen.getByText(/가져올 수 있음/).textContent).toBe("가져올 수 있음 5");
+    expect(screen.getByText("확인한 5개 중 가져올 수 있는 5개만 가져올 수 있습니다.")).toBeInTheDocument();
+
+    onCommit = async (_batch, ids) =>
+      json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "imported")) });
+    await user.click(screen.getByRole("button", { name: "가져오기 (5개)" }));
+
+    expect(await screen.findByText("가져오기를 마쳤습니다.")).toBeInTheDocument();
+    // 확인하지 않은 6~12번은 보내지 않는다.
+    const bodies = await bodiesTo<{ ids: number[] }>("/api/import/commit");
+    expect(bodies.flatMap((b) => b.ids)).toEqual([1, 2, 3, 4, 5]);
+    expect(screen.getByLabelText("가져오기 결과")).toHaveTextContent("가져옴 5");
   });
 });
 

@@ -1,5 +1,6 @@
 // ③ 나머지 파일 넣기 → 미리보기 → 가져오기 → 결과(여정 J4·J5).
-// 화면이 번호를 20개씩 나눠 서버에 보낸다(ADR-003 7-2). 취소는 다음 묶음을 보내지 않는 것이다.
+// 화면이 번호를 5개씩 나눠 서버에 보낸다(ADR-003 7-2). 취소는 다음 묶음을 보내지 않는 것이다.
+// 미리보기를 중간에 멈춰도 확인한 파일까지는 가져올 수 있다 — 가져오기는 확인한 번호만 보낸다.
 // 결과는 화면에만 보인다 — 파일로 저장하지 않는다(원장님 결정).
 import { useEffect, useRef, useState } from "react";
 
@@ -15,8 +16,8 @@ import { errorMessage, pick, shown, upload } from "./upload";
 type Source = components["schemas"]["SourceOut"];
 type FileResult = components["schemas"]["FileResultOut"];
 
-/** 한 번에 서버에 보내는 파일 수. 서버는 50개 넘게 받지 않는다. */
-export const IMPORT_CHUNK = 20;
+/** 한 번에 서버에 보내는 파일 수 — 묶음마다 진행 표시가 갱신된다. 서버는 50개 넘게 받지 않는다. */
+export const IMPORT_CHUNK = 5;
 
 /** 드롭 뒤 파이썬 처리기가 내는 고정 사건(경로를 싣지 않는다 — ADR-003 3-2). */
 const SOURCES_EVENT = "yakdong:import-sources";
@@ -31,6 +32,9 @@ type Run = {
   cancelled: Source[];
   failed: Source[];
   error: string | null;
+  /** 시작·끝 시각(ms) — 경과·남은 시간 표시용. */
+  startedAt: number;
+  endedAt: number | null;
 };
 
 export function SourcesStep({ enabled }: { enabled: boolean }) {
@@ -134,24 +138,31 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
     if (files.length > 0) uploadFiles(files);
   };
 
-  /** 번호를 묶음으로 나눠 보낸다. 묶음 하나가 실패하면 거기서 멈춘다. */
-  const drive = async (mode: "check" | "commit", batch: string | null, set: (run: Run) => void) => {
+  /** ``targets``의 번호를 묶음으로 나눠 보낸다. 묶음 하나가 실패하면 거기서 멈춘다. */
+  const drive = async (
+    mode: "check" | "commit",
+    targets: Source[],
+    batch: string | null,
+    set: (run: Run) => void,
+  ) => {
     cancel.current = false;
     let run: Run = {
       mode,
       done: 0,
-      total: sources.length,
+      total: targets.length,
       results: [],
       finished: false,
       cancelled: [],
       failed: [],
       error: null,
+      startedAt: Date.now(),
+      endedAt: null,
     };
     set(run);
-    for (let start = 0; start < sources.length; start += IMPORT_CHUNK) {
-      const chunk = sources.slice(start, start + IMPORT_CHUNK);
+    for (let start = 0; start < targets.length; start += IMPORT_CHUNK) {
+      const chunk = targets.slice(start, start + IMPORT_CHUNK);
       if (cancel.current) {
-        run = { ...run, cancelled: sources.slice(start) };
+        run = { ...run, cancelled: targets.slice(start) };
         break;
       }
       const ids = chunk.map((s) => s.id);
@@ -163,7 +174,7 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
         if (!data) {
           run = {
             ...run,
-            failed: sources.slice(start),
+            failed: targets.slice(start),
             error: errorMessage(error, mode === "check" ? "미리보기에 실패했습니다." : "저장에 실패했습니다."),
           };
           break;
@@ -171,18 +182,21 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
         run = { ...run, done: start + chunk.length, results: [...run.results, ...data.results] };
         set(run);
       } catch {
-        run = { ...run, failed: sources.slice(start), error: "서버에 닿지 못했습니다." };
+        run = { ...run, failed: targets.slice(start), error: "서버에 닿지 못했습니다." };
         break;
       }
     }
-    set({ ...run, finished: true });
+    set({ ...run, finished: true, endedAt: Date.now() });
   };
 
   const check = () => {
     setResult(null);
     setMessage(null);
-    void work(() => drive("check", null, setPreview));
+    void work(() => drive("check", sources, null, setPreview));
   };
+
+  // 미리보기에서 확인한 파일만 가져온다 — 취소·실패로 확인하지 않은 파일은 보내지 않는다.
+  const checked = preview?.results ?? [];
 
   const commit = () =>
     work(async () => {
@@ -194,7 +208,12 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
           setMessage(errorMessage(error, "가져오기를 시작하지 못했습니다."));
           return;
         }
-        await drive("commit", data.batch, setResult);
+        await drive(
+          "commit",
+          checked.map((r) => ({ id: r.id, display: r.display })),
+          data.batch,
+          setResult,
+        );
         // 한 번 가져온 미리보기로 다시 가져오지 않게 비운다 — 다시 하려면 미리보기부터.
         setPreview(null);
       } catch {
@@ -205,9 +224,8 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
     });
 
   const ok = preview?.results.filter((r) => r.status === "ok").length ?? 0;
-  // 끝까지 확인한 미리보기만 가져오기를 연다 — 취소·실패로 확인하지 않은 파일이 남으면 닫는다.
-  const confirmed =
-    preview !== null && preview.finished && preview.error === null && preview.cancelled.length === 0;
+  // 미리보기가 멈췄으면(끝까지·취소·실패) 가져오기를 연다 — 확인한 파일 중 가져올 수 있는 것만 들어간다.
+  const confirmed = preview !== null && preview.finished;
   const disabled = !enabled || busy || Boolean(running);
 
   return (
@@ -307,16 +325,23 @@ function RunView({ run }: { run: Run }) {
   }
   const newPatients = good.filter((r) => r.new_patient).length;
   const noted = good.filter((r) => r.notes.length > 0);
+  const stopped = run.cancelled.length > 0 || run.error !== null;
 
   return (
     <section aria-label={isCheck ? "미리보기 결과" : "가져오기 결과"} className="flex flex-col gap-3">
       <p className="m-0 text-body" aria-live="polite">
         {run.finished
-          ? isCheck
-            ? "미리보기를 마쳤습니다."
-            : "가져오기를 마쳤습니다."
-          : `${isCheck ? "확인" : "가져오는"} 중 — ${run.done} / ${run.total}`}
+          ? `${isCheck ? "미리보기" : "가져오기"}를 ${stopped ? "멈췄" : "마쳤"}습니다.`
+          : `${isCheck ? "확인하는" : "가져오는"} 중입니다. 「취소」를 누르면 지금 묶음까지만 처리하고 멈춥니다.`}
       </p>
+      <Progress run={run} />
+      {isCheck && run.finished && stopped && good.length > 0 ? (
+        <Notice
+          tone="info"
+          title={`확인한 ${run.done}개 중 가져올 수 있는 ${good.length}개만 가져올 수 있습니다.`}
+          items={["확인하지 않은 파일은 가져오지 않습니다. 나중에 다시 미리보기하면 이미 가져온 처방은 중복으로 건너뜁니다."]}
+        />
+      ) : null}
       {run.error ? <Notice tone="error" title={run.error} items={[`${run.failed.length}개 파일을 처리하지 못했습니다.`]} /> : null}
       <div className="flex flex-wrap gap-6 text-data">
         <span>
@@ -372,6 +397,53 @@ function RunView({ run }: { run: Run }) {
       ) : null}
     </section>
   );
+}
+
+/** 진행 막대·백분율·경과·남은 시간. 남은 시간은 지금까지의 평균 속도로 어림한다. 도는 동안 1초마다 다시 그린다. */
+function Progress({ run }: { run: Run }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (run.finished) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [run.finished]);
+
+  const percent = run.total > 0 ? Math.floor((run.done / run.total) * 100) : 0;
+  const elapsed = (run.endedAt ?? Math.max(now, run.startedAt)) - run.startedAt;
+  let remaining: string | null = null;
+  if (!run.finished) {
+    remaining =
+      run.done > 0 ? `남은 시간 약 ${duration((elapsed / run.done) * (run.total - run.done))}` : "남은 시간 계산 중";
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <div
+        role="progressbar"
+        aria-label={run.mode === "check" ? "미리보기 진행" : "가져오기 진행"}
+        aria-valuemin={0}
+        aria-valuemax={run.total}
+        aria-valuenow={run.done}
+        className="h-3 overflow-hidden rounded-field bg-surface-soft"
+      >
+        <div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+      </div>
+      <p className="m-0 text-small text-muted tabular">
+        {percent}% · {run.done} / {run.total}개 · {run.finished ? "걸린 시간" : "경과"} {duration(elapsed)}
+        {remaining ? ` · ${remaining}` : ""}
+      </p>
+    </div>
+  );
+}
+
+/** 밀리초 → 「1시간 5분」·「3분 20초」·「12초」. */
+export function duration(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}시간 ${m}분`;
+  if (m > 0) return `${m}분 ${s}초`;
+  return `${s}초`;
 }
 
 function FileList({ title, files }: { title: string; files: ReadonlyArray<Source> }) {
