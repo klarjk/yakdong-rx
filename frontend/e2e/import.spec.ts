@@ -67,17 +67,18 @@ test("샘플로 칸을 맞추고 템플릿을 저장한 뒤 파일을 미리보�
   await expect(previewBox.getByText("미리보기를 마쳤습니다.")).toBeVisible();
   await expect(previewBox.getByText(/^가져올 수 있음 2$/)).toBeVisible();
   await expect(previewBox.getByText(/^건너뜀 1$/)).toBeVisible();
-  await previewBox.locator("summary", { hasText: "필수 항목 없음" }).click();
-  await expect(previewBox.getByText(/이름비움\.xlsx — 필수 항목 없음\(이름\)/)).toBeVisible();
+  // 건너뛴 파일은 전체 진행에 사유별로 쌓인다
+  const overview = page.getByRole("region", { name: "전체 진행" });
+  await overview.locator("summary", { hasText: "필수 항목 없음" }).click();
+  await expect(overview.getByText(/이름비움\.xlsx — 필수 항목 없음\(이름\)/)).toBeVisible();
 
-  // J5·성공 조건 10(화면 몫) — 가져오기 뒤 결과에 가져온 수·건너뛴 수와 건너뛴 파일 이름이 보인다
+  // J5·성공 조건 10(화면 몫) — 가져오기 뒤 결과에 가져온 수가, 전체 진행에 건너뛴 수와 건너뛴 파일 이름이 보인다
   await page.getByRole("button", { name: "가져오기 (2개)" }).click();
   const resultBox = page.getByRole("region", { name: "가져오기 결과" });
   await expect(resultBox.getByText("가져오기를 마쳤습니다.")).toBeVisible();
   await expect(resultBox.getByText(/^가져옴 2$/)).toBeVisible();
-  await expect(resultBox.getByText(/^건너뜀 1$/)).toBeVisible();
-  await resultBox.locator("summary", { hasText: "필수 항목 없음" }).click(); // 묶음을 펴면 파일 이름이 나온다
-  await expect(resultBox.getByText(/이름비움\.xlsx/)).toBeVisible();
+  await expect(overview.getByText(/가져옴 2 · 건너뜀 1 /)).toBeVisible();
+  await expect(overview.getByText(/이름비움\.xlsx/)).toBeVisible();
 
   // 가져온 가짜 환자가 환자 화면에 보이고, 그 처방을 열면 가져온 처방 경고 띠가 뜬다
   await page.getByRole("button", { name: "설정으로" }).click();

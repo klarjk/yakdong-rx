@@ -1,7 +1,8 @@
 """엑셀 처방전 가져오기 API(ADR-003 §7). 모두 토큰이 필요하고 응답에 경로가 없다.
 
-화면은 세션의 파일 번호를 5개씩 나눠 미리보기·가져오기를 부른다 — 서버에 백그라운드 작업·진행률
-저장소가 없다. 취소는 화면이 다음 묶음을 보내지 않는 것이다.
+화면은 서버가 내준 다음 차례(``/next``)의 파일 번호를 5개씩 나눠 미리보기·가져오기를 부른다 — 서버에
+백그라운드 작업이 없다. 세션이 파일별 마지막 결과를 기억하므로 취소(화면이 다음 묶음을 보내지 않음) 뒤에도
+남은 파일부터 이어간다.
 
 ``HTTPException``·응답 문장에 파일 이름·환자 정보를 싣지 않는다. 올리기 머리글·본문을 로그에 남기지 않는다.
 """
@@ -100,9 +101,20 @@ class SourceOut(BaseModel):
     display: str
 
 
+class CountsOut(BaseModel):
+    total: int
+    unchecked: int
+    ok: int
+    skipped: int
+    imported: int
+
+
 class SessionOut(BaseModel):
     sample: SourceOut | None
-    sources: list[SourceOut]
+    counts: CountsOut
+    #: 넣은 순서로 앞의 몇 개만(「넣은 파일 보기」). 전체 수는 ``counts.total``.
+    first_sources: list[SourceOut]
+    round_size: int
     template: TemplateOut | None
     template_broken: bool
 
@@ -163,7 +175,8 @@ class TemplateIn(BaseModel):
 
 class CheckIn(BaseModel):
     ids: list[int] = Field(max_length=importing.MAX_IDS_PER_REQUEST)
-    restart: bool
+    #: 앞의 미리보기 결과를 비우고 처음부터. 화면의 차례 진행은 끄고 이어 쓴다.
+    restart: bool = False
 
 
 class FileResultOut(BaseModel):
@@ -178,6 +191,13 @@ class FileResultOut(BaseModel):
 
 class ResultsOut(BaseModel):
     results: list[FileResultOut]
+
+
+class SkippedOut(BaseModel):
+    #: 넣은 순서로 앞 ``LISTED_SKIPPED``개.
+    results: list[FileResultOut]
+    #: 사유별 전체 개수.
+    by_reason: dict[Reason, int]
 
 
 class BeginOut(BaseModel):
@@ -231,7 +251,9 @@ def _session_out() -> SessionOut:
         loaded = tpl.load(conn)
     return SessionOut(
         sample=None if sample is None else SourceOut(id=sample.id, display=sample.display),
-        sources=[SourceOut(id=s.id, display=s.display) for s in sources],
+        counts=CountsOut(**importing.SESSION.counts()),
+        first_sources=[SourceOut(id=s.id, display=s.display) for s in sources[: importing.LISTED_SOURCES]],
+        round_size=importing.ROUND_SIZE,
         template=None if loaded.template is None else _template_out(loaded.template),
         template_broken=loaded.broken,
     )
@@ -417,6 +439,7 @@ def save_template(body: TemplateIn) -> TemplateOut:
         return _error(422, "샘플 템플릿을 저장할 수 없습니다.", problems)  # type: ignore[return-value]
     with db.connect() as conn:
         saved = tpl.save(conn, mapping, labels)
+    importing.SESSION.forget_checks()  # 앞 미리보기는 옛 템플릿으로 판정했다
     return _template_out(saved)
 
 
@@ -426,6 +449,19 @@ def save_template(body: TemplateIn) -> TemplateOut:
 def _current_template() -> tpl.Template | None:
     with db.connect() as conn:
         return tpl.load(conn).template
+
+
+@router.get("/next")
+def next_round(stage: Literal["check", "commit"]) -> list[SourceOut]:
+    """다음 차례의 파일 — ``check``는 아직 확인하지 않은 것, ``commit``은 확인해서 가져올 수 있는 것."""
+    return [SourceOut(id=s.id, display=s.display) for s in importing.SESSION.next_round(stage)]
+
+
+@router.get("/skipped")
+def skipped() -> SkippedOut:
+    """이 세션에서 건너뛴 파일 — 차례를 넘어 쌓인다. 이름은 앞 일부만, 사유별 개수는 전부."""
+    listed, by_reason = importing.SESSION.skipped()
+    return SkippedOut(results=_results_out(listed).results, by_reason=by_reason)  # type: ignore[arg-type]
 
 
 @router.post("/check", responses={409: {"model": ImportError_}})

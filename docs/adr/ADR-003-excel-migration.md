@@ -181,12 +181,15 @@ CREATE TABLE IF NOT EXISTS import_template (
 
 - 새 모듈 `importing.py`의 모듈 수준 객체 `SESSION` 하나(단일 실행 앱이라 하나면 된다). `threading.Lock`으로 감싼다 —
   다리·드롭 처리기는 pywebview 스레드에서, 라우트는 스레드풀에서 부른다.
-- 담는 것: `sample: Source | None`, `sources: list[Source]`(넣은 순서), 미리보기 상태(7-3), 현재 묶음 번호(8절).
+- 담는 것: `sample: Source | None`, `sources: list[Source]`(넣은 순서), 미리보기 상태(7-3), 현재 묶음 번호(8절),
+  파일 번호별 마지막 판정 결과 `results`(7-2 이어가기 — 없으면 아직 확인하지 않은 파일).
 - `Source = (id: int, display: str, path: Path | None, data: bytes | None)`. `id`는 세션 안 일련번호.
   `display`는 화면 표시용 — 파일을 고른 경우 파일 이름, 폴더를 고른 경우 고른 폴더 기준 상대 경로(예: `2024/홍길동_0001.xlsx`).
 - 디스크에 쓰지 않는다. `config.STAGING_DIR`을 쓰지 않는다. 앱이 끝나면 사라진다.
-- 가져오기 페이지가 열릴 때 화면이 `POST /api/import/session`으로 비운다. 상한 `MAX_SOURCES = 5000` — 넣다가 넘으면
-  그 넣기 전체를 거절하고 「파일이 너무 많습니다 — 폴더를 나눠 넣어 주세요」.
+- 가져오기 페이지가 열릴 때 화면이 `POST /api/import/session`으로 비운다. 상한 `MAX_SOURCES = 100_000` — 넣다가 넘으면
+  그 넣기 전체를 거절하고 「파일이 너무 많습니다 — 폴더를 나눠 넣어 주세요」. 목록은 경로만 쥐므로 크게 두고, 실제 읽기는 차례
+  (`ROUND_SIZE = 1000`)로 나눈다(7-2). 처음 5000이었으나 만 장이 넘는 보관 폴더를 한 번에 넣도록 올렸다(2026-10-08).
+  본문을 메모리에 쥐는 올리기(개발 실행)는 따로 `MAX_UPLOADED_SOURCES = 5000`을 둔다.
 
 #### 3-2. 세 입구, 한 목록
 
@@ -531,13 +534,15 @@ def read_entries(source: Path | bytes) -> list[tuple[zipfile.ZipInfo, bytes]]:
 | 메서드·경로 | 요청 | 응답 | 실패 |
 |---|---|---|---|
 | `POST /api/import/session` | — | `SessionOut` | — (세션을 비우고 현재 템플릿을 싣는다) |
-| `GET /api/import/session` | — | `SessionOut` = `{sample: {id, display} \| null, sources: [{id, display}], template: TemplateOut \| null, template_broken: bool}` | — |
+| `GET /api/import/session` | — | `SessionOut` = `{sample: {id, display} \| null, counts: {total, unchecked, ok, skipped, imported}, first_sources: [{id, display}](앞 200개), round_size: int, template: TemplateOut \| null, template_broken: bool}` | — |
+| `GET /api/import/next?stage=check\|commit` | — | `[{id, display}]` — 다음 차례(최대 `round_size`). `check`는 미확인, `commit`은 확인해서 가져올 수 있는 파일 | 422(`stage`) |
+| `GET /api/import/skipped` | — | `{results: [FileResult], by_reason: {사유: 개수}}` — 이 세션에서 건너뛴 파일. 이름은 넣은 순서로 앞 1000개(`LISTED_SKIPPED`), 개수는 전부 | — |
 | `POST /api/import/sample/upload` | 원본 바이트 + `X-Yakdong-Filename` | `{id, display}` | 413 |
 | `POST /api/import/sources/upload` | 같음 | `{id, display}` | 413 · 409(상한) |
 | `GET /api/import/sample` | — | `SampleOut` = `{display, grid, guess: Mapping, guess_source: "app" \| "labels" \| "none", problem: str \| null}` | 409(샘플 없음) |
 | `POST /api/import/sample/resolve` | `{mapping: Mapping, revision: int}` | `{revision, fields: [{key, cell, text, value, problem}], labels: [{for, cell, text}]}` | 409 · 422(좌표 꼴) |
 | `PUT /api/import/template` | `{mapping: Mapping}` | `TemplateOut` = `{mapping, labels, saved_at}` | 409 · 422(5-6 문장 목록) |
-| `POST /api/import/check` | `{ids: [int], restart: bool}` | `{results: [FileResult]}` | 409(템플릿 없음) · 422(`ids` 50개 초과) |
+| `POST /api/import/check` | `{ids: [int], restart: bool = false}` | `{results: [FileResult]}` | 409(템플릿 없음) · 422(`ids` 50개 초과) |
 | `POST /api/import/begin` | — | `{batch: str}` | 409(템플릿 없음) · 503(백업 실패 — 8절) |
 | `POST /api/import/commit` | `{batch: str, ids: [int]}` | `{results: [FileResult]}` | 409(묶음 번호가 세션의 것과 다름) · 422 |
 
@@ -555,17 +560,24 @@ def read_entries(source: Path | bytes) -> list[tuple[zipfile.ZipInfo, bytes]]:
 - 원본 바이트 올리기는 FastAPI가 본문 모양을 모르므로 `openapi_extra`로 `application/octet-stream` 요청 본문을 선언해 생성
   타입이 나오게 한다. 화면은 `api.POST(..., { body: file, bodySerializer: (b) => b, headers })`로 부른다(직접 `fetch` 금지 유지).
 
-#### 7-2. 진행 표시·취소 — 화면이 5개씩 나눠 부른다
+#### 7-2. 진행 표시·취소·이어가기 — 서버가 파일별 결과를 기억하고, 화면이 차례를 5개씩 나눠 부른다
 
-- 서버에 백그라운드 작업·진행률 저장소를 만들지 않는다. 화면이 세션의 `sources` 번호를 **5개씩**(`IMPORT_CHUNK = 5`, 화면 상수.
-  서버는 50개 초과만 422) `check`/`commit`으로 보내고, 응답마다 진행 막대·백분율·「처리 n / 전체 N」을 갱신한다. 경과·남은 시간은
-  화면이 시작 시각과 지금까지의 평균 속도로 어림한다(1초마다 다시 그림). 처음 20개였으나 수천 장 가져오기에서 갱신이 드물어 멎은
-  것처럼 보여 줄였다(2026-10-08).
-- 취소 = 화면이 다음 묶음을 보내지 않는다. 보내 놓은 묶음은 끝까지 돈다(그 묶음은 이미 한 트랜잭션이다). 보내지 않은 파일은
-  결과에서 「취소로 가져오지 않음」으로 보인다. **취소해도 이미 커밋된 묶음은 남는다**(Negative·「미룬 방어」).
-- 미리보기를 취소하거나 중간 묶음이 실패해도 가져오기를 연다. 가져오기는 **미리보기에서 확인한 번호만** 보내고, 확인하지 않은
-  파일은 보내지 않는다. 남은 파일은 다시 미리보기하면 이미 가져온 처방이 중복으로 건너뛰어진다(2026-10-08 — 처음에는 끝까지 확인한
-  미리보기만 가져오기를 열었다).
+- 서버에 백그라운드 작업을 만들지 않는다. 대신 세션이 파일 번호별 마지막 판정 결과(`results`)를 기억한다 — `check`·`commit`
+  응답을 낼 때 적고(`check`는 파일마다 바로, `commit`은 트랜잭션이 커밋된 뒤에만), 목록 비우기·템플릿 저장·`restart`가 가져온
+  것 말고는 지운다. 「가져옴」 결과는 덮지 않는다. `check`는 이미 결과가 있는 파일을 다시 판정하지 않는다 — 본 키에 든 파일을 다시
+  판정하면 자기 키에 중복으로 걸린다(묶음 중간 예외 뒤 이어가기에서 실제로 생기는 경로라 파일마다 바로 적는다).
+- 화면은 `GET /next`로 다음 차례(최대 `ROUND_SIZE = 1000`, 넣은 순서)를 받아 **5개씩**(`IMPORT_CHUNK = 5`, 화면 상수. 서버는
+  50개 초과만 422) `check`/`commit`으로 보내고, 응답마다 진행 막대·백분율·「처리 n / 전체 N」을 갱신한다. 경과·남은 시간은
+  화면이 시작 시각과 지금까지의 평균 속도로 어림한다(1초마다 다시 그림). 묶음은 처음 20개였으나 수천 장 가져오기에서 갱신이 드물어
+  멎은 것처럼 보여 줄였다(2026-10-08).
+- 미리보기는 누를 때마다 **아직 확인하지 않은 파일 한 차례**를 확인한다. 가져오기는 **확인해서 가져올 수 있는 파일**을 빈 차례가
+  올 때까지 이어서 가져온다. 건너뛴 파일은 다시 보내지 않고, 그 사유는 `GET /skipped`의 누적 목록으로 화면 「전체 진행」에 보인다.
+  `commit`은 이 세션에서 이미 가져온 번호를 다시 보지 않는다.
+- 취소 = 화면이 다음 묶음을 보내지 않는다. 보내 놓은 묶음은 끝까지 돈다(그 묶음은 이미 한 트랜잭션이다). **취소해도 이미 커밋된
+  묶음은 남고**(Negative·「미룬 방어」), 같은 단추를 다시 누르면 남은 파일부터 잇는다. 미리보기를 멈춘 뒤에도 확인한 파일은 가져올
+  수 있다. 응답을 못 받은 묶음도 서버가 처리했다면 결과가 남아 있어 다시 하지 않는다.
+- 이어가기는 앱이 켜져 있는 동안만이다(세션은 디스크에 쓰지 않는다 — 3-1). 앱을 다시 켜면 처음부터지만, 이미 가져온 처방은
+  중복으로 건너뛴다. (2026-10-08 — 처음에는 끝까지 확인한 미리보기만 가져오기를 열고, 다시 하면 전부 다시 읽었다.)
 - 가져오기가 도는 동안 창 닫기 확인을 띄운다. **가져오기 페이지가 다리 `set_dirty`를 직접 부르지 않는다** — 지금 그 다리를 부르는
   곳은 세션 상태(`session.tsx`) 한 곳이고, 처방전 편집 상태는 화면을 떠나도 보관된다. 가져오기 페이지가 끝날 때 `false`를 걸면 보관 중인
   저장 안 한 처방의 닫기 확인이 꺼져, 창을 닫는 순간 그 처방이 묻지 않고 사라진다. 그래서 세션에 「가져오기 진행 중」 상태를 하나 더하고,
@@ -573,7 +585,8 @@ def read_entries(source: Path | bytes) -> list[tuple[zipfile.ZipInfo, bytes]]:
 
 #### 7-3. 미리보기 상태
 
-`check`의 `restart: true`(첫 묶음)가 세션의 「본 키」·「새 환자 표」를 비운다. 뒤 묶음은 `false`로 이어 붙인다. 가져오기(`commit`)는
+세션의 「본 키」·「새 환자 표」는 차례를 넘어 이어진다 — 앞 차례에서 본 파일과 같은 처방이 뒤 차례에 있으면 중복으로 잡힌다. 비우는
+때는 목록 비우기·템플릿 저장·`check`의 `restart: true`다(화면의 차례 진행은 `false`만 보낸다). 가져오기(`commit`)는
 이 상태를 쓰지 않는다 — DB 트랜잭션이 같은 일을 한다(6-6). 가져오기는 미리보기 결과를 재사용하지 않고 **파일을 다시 읽는다**
 (파일당 약 10ms). 미리보기와 가져오기 사이에 파일이 바뀌면 결과 숫자가 다를 수 있고, 가져오기 결과가 정본이다.
 

@@ -26,8 +26,17 @@ from yakdong_rx import patients, prescriptions, rules, sheetmap, textnorm, xlsxs
 
 logger = logging.getLogger(__name__)
 
-#: 가져오기 목록 상한. 넘으면 그 넣기 전체를 거절한다.
-MAX_SOURCES = 5000
+#: 가져오기 목록 상한. 넘으면 그 넣기 전체를 거절한다. 목록은 경로만 쥐므로 크게 둔다 — 실제 읽기는
+#: 한 차례(:data:`ROUND_SIZE`)씩이다.
+MAX_SOURCES = 100_000
+#: 한 차례에 미리보기·가져오기로 넘기는 파일 수 상한(:meth:`Session.next_round`).
+ROUND_SIZE = 1000
+#: 세션 응답에 이름을 싣는 파일 수 상한 — 「넣은 파일 보기」용.
+LISTED_SOURCES = 200
+#: 누적 건너뜀 응답에 싣는 파일 수 상한. 사유별 개수는 전부 센다.
+LISTED_SKIPPED = 1000
+#: 올린 바이트로 넣는 파일 수 상한 — 본문을 메모리에 쥐므로 경로 목록보다 작게 둔다.
+MAX_UPLOADED_SOURCES = 5000
 #: 파일 하나의 크기 상한(바이트) — 올리기 본문 상한도 같다.
 MAX_SOURCE_BYTES = 20 * 1024 * 1024
 #: 한 번의 미리보기·가져오기 요청이 받는 파일 번호 수 상한.
@@ -100,6 +109,8 @@ class Session:
         self.sources: list[Source] = []
         self.preview = PreviewState()
         self.batch: str | None = None
+        #: 파일 번호 → 마지막 판정 결과. 없으면 아직 확인하지 않았다. 이어가기의 근거다.
+        self.results: dict[int, FileResult] = {}
 
     def reset(self) -> None:
         with self.lock:
@@ -107,6 +118,62 @@ class Session:
             self.sources = []
             self.preview = PreviewState()
             self.batch = None
+            self.results = {}
+
+    def forget_checks(self) -> None:
+        """미리보기 결과와 상태를 비운다(가져온 파일의 결과는 남긴다). 템플릿이 바뀌면 앞 판정이 맞지 않는다."""
+        with self.lock:
+            self.preview = PreviewState()
+            self.results = {k: r for k, r in self.results.items() if r.status == "imported"}
+
+    def record(self, results: list[FileResult]) -> None:
+        """결과를 적는다. 이미 「가져옴」인 파일은 덮지 않는다 — 뒤늦은 판정이 개수를 틀리게 하지 않게."""
+        with self.lock:
+            for result in results:
+                before = self.results.get(result.id)
+                if before is None or before.status != "imported":
+                    self.results[result.id] = result
+
+    def unrecorded(self, sources: list[Source]) -> list[Source]:
+        """아직 결과가 없는 파일만. 판정한 파일을 다시 판정하면 자기 중복 키에 걸린다."""
+        with self.lock:
+            return [s for s in sources if s.id not in self.results]
+
+    def counts(self) -> dict[str, int]:
+        """전체·미확인·가져올 수 있음·건너뜀·가져옴 개수."""
+        with self.lock:
+            out = {"total": len(self.sources), "unchecked": 0, "ok": 0, "skipped": 0, "imported": 0}
+            for source in self.sources:
+                result = self.results.get(source.id)
+                out["unchecked" if result is None else result.status] += 1
+            return out
+
+    def next_round(self, stage: str) -> list[Source]:
+        """다음 차례의 파일(넣은 순서, 최대 :data:`ROUND_SIZE`). ``check``는 미확인, ``commit``은 가져올 수 있음."""
+        with self.lock:
+            out: list[Source] = []
+            for source in self.sources:
+                result = self.results.get(source.id)
+                waiting = result is None if stage == "check" else result is not None and result.status == "ok"
+                if waiting:
+                    out.append(source)
+                    if len(out) >= ROUND_SIZE:
+                        break
+            return out
+
+    def skipped(self) -> tuple[list[FileResult], dict[str, int]]:
+        """건너뛴 파일 — 차례를 넘어 쌓인다. ``(넣은 순서로 앞 LISTED_SKIPPED개 결과, 사유별 전체 개수)``."""
+        with self.lock:
+            listed: list[FileResult] = []
+            by_reason: dict[str, int] = {}
+            for source in self.sources:
+                result = self.results.get(source.id)
+                if result is None or result.status != "skipped" or result.reason is None:
+                    continue
+                by_reason[result.reason] = by_reason.get(result.reason, 0) + 1
+                if len(listed) < LISTED_SKIPPED:
+                    listed.append(result)
+            return listed, by_reason
 
     def _new_id(self) -> int:
         value = self._next_id
@@ -133,7 +200,8 @@ class Session:
 
     def add_bytes(self, display: str, data: bytes) -> Source:
         with self.lock:
-            if len(self.sources) + 1 > MAX_SOURCES:
+            uploaded = sum(1 for s in self.sources if s.data is not None)
+            if len(self.sources) + 1 > MAX_SOURCES or uploaded + 1 > MAX_UPLOADED_SOURCES:
                 raise SourceLimit(TOO_MANY_SOURCES_MESSAGE)
             source = Source(self._new_id(), display, data=data)
             self.sources.append(source)
@@ -483,13 +551,23 @@ def classify(
 def check(
     conn: sqlite3.Connection, sources: list[Source], template: tpl.Template, *, restart: bool, today: date | None = None
 ) -> list[FileResult]:
-    """미리보기 한 묶음. 쓰지 않는다. ``restart``가 세션의 미리보기 상태를 비운다."""
+    """미리보기 한 묶음. DB에 쓰지 않고 결과를 세션에 적는다. ``restart``가 앞의 미리보기 결과·상태를 비운다
+    (가져온 파일의 결과는 남는다). 아니면 앞 차례의 상태를 이어 쓴다.
+
+    이미 결과가 있는 파일은 다시 판정하지 않는다(결과에서 빠진다). 판정할 때마다 바로 적는다 — 묶음 중간에
+    예외가 나도 본 키에 들어간 파일은 결과도 남아, 이어서 확인할 때 자기 키에 중복으로 걸리지 않는다.
+    """
+    if restart:
+        SESSION.forget_checks()
     with SESSION.lock:
-        if restart:
-            SESSION.preview = PreviewState()
         state = SESSION.preview
     day = today or date.today()
-    return [classify(conn, source, template, today=day, preview=state)[0] for source in sources]
+    results: list[FileResult] = []
+    for source in SESSION.unrecorded(sources):
+        result = classify(conn, source, template, today=day, preview=state)[0]
+        SESSION.record([result])
+        results.append(result)
+    return results
 
 
 def commit(
@@ -504,10 +582,15 @@ def commit(
     """가져오기 한 묶음 — 요청 하나 = 트랜잭션 하나(ADR-003 §7-4).
 
     파일 하나의 건너뜀은 결과 값이라 트랜잭션을 깨지 않는다. 예상하지 못한 예외는 묶음 전체를 되돌리고
-    그대로 올린다 — 반쪽 처방이 생기지 않는다.
+    그대로 올린다 — 반쪽 처방이 생기지 않는다. 이 세션에서 이미 가져온 파일은 다시 보지 않고(결과에서 빠진다),
+    커밋한 결과를 세션에 적는다.
     """
     day = today or date.today()
     stamp = now or datetime.now().isoformat(timespec="seconds")
+    with SESSION.lock:
+        sources = [
+            s for s in sources if (done := SESSION.results.get(s.id)) is None or done.status != "imported"
+        ]
     results: list[FileResult] = []
     conn.execute("BEGIN IMMEDIATE")
     try:
@@ -538,6 +621,7 @@ def commit(
         conn.rollback()
         logger.error("가져오기 묶음 실패 (reason=%s)", type(exc).__name__)
         raise
+    SESSION.record(results)
     imported = sum(1 for r in results if r.status == "imported")
     logger.info("가져오기 묶음 (imported=%d skipped=%d)", imported, len(results) - imported)
     return results

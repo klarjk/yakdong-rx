@@ -92,7 +92,13 @@ def query(db_path, sql, params=()):
 
 @pytest.mark.parametrize(
     "method, path",
-    [("get", "/api/import/session"), ("post", "/api/import/session"), ("post", "/api/import/begin")],
+    [
+        ("get", "/api/import/session"),
+        ("post", "/api/import/session"),
+        ("post", "/api/import/begin"),
+        ("get", "/api/import/next?stage=check"),
+        ("get", "/api/import/skipped"),
+    ],
 )
 def test_import_routes_require_token(client, method, path):
     response = getattr(client, method)(path, headers={"sec-fetch-site": "same-origin"})
@@ -150,7 +156,8 @@ def test_session_post_clears_list_and_sample(client):
     body = client.post("/api/import/session", headers=HEADERS).json()
 
     assert body["sample"] is None
-    assert body["sources"] == []
+    assert body["first_sources"] == []
+    assert body["counts"] == {"total": 0, "unchecked": 0, "ok": 0, "skipped": 0, "imported": 0}
 
 
 # ── 샘플·템플릿 ──────────────────────────────────────────────────────────────
@@ -362,6 +369,219 @@ def test_commit_with_unknown_ids_imports_nothing(client, db_path):
 
     assert response.json() == {"results": []}
     assert query(db_path, "SELECT COUNT(*) FROM prescription") == [(0,)]
+
+
+# ── 차례 이어가기·결과 기억 ──────────────────────────────────────────────────
+
+
+def next_ids(client, stage: str) -> list[int]:
+    response = client.get(f"/api/import/next?stage={stage}", headers=HEADERS)
+    assert response.status_code == 200, response.text
+    return [s["id"] for s in response.json()]
+
+
+def check_ids(client, ids, restart=False):
+    response = client.post("/api/import/check", json={"ids": ids, "restart": restart}, headers=HEADERS)
+    assert response.status_code == 200, response.text
+    return response.json()["results"]
+
+
+def counts_of(client) -> dict:
+    return client.get("/api/import/session", headers=HEADERS).json()["counts"]
+
+
+def commit_ids(client, ids) -> list[dict]:
+    batch = client.post("/api/import/begin", headers=HEADERS).json()["batch"]
+    response = client.post("/api/import/commit", json={"batch": batch, "ids": ids}, headers=HEADERS)
+    assert response.status_code == 200, response.text
+    return response.json()["results"]
+
+
+def test_next_check_hands_out_a_round_at_a_time_and_counts_follow(client, monkeypatch):
+    monkeypatch.setattr(importing, "ROUND_SIZE", 2)
+    save_app_template(client)
+    ids = [
+        add_source(client, fake(chart=1), "f0.xlsx"),
+        add_source(client, fake(chart=2), "f1.xlsx"),
+        add_source(client, b"not zip", "f2.xlsx"),
+    ]
+
+    first = next_ids(client, "check")
+    check_ids(client, first, restart=True)
+    after_first = counts_of(client)
+    second = next_ids(client, "check")
+    check_ids(client, second)
+
+    assert first == ids[:2]
+    assert after_first == {"total": 3, "unchecked": 1, "ok": 2, "skipped": 0, "imported": 0}
+    assert second == ids[2:]
+    assert counts_of(client) == {"total": 3, "unchecked": 0, "ok": 2, "skipped": 1, "imported": 0}
+    assert next_ids(client, "check") == []
+
+
+def test_session_lists_only_leading_sources_and_reports_round_size(client, monkeypatch):
+    monkeypatch.setattr(importing, "LISTED_SOURCES", 2)
+    for i in range(3):
+        add_source(client, b"x", f"f{i}.xlsx")
+
+    body = client.get("/api/import/session", headers=HEADERS).json()
+
+    assert [s["display"] for s in body["first_sources"]] == ["f0.xlsx", "f1.xlsx"]
+    assert body["counts"]["total"] == 3
+    assert body["round_size"] == importing.ROUND_SIZE
+
+
+def test_next_commit_empties_after_import_and_recommit_does_not_duplicate(client, db_path):
+    save_app_template(client)
+    sid = add_source(client, fake())
+    check_ids(client, [sid], restart=True)
+    assert next_ids(client, "commit") == [sid]
+
+    first = commit_ids(client, [sid])
+    again = commit_ids(client, [sid])
+
+    assert [r["status"] for r in first] == ["imported"]
+    assert again == []
+    assert next_ids(client, "commit") == []
+    assert counts_of(client)["imported"] == 1
+    assert counts_of(client)["skipped"] == 0
+    assert query(db_path, "SELECT COUNT(*) FROM prescription") == [(1,)]
+
+
+def test_preview_state_carries_over_between_check_requests(client):
+    save_app_template(client)
+    a = add_source(client, fake(chart=1), "a.xlsx")
+    b = add_source(client, fake(chart="0001"), "b.xlsx")  # 같은 번호·날짜·처방명
+
+    first = check_ids(client, [a], restart=True)
+    second = check_ids(client, [b])
+
+    assert first[0]["status"] == "ok"
+    assert (second[0]["status"], second[0]["reason"]) == ("skipped", "duplicate")
+
+
+def test_restart_check_forgets_the_seen_keys(client):
+    save_app_template(client)
+    a = add_source(client, fake(chart=1), "a.xlsx")
+    b = add_source(client, fake(chart="0001"), "b.xlsx")
+    check_ids(client, [a], restart=True)
+
+    again = check_ids(client, [b], restart=True)
+
+    assert again[0]["status"] == "ok"
+
+
+def test_resaving_template_returns_checked_files_to_unchecked_but_keeps_imported(client):
+    save_app_template(client)
+    done = add_source(client, fake(chart=1), "a.xlsx")
+    pending = add_source(client, fake(chart=2), "b.xlsx")
+    check_ids(client, [done, pending], restart=True)
+    commit_ids(client, [done])
+    assert counts_of(client) == {"total": 2, "unchecked": 0, "ok": 1, "skipped": 0, "imported": 1}
+
+    save_app_template(client)
+
+    assert counts_of(client) == {"total": 2, "unchecked": 1, "ok": 0, "skipped": 0, "imported": 1}
+    assert next_ids(client, "check") == [pending]
+
+
+def test_skipped_collects_across_check_requests_in_listed_order(client):
+    save_app_template(client)
+    bad1 = add_source(client, b"not zip", "bad1.xlsx")
+    good = add_source(client, fake(), "good.xlsx")
+    bad2 = add_source(client, fake(chart=3, extra_sheet_value="x"), "bad2.xlsx")
+
+    check_ids(client, [bad2], restart=True)
+    check_ids(client, [good])
+    check_ids(client, [bad1])
+    body = client.get("/api/import/skipped", headers=HEADERS).json()
+
+    assert [(r["display"], r["reason"]) for r in body["results"]] == [
+        ("bad1.xlsx", "unreadable"),
+        ("bad2.xlsx", "multi_sheet"),
+    ]
+    assert [r["id"] for r in body["results"]] == [bad1, bad2]
+
+
+def test_skipped_lists_only_leading_results_but_counts_every_reason(client, monkeypatch):
+    monkeypatch.setattr(importing, "LISTED_SKIPPED", 1)
+    save_app_template(client)
+    ids = [add_source(client, b"not zip", f"bad{i}.xlsx") for i in range(3)]
+    check_ids(client, ids, restart=True)
+
+    body = client.get("/api/import/skipped", headers=HEADERS).json()
+
+    assert [r["display"] for r in body["results"]] == ["bad0.xlsx"]
+    assert body["by_reason"] == {"unreadable": 3}
+
+
+def test_check_exception_midway_keeps_judged_files_so_resume_does_not_self_duplicate(client, monkeypatch):
+    from yakdong_rx import patients
+
+    save_app_template(client)
+    a = add_source(client, fake(chart=1), "a.xlsx")
+    b = add_source(client, fake(chart=2), "b.xlsx")
+    real = patients.lookup_by_chart_no
+
+    def flaky(conn, chart_no, name):
+        if chart_no == "2":
+            raise RuntimeError("db locked")
+        return real(conn, chart_no, name)
+
+    monkeypatch.setattr(patients, "lookup_by_chart_no", flaky)
+    with pytest.raises(RuntimeError):
+        check_ids(client, [a, b], restart=True)
+    monkeypatch.setattr(patients, "lookup_by_chart_no", real)
+
+    # a는 본 키에 들어간 만큼 결과도 남았다 — 다시 판정하지 않으므로 자기 키에 중복으로 걸리지 않는다.
+    assert importing.SESSION.results[a].status == "ok"
+    assert check_ids(client, [a]) == []
+    assert next_ids(client, "check") == [b]
+    assert [r["status"] for r in check_ids(client, [b])] == ["ok"]
+
+
+def test_imported_file_is_not_rejudged_or_overwritten_by_a_later_check(client):
+    save_app_template(client)
+    sid = add_source(client, fake())
+    check_ids(client, [sid], restart=True)
+    commit_ids(client, [sid])
+
+    assert check_ids(client, [sid]) == []
+    importing.SESSION.record([importing.FileResult(sid, "x.xlsx", "skipped", "duplicate")])
+
+    assert importing.SESSION.results[sid].status == "imported"
+    assert counts_of(client)["imported"] == 1
+
+
+def test_uploaded_sources_keep_their_own_smaller_limit(client, monkeypatch):
+    monkeypatch.setattr(importing, "MAX_UPLOADED_SOURCES", 1)
+    add_source(client, b"x", "one.xlsx")
+
+    response = upload(client, "/api/import/sources/upload", b"x", "two.xlsx")
+
+    assert response.status_code == 409
+    assert importing.MAX_SOURCES > 1
+
+
+def test_rolled_back_commit_records_no_result_and_writes_nothing(client, db_path, monkeypatch):
+    from yakdong_rx import prescriptions
+
+    save_app_template(client)
+    sid = add_source(client, fake())
+    check_ids(client, [sid], restart=True)
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("insert failed")
+
+    monkeypatch.setattr(prescriptions, "insert_imported", boom)
+    batch = client.post("/api/import/begin", headers=HEADERS).json()["batch"]
+    with pytest.raises(RuntimeError):
+        client.post("/api/import/commit", json={"batch": batch, "ids": [sid]}, headers=HEADERS)
+
+    assert query(db_path, "SELECT COUNT(*) FROM prescription") == [(0,)]
+    assert importing.SESSION.results[sid].status == "ok"  # 미리보기 결과 그대로, 가져옴으로 바뀌지 않음
+    assert counts_of(client)["imported"] == 0
+    assert next_ids(client, "commit") == [sid]
 
 
 # ── 백업 ─────────────────────────────────────────────────────────────────────

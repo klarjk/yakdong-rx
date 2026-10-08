@@ -1,4 +1,5 @@
-// 나머지 파일 단계 — 올리기·미리보기·가져오기·취소. 서버는 fetch 흉내로, 창 다리는 window.pywebview 흉내로 대신한다.
+// 나머지 파일 단계 — 올리기·미리보기·가져오기·취소·이어가기. 서버는 파일별 결과를 기억하는 fetch 흉내로,
+// 창 다리는 window.pywebview 흉내로 대신한다.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -48,13 +49,38 @@ const setDirty = vi.fn();
 
 /** 서버 쪽 상태·응답. 시험마다 beforeEach가 되돌린다. */
 let serverSources: Source[];
+/** 서버가 기억하는 파일별 마지막 결과 — check·commit 응답이 성공하면 적힌다. */
+let serverResults: Map<number, Result>;
+let roundSize: number;
+/** 누적 건너뜀 응답에 싣는 이름 수(서버의 LISTED_SKIPPED). */
+let listedSkipped: number;
 let onCheck: (ids: number[], restart: boolean) => Promise<Response>;
 let uploadFails = false;
 let onBegin: () => Promise<Response>;
 let onCommit: (batch: string, ids: number[]) => Promise<Response>;
 
+function counts() {
+  const out = { total: serverSources.length, unchecked: 0, ok: 0, skipped: 0, imported: 0 };
+  for (const s of serverSources) {
+    const r = serverResults.get(s.id);
+    out[r ? r.status : "unchecked"] += 1;
+  }
+  return out;
+}
+
+async function remember(response: Response): Promise<Response> {
+  if (response.ok) {
+    const body = (await response.clone().json()) as { results?: Result[] };
+    for (const r of body.results ?? []) serverResults.set(r.id, r);
+  }
+  return response;
+}
+
 beforeEach(() => {
   serverSources = makeSources(3);
+  serverResults = new Map();
+  roundSize = 1000;
+  listedSkipped = 1000;
   uploadFails = false;
   const byIds = (ids: number[]) => serverSources.filter((s) => ids.includes(s.id));
   onCheck = async (ids) => json({ results: byIds(ids).map((s) => resultFor(s, "ok")) });
@@ -65,21 +91,47 @@ beforeEach(() => {
   setDirty.mockReset();
   seenBodies.clear();
   fetchMock.mockImplementation(async (request: Request) => {
-    const { pathname } = new URL(request.url);
-    if (pathname === "/api/import/session") return json({ sources: serverSources, template: null, template_broken: false, sample: null });
+    const url = new URL(request.url);
+    const { pathname } = url;
+    if (pathname === "/api/import/session") {
+      return json({
+        counts: counts(),
+        first_sources: serverSources.slice(0, 200),
+        round_size: roundSize,
+        template: null,
+        template_broken: false,
+        sample: null,
+      });
+    }
+    if (pathname === "/api/import/next") {
+      const stage = url.searchParams.get("stage");
+      const waiting = serverSources.filter((s) => {
+        const r = serverResults.get(s.id);
+        return stage === "check" ? r === undefined : r?.status === "ok";
+      });
+      return json(waiting.slice(0, roundSize));
+    }
+    if (pathname === "/api/import/skipped") {
+      const all = serverSources
+        .map((s) => serverResults.get(s.id))
+        .filter((r): r is Result => r?.status === "skipped");
+      const by_reason: Record<string, number> = {};
+      for (const r of all) by_reason[r.reason!] = (by_reason[r.reason!] ?? 0) + 1;
+      return json({ results: all.slice(0, listedSkipped), by_reason });
+    }
     if (pathname === "/api/import/sources/upload") {
       return uploadFails ? json({ message: "올리지 못했습니다." }, 500) : json({});
     }
     if (pathname === "/api/import/check") {
       const body = (await request.json()) as { ids: number[]; restart: boolean };
       seenBodies.set(pathname, [...(seenBodies.get(pathname) ?? []), body]);
-      return onCheck(body.ids, body.restart);
+      return remember(await onCheck(body.ids, body.restart));
     }
     if (pathname === "/api/import/begin") return onBegin();
     if (pathname === "/api/import/commit") {
       const body = (await request.json()) as { batch: string; ids: number[] };
       seenBodies.set(pathname, [...(seenBodies.get(pathname) ?? []), body]);
-      return onCommit(body.batch, body.ids);
+      return remember(await onCommit(body.batch, body.ids));
     }
     return json({ message: "없음" }, 404);
   });
@@ -150,8 +202,18 @@ async function bodiesTo<T>(path: string): Promise<T[]> {
   return (seenBodies.get(path) ?? []) as T[];
 }
 
+const checkedIds = async () => (await bodiesTo<{ ids: number[] }>("/api/import/check")).flatMap((b) => b.ids);
+const committedIds = async () => (await bodiesTo<{ ids: number[] }>("/api/import/commit")).flatMap((b) => b.ids);
+const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+/** 미리보기를 눌러 그 차례가 끝날 때까지 기다린다. */
+async function previewOnce(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "미리보기" }));
+  await screen.findByText(/^미리보기를 (마쳤|멈췄)습니다\.$/);
+}
+
 describe("미리보기", () => {
-  it("번호를 5개씩 나눠 보내고 첫 묶음만 restart를 켠다", async () => {
+  it("아직 확인하지 않은 파일을 5개씩 나눠 보내고 restart는 켜지 않는다", async () => {
     const user = userEvent.setup();
     serverSources = makeSources(12);
     await renderStep();
@@ -162,19 +224,41 @@ describe("미리보기", () => {
     expect(await screen.findByText("미리보기를 마쳤습니다.")).toBeInTheDocument();
     const bodies = await bodiesTo<{ ids: number[]; restart: boolean }>("/api/import/check");
     expect(bodies.map((b) => b.ids.length)).toEqual([5, 5, 2]);
-    expect(bodies.map((b) => b.restart)).toEqual([true, false, false]);
+    expect(bodies.map((b) => b.restart)).toEqual([false, false, false]);
     // 번호는 빠짐·겹침 없이 순서대로 간다.
     expect(bodies.flatMap((b) => b.ids)).toEqual(serverSources.map((s) => s.id));
     expect(screen.getByText(/가져올 수 있음/).textContent).toBe("가져올 수 있음 12");
-    expect(screen.getByRole("button", { name: "가져오기 (12개)" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "가져오기 (12개)" })).toBeEnabled();
     // 끝까지 돌면 진행 막대가 가득 차고 걸린 시간을 보인다.
     const bar = screen.getByRole("progressbar", { name: "미리보기 진행" });
     expect(bar).toHaveAttribute("aria-valuenow", "12");
     expect(bar).toHaveAttribute("aria-valuemax", "12");
     expect(screen.getByText(/^100% · 12 \/ 12개 · 걸린 시간/)).toBeInTheDocument();
+    // 다 확인했으면 미리보기 단추를 끈다.
+    expect(screen.getByRole("button", { name: "미리보기" })).toBeDisabled();
   });
 
-  it("건너뛴 파일은 사유별로 묶어 세고 파일 이름과 서버 문장을 보인다", async () => {
+  it("한 번 누르면 한 차례만 확인하고, 다시 누르면 남은 파일부터 이어서 확인한다", async () => {
+    const user = userEvent.setup();
+    roundSize = 5;
+    serverSources = makeSources(12);
+    await renderStep();
+    await loadByUpload(user, 12);
+
+    await previewOnce(user);
+    expect(await checkedIds()).toEqual(range(1, 5));
+    expect(await screen.findByRole("button", { name: "가져오기 (5개)" })).toBeEnabled();
+    expect(within(screen.getByRole("region", { name: "전체 진행" })).getByText(/아직 확인 안 함 7/)).toBeInTheDocument();
+
+    await previewOnce(user);
+    await previewOnce(user);
+
+    expect(await checkedIds()).toEqual(range(1, 12));
+    expect(await screen.findByRole("button", { name: "가져오기 (12개)" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "미리보기" })).toBeDisabled();
+  });
+
+  it("건너뛴 파일은 전체 진행에서 사유별로 묶어 세고 파일 이름과 서버 문장을 보인다", async () => {
     const user = userEvent.setup();
     serverSources = makeSources(4);
     onCheck = async () =>
@@ -189,19 +273,38 @@ describe("미리보기", () => {
     await renderStep();
     await loadByUpload(user, 4);
 
-    await user.click(screen.getByRole("button", { name: "미리보기" }));
+    await previewOnce(user);
 
-    await screen.findByText("미리보기를 마쳤습니다.");
-    expect(screen.getByText(/^건너뜀/).textContent).toBe("건너뜀 3");
-    expect(screen.getByText(/가져올 수 있음/).textContent).toBe("가져올 수 있음 1");
-    expect(screen.getByText(/필수 항목 없음/).textContent).toBe("필수 항목 없음 2");
-    expect(screen.getByText(/^중복/).textContent).toBe("중복 1");
-    expect(within(screen.getByLabelText("미리보기 결과")).getByText(/file-2\.xlsx/)).toBeInTheDocument();
+    const run = screen.getByLabelText("미리보기 결과");
+    expect(within(run).getByText(/^건너뜀/).textContent).toBe("건너뜀 3");
+    expect(within(run).getByText(/가져올 수 있음/).textContent).toBe("가져올 수 있음 1");
+    const overview = screen.getByRole("region", { name: "전체 진행" });
+    await waitFor(() => expect(within(overview).getByText(/필수 항목 없음/).textContent).toBe("필수 항목 없음 2"));
+    expect(within(overview).getByText(/^중복/).textContent).toBe("중복 1");
+    expect(within(overview).getByText(/file-2\.xlsx/)).toBeInTheDocument();
     expect(screen.getByText("날짜 칸이 비어 있습니다.")).toBeInTheDocument();
     expect(screen.getByText("처방명 칸이 비어 있습니다.")).toBeInTheDocument();
     expect(screen.getByText("이미 가져온 처방입니다.")).toBeInTheDocument();
     // 가져올 수 있는 파일은 1개뿐이다.
     expect(screen.getByRole("button", { name: "가져오기 (1개)" })).toBeEnabled();
+  });
+
+  it("건너뛴 파일 이름이 서버가 준 앞부분뿐이면 사유별 전체 개수와 나머지 개수를 보인다", async () => {
+    const user = userEvent.setup();
+    listedSkipped = 1;
+    serverSources = makeSources(3);
+    onCheck = async (ids) =>
+      json({ results: ids.map((id) => skipped(serverSources[id - 1]!, "unreadable", null)) });
+    await renderStep();
+    await loadByUpload(user, 3);
+
+    await previewOnce(user);
+
+    const overview = screen.getByRole("region", { name: "전체 진행" });
+    await waitFor(() => expect(within(overview).getByText(/^열 수 없음/, { selector: "summary" }).textContent).toBe("열 수 없음 3"));
+    expect(within(overview).getByText(/file-1\.xlsx/)).toBeInTheDocument();
+    expect(within(overview).queryByText(/file-2\.xlsx/)).not.toBeInTheDocument();
+    expect(within(overview).getByText("외 2개")).toBeInTheDocument();
   });
 
   it("가져올 수 있는 파일이 하나도 없으면 가져오기 단추가 막힌다", async () => {
@@ -211,9 +314,8 @@ describe("미리보기", () => {
     await renderStep();
     await loadByUpload(user, 1);
 
-    await user.click(screen.getByRole("button", { name: "미리보기" }));
+    await previewOnce(user);
 
-    await screen.findByText("미리보기를 마쳤습니다.");
     expect(screen.getByRole("button", { name: /^가져오기/ })).toBeDisabled();
   });
 
@@ -234,7 +336,7 @@ describe("미리보기", () => {
     expect(await screen.findByText("미리보기 중 오류가 났습니다.")).toBeInTheDocument();
     expect(callsTo("/api/import/check")).toHaveLength(2);
     expect(screen.getByText("미리보기를 멈췄습니다.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "가져오기 (5개)" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "가져오기 (5개)" })).toBeEnabled();
   });
 });
 
@@ -273,6 +375,7 @@ describe("미리보기 진행 표시", () => {
     expect(screen.getByRole("progressbar", { name: "미리보기 진행" })).toHaveAttribute("aria-valuenow", "0");
 
     // 첫 묶음만 풀고 둘째 묶음은 잡아 둔다
+    await waitFor(() => expect(gates).toHaveLength(1));
     await act(async () => gates[0]!());
     await waitFor(() => expect(gates).toHaveLength(2));
     const bar = screen.getByRole("progressbar", { name: "미리보기 진행" });
@@ -317,6 +420,30 @@ describe("가져오기", () => {
     expect(order[0]).toBe("/api/import/begin");
   });
 
+  it("확인해서 가져올 수 있는 파일만 보내고, 여러 차례에 걸친 것도 한 번에 끝까지 가져온다", async () => {
+    const user = userEvent.setup();
+    roundSize = 5;
+    serverSources = makeSources(12);
+    onCheck = async (ids) =>
+      json({
+        results: ids.map((id) =>
+          id === 3 ? skipped(serverSources[2]!, "duplicate", null) : resultFor(serverSources[id - 1]!, "ok"),
+        ),
+      });
+    await renderStep();
+    await loadByUpload(user, 12);
+    await previewOnce(user);
+    await previewOnce(user);
+    await previewOnce(user);
+
+    await user.click(await screen.findByRole("button", { name: "가져오기 (11개)" }));
+
+    expect(await screen.findByText("가져오기를 마쳤습니다.")).toBeInTheDocument();
+    expect(callsTo("/api/import/begin")).toHaveLength(1);
+    expect(await committedIds()).toEqual(range(1, 12).filter((id) => id !== 3));
+    expect(screen.getByRole("progressbar", { name: "가져오기 진행" })).toHaveAttribute("aria-valuenow", "11");
+  });
+
   it("begin이 503이면 commit을 부르지 않고 서버 문장을 보인다", async () => {
     const user = userEvent.setup();
     const commit = await previewed(user, 3);
@@ -330,10 +457,10 @@ describe("가져오기", () => {
     expect(screen.queryByLabelText("가져오기 결과")).not.toBeInTheDocument();
   });
 
-  it("취소하면 다음 묶음을 보내지 않고 남은 파일을 취소로 가져오지 않음에 올린다", async () => {
+  it("취소하면 다음 묶음을 보내지 않고, 다시 누르면 남은 파일부터 이어서 가져온다", async () => {
     const user = userEvent.setup();
     const commit = await previewed(user, 12);
-    let release: (r: Response) => void = () => undefined;
+    let release: () => void = () => undefined;
     onCommit = (_batch, ids) =>
       new Promise<Response>((resolve) => {
         release = () => resolve(json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "imported")) }));
@@ -342,14 +469,20 @@ describe("가져오기", () => {
     await user.click(commit);
     await user.click(await screen.findByRole("button", { name: "취소" }));
     await waitFor(() => expect(callsTo("/api/import/commit")).toHaveLength(1));
-    await act(async () => release(json({})));
+    await act(async () => release());
 
     expect(await screen.findByText("가져오기를 멈췄습니다.")).toBeInTheDocument();
     expect(callsTo("/api/import/commit")).toHaveLength(1);
-    const section = screen.getByLabelText("가져오기 결과");
-    expect(section).toHaveTextContent("가져옴 5");
-    expect(screen.getByText(/취소로 가져오지 않음/).textContent).toBe("취소로 가져오지 않음 7");
+    expect(screen.getByLabelText("가져오기 결과")).toHaveTextContent("가져옴 5");
+    expect(screen.getByText(/취소로/).textContent).toMatch(/^취소로 7개를 가져오지 않았습니다\./);
     expect(screen.queryByRole("button", { name: "취소" })).not.toBeInTheDocument();
+
+    onCommit = async (_batch, ids) =>
+      json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "imported")) });
+    await user.click(await screen.findByRole("button", { name: "가져오기 (7개)" }));
+
+    expect(await screen.findByText("가져오기를 마쳤습니다.")).toBeInTheDocument();
+    expect(await committedIds()).toEqual(range(1, 12));
   });
 
   it("묶음이 실패하면 거기서 멈추고 그 묶음부터를 저장 실패로 올린다", async () => {
@@ -378,12 +511,13 @@ describe("가져오기", () => {
 
     await screen.findByText("가져오기를 마쳤습니다.");
     expect(screen.queryByLabelText("미리보기 결과")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^가져오기/ })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: /^가져오기/ })).toBeDisabled());
+    expect(within(screen.getByRole("region", { name: "전체 진행" })).getByText(/가져옴 3/)).toBeInTheDocument();
   });
 });
 
 describe("미리보기가 끝까지 돌지 않았을 때", () => {
-  it("취소하면 남은 파일을 확인하지 않음에 올리고 확인한 파일만 가져온다", async () => {
+  it("취소하면 확인한 파일만 가져오고, 다시 미리보기하면 남은 파일부터 확인한다", async () => {
     const user = userEvent.setup();
     serverSources = makeSources(12);
     let release: () => void = () => undefined;
@@ -401,42 +535,40 @@ describe("미리보기가 끝까지 돌지 않았을 때", () => {
 
     expect(await screen.findByText("미리보기를 멈췄습니다.")).toBeInTheDocument();
     expect(callsTo("/api/import/check")).toHaveLength(1);
-    expect(screen.getByText(/취소로 확인하지 않음/).textContent).toBe("취소로 확인하지 않음 7");
+    expect(screen.getByText(/취소로/).textContent).toMatch(/^취소로 7개를 확인하지 않았습니다\./);
     expect(screen.getByText(/가져올 수 있음/).textContent).toBe("가져올 수 있음 5");
-    expect(screen.getByText("확인한 5개 중 가져올 수 있는 5개만 가져올 수 있습니다.")).toBeInTheDocument();
 
-    onCommit = async (_batch, ids) =>
-      json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "imported")) });
-    await user.click(screen.getByRole("button", { name: "가져오기 (5개)" }));
-
+    await user.click(await screen.findByRole("button", { name: "가져오기 (5개)" }));
     expect(await screen.findByText("가져오기를 마쳤습니다.")).toBeInTheDocument();
     // 확인하지 않은 6~12번은 보내지 않는다.
-    const bodies = await bodiesTo<{ ids: number[] }>("/api/import/commit");
-    expect(bodies.flatMap((b) => b.ids)).toEqual([1, 2, 3, 4, 5]);
+    expect(await committedIds()).toEqual(range(1, 5));
     expect(screen.getByLabelText("가져오기 결과")).toHaveTextContent("가져옴 5");
+
+    onCheck = async (ids) => json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "ok")) });
+    await previewOnce(user);
+    expect(await checkedIds()).toEqual(range(1, 12));
   });
 });
 
 describe("파일 넣기 실패", () => {
-  it("올리기가 실패하면 문장을 보이고 앞의 미리보기를 비운다", async () => {
+  it("올리기가 실패하면 문장을 보이고 앞의 미리보기 화면을 비운다(서버가 기억한 확인 결과는 남는다)", async () => {
     const user = userEvent.setup();
     serverSources = makeSources(2);
     await renderStep();
     await loadByUpload(user, 2);
-    await user.click(screen.getByRole("button", { name: "미리보기" }));
-    await screen.findByLabelText("미리보기 결과");
+    await previewOnce(user);
     uploadFails = true;
 
     await user.upload(screen.getByLabelText("가져올 파일"), new File(["x"], "b.xlsx"));
 
     expect(await screen.findByText("올리지 못했습니다.")).toBeInTheDocument();
     expect(screen.queryByLabelText("미리보기 결과")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^가져오기/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "가져오기 (2개)" })).toBeEnabled();
   });
 });
 
 describe("도는 중에 놓은 파일", () => {
-  it("목록을 그 자리에서 지우지 않고 끝난 뒤 다시 읽어 안내하며 미리보기를 비운다", async () => {
+  it("목록을 그 자리에서 다시 읽지 않고 끝난 뒤 다시 읽어 이어서 확인하라고 안내한다", async () => {
     const user = userEvent.setup();
     installBridge();
     serverSources = makeSources(2);
@@ -467,8 +599,9 @@ describe("도는 중에 놓은 파일", () => {
     expect(await screen.findByText(/진행 중에 놓은 파일이 목록에 더해졌습니다/)).toBeInTheDocument();
     expect(callsTo("/api/import/session")).toHaveLength(readsBefore + 1);
     await waitFor(() => expect(countText()).toBe("넣은 파일 3개"));
-    expect(screen.queryByLabelText("미리보기 결과")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^가져오기/ })).toBeDisabled();
+    // 새 파일은 아직 확인하지 않았다 — 미리보기로 이어서 확인할 수 있다.
+    expect(screen.getByRole("button", { name: "미리보기" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "가져오기 (2개)" })).toBeEnabled();
   });
 });
 
@@ -482,7 +615,7 @@ describe("창 닫기 확인(set_dirty)", () => {
     await user.click(screen.getByRole("button", { name: "미리보기" }));
     const commit = await screen.findByRole("button", { name: "가져오기 (2개)" });
     expect(setDirty).not.toHaveBeenCalledWith(true);
-    let release: (r: Response) => void = () => undefined;
+    let release: () => void = () => undefined;
     onCommit = (_batch, ids) =>
       new Promise<Response>((resolve) => {
         release = () => resolve(json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "imported")) }));
@@ -491,7 +624,8 @@ describe("창 닫기 확인(set_dirty)", () => {
     await user.click(commit);
 
     await waitFor(() => expect(setDirty).toHaveBeenLastCalledWith(true));
-    await act(async () => release(json({})));
+    await waitFor(() => expect(callsTo("/api/import/commit")).toHaveLength(1));
+    await act(async () => release());
     expect(await screen.findByText("가져오기를 마쳤습니다.")).toBeInTheDocument();
     await waitFor(() => expect(setDirty).toHaveBeenLastCalledWith(false));
   });
@@ -543,6 +677,20 @@ describe("다리가 있는 창", () => {
     });
     expect(await screen.findByText(/새로 들어온 파일이 없습니다/)).toBeInTheDocument();
     expect(callsTo("/api/import/session")).toHaveLength(2);
+  });
+});
+
+describe("넣은 파일 보기", () => {
+  it("서버가 준 앞부분만 이름을 보이고 나머지는 개수로 알린다", async () => {
+    installBridge();
+    serverSources = makeSources(205);
+    await renderStep();
+
+    await loadByEvent(205);
+
+    expect(screen.getByText("file-200.xlsx")).toBeInTheDocument();
+    expect(screen.queryByText("file-201.xlsx")).not.toBeInTheDocument();
+    expect(screen.getByText("외 5개")).toBeInTheDocument();
   });
 });
 
