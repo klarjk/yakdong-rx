@@ -122,7 +122,7 @@ flowchart TD
 | 003-N4 | 연구 | 사용자 | — | — | — | 완료 | nodes/003-N4.md |
 | 003-N5 | 설계 | 메인 | 003-N2·003-N3 | — | — | 완료 | docs/adr/ADR-004-extension-frame-mcp-mac.md · nodes/003-N5.md |
 | 003-N6 | 디자인 | 메인 | 003-N5 | — | — | 완료 | docs/dev/design/extension-slots/spec.md · nodes/003-N6.md |
-| 003-N7 | 구현 | 서브 | 003-N5·003-N6·003-N19 | — | — | 대기 | — |
+| 003-N7 | 구현 | 서브 | 003-N5·003-N6·003-N19 | — | — | 진행 | 위임처: 메인(홀로 도는 구현, 메인 워킹트리) |
 | 003-N8 | 구현 | 서브 | 003-N3·003-N5 | — | ADR-004 §8 범위(맥 구동·`desktop.py`·`config`·맥 아이콘·그 시험). 003-N9 담당 파일과 프로젝트 `CLAUDE.md`는 제외 | 완료 | nodes/003-N8.md · 003-N19에서 머지 |
 | 003-N9 | 구현 | 서브 | — | — | `.github/workflows/windows-build.yml`·설치본 확인 스크립트(새 파일) | 완료 | nodes/003-N9.md · 003-N19에서 머지 |
 | 003-N10 | 구현 | 서브 | 003-N6·003-N7 | — | — | 대기 | — |
