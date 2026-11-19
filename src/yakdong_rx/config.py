@@ -49,20 +49,23 @@ HOST = "127.0.0.1"
 ALLOWED_HOSTS: tuple[str, ...] = ("localhost", "127.0.0.1")
 
 def _resolve_app_dir() -> Path:
-    """자료 폴더 자리(ADR-002 6-1). 윈도우·맥 분기는 이 함수 한 곳에만 둔다.
+    """자료 폴더 자리(ADR-002 6-1, ADR-004 8-6). 윈도우·맥 분기는 이 함수 한 곳에만 둔다.
 
     - 개발·시험(묶음 아님)에서 ``YAKDONG_RX_HOME``이 있으면 그 폴더.
     - 윈도우: ``%LOCALAPPDATA%\\yakdong-rx``. ``LOCALAPPDATA``가 없으면 ``KeyError``로
       기동을 멈춘다 — 홈 폴더로 조용히 떨어지면 다른 자리에 빈 DB가 생긴다.
-    - 그 밖(맥 개발): ``~/.yakdong-rx``.
+    - 그 밖(맥): ``~/.yakdong-rx``.
+    - **묶지 않은 실행은 위 자리 이름에 ``-dev``를 붙인다.** 같은 기계에 실사용 자료가 있을 때
+      개발 실행·시험이 기본값으로 그 폴더를 열지 않게 한다. 설치본의 자리는 바뀌지 않는다.
     """
     if not FROZEN:
         override = os.environ.get("YAKDONG_RX_HOME")
         if override:
             return Path(override)
+    suffix = "" if FROZEN else "-dev"
     if sys.platform == "win32":
-        return Path(os.environ["LOCALAPPDATA"]) / "yakdong-rx"
-    return Path.home() / ".yakdong-rx"
+        return Path(os.environ["LOCALAPPDATA"]) / f"yakdong-rx{suffix}"
+    return Path.home() / f".yakdong-rx{suffix}"
 
 
 def dev_token() -> str | None:
@@ -94,6 +97,10 @@ DEFAULT_EXPORT_DIR = APP_DIR / "exports"
 
 #: 창을 닫을 때의 위치·크기. 다음 실행 때 그 자리에 연다(``desktop``만 읽고 쓴다).
 WINDOW_STATE_PATH = APP_DIR / "window.json"
+
+#: 맥 단일 실행의 잠금 파일(ADR-004 8-5). 첫 실행이 배타 잠금을 쥐고, 창이 떠 있는 동안
+#: 자기 프로세스 번호를 적어 둔다(``desktop``만 읽고 쓴다). 윈도우는 뮤텍스라 이 파일을 쓰지 않는다.
+INSTANCE_LOCK_PATH = APP_DIR / "instance.lock"
 
 #: 함께 배포하는 빈 서식. 서식 파일 변경은 막혀 있어 발행은 언제나 이 파일을 쓴다
 #: (``app_setting.template_path``에 예전 값이 남아 있어도 읽지 않는다).

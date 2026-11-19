@@ -1,22 +1,28 @@
 """설치본 실행기 — 서버 스레드와 pywebview 창을 한 프로세스에 띄운다(ADR-002 1-4).
 
-설치본의 ``yakdong-rx.exe``가 이 모듈을 부른다. 맥에서는 개발용으로만 돈다.
+설치본의 ``yakdong-rx.exe``와 제작자 맥 앱(비공개 확장 저장소가 묶는다, ADR-004 8-1)이 이 모듈을
+부른다. 맥 분기도 실사용 코드다. 묶지 않고 띄우는 개발 실행은 아래와 같다.
 
-    YAKDONG_RX_HOME=<임시 폴더> uv run python -m yakdong_rx.desktop
+    uv run python -m yakdong_rx.desktop
+
+묶지 않은 실행은 ``-dev``가 붙은 자료 폴더를 쓴다(ADR-004 8-6) — 실사용 자료 폴더를 열지 않는다.
+다른 자리를 쓰려면 ``YAKDONG_RX_HOME=<폴더>``를 준다.
 
 기동 순서:
 
-1. 단일 실행 판정(윈도우 뮤텍스, 결정 7-3). 둘째 실행이면 첫 창을 앞으로 올리고 끝낸다.
+1. 단일 실행 판정(윈도우 뮤텍스·맥 잠금 파일, 결정 7-3·ADR-004 8-5). 둘째 실행이면 첫 창을 앞으로
+   올리고 끝낸다.
 2. 로그 설정 — uvicorn보다 먼저.
 3. 실행별 토큰, 포트 결정과 소켓 묶기.
 4. 서버 스레드 → ``started``를 최대 30초 기다린다.
 5. 창 생성 → ``webview.start()``(블록).
-6. 창이 닫히면 종료 순서(결정 7-4).
+6. 창이 닫히면 종료 순서(결정 7-4). 맥의 앱 종료 요청(Cmd+Q·로그아웃)도 같은 순서를 지난다.
 
 **모듈 최상단은 표준 라이브러리와 ``ctypes``만 불러온다.** ``yakdong_rx.config``는 불러오는
 순간 자료 폴더를 정하므로(``LOCALAPPDATA`` 부재·깨진 부트 설정) 그 예외도 기동 감싸기 안에서
 나야 상자로 보인다. 감싸기는 2단계부터 창이 처음 뜨기까지다 — 둘째 실행의 정상 종료(1단계)와
-창 닫은 뒤(6단계)는 감싸지 않는다.
+창 닫은 뒤(6단계)는 감싸지 않는다. 맥은 잠금 파일이 자료 폴더에 있어 1단계에서 ``config``를
+불러온다 — 1단계의 예외는 따로 잡아 같은 상자로 보인다.
 
 **토큰은 창 다리(``js_api``)로만 건넨다.** 디스크·명령행·환경 변수에 쓰지 않는다. 다리 객체는
 공개 메서드 넷(``get_token``·``set_dirty``·``choose_folder``·``choose_import``)만 갖는다 —
@@ -72,7 +78,11 @@ class StartupError(Exception):
 
 
 def _show_startup_error(message: str, log_dir: Path | None) -> None:
-    """기동 실패를 사람에게 보인다. 윈도우는 메시지 상자, 그 밖(맥 개발)은 표준 오류."""
+    """기동 실패를 사람에게 보인다. 윈도우는 메시지 상자, 맥은 경고 창이다(ADR-004 8-4).
+
+    묶은 맥 앱·로그인 자동 기동으로 뜨면 표준 오류는 아무도 못 본다. 둘 다 사람이 닫을 때까지
+    돌아오지 않는다. 창 의존성(pyobjc)이 없는 맥 개발 실행과 그 밖의 운영체제는 표준 오류로 낸다.
+    """
     text = message if log_dir is None else f"{message}\n\n로그: {log_dir}"
     if sys.platform == "win32":
         from ctypes import wintypes
@@ -80,8 +90,42 @@ def _show_startup_error(message: str, log_dir: Path | None) -> None:
         user32 = ctypes.WinDLL("user32")
         user32.MessageBoxW.argtypes = [wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.UINT]
         user32.MessageBoxW(None, text, APP_TITLE, _MB_OK_ICONERROR)
-    elif sys.stderr is not None:
+        return
+    if sys.platform == "darwin":
+        try:
+            from AppKit import (
+                NSAlert,
+                NSAlertStyleCritical,
+                NSApplication,
+                NSApplicationActivationPolicyRegular,
+            )
+        except ImportError:
+            pass  # 창 의존성 없이 띄운 개발 실행 — 아래 표준 오류로 낸다
+        else:
+            # 창이 뜨기 전의 실패라 앱 객체가 아직 없을 수 있다. 보통 앱으로 올려야 경고 창이 앞에 선다.
+            application = NSApplication.sharedApplication()
+            application.setActivationPolicy_(NSApplicationActivationPolicyRegular)
+            application.activateIgnoringOtherApps_(True)
+            alert = NSAlert.alloc().init()
+            alert.setAlertStyle_(NSAlertStyleCritical)
+            alert.setMessageText_(APP_TITLE)
+            alert.setInformativeText_(text)
+            alert.addButtonWithTitle_("확인")
+            alert.runModal()
+            return
+    if sys.stderr is not None:
         print(f"{APP_TITLE}: {text}", file=sys.stderr)
+
+
+def shown_failure_exit_code() -> int:
+    """기동 실패를 사람에게 보인 **뒤**의 종료 코드. 윈도우는 1, 맥은 0이다(ADR-004 8-4 (b)).
+
+    맥의 상시 구동은 "성공 종료가 아니면 다시 띄운다"로 건다. 기동 실패(DB 게이트·설정·포트)는 다시
+    띄워도 낫지 않으므로, 사람이 경고 창을 닫은 뒤 0으로 끝내 다시 뜨지 않게 한다. 다시 뜨는 것은
+    충돌(신호로 죽음·잡지 못한 예외)과 창이 뜬 뒤의 창 실행 실패뿐이다. "충돌했을 때만 다시 띄운다"로
+    거는 쪽은 쓰지 않는다 — 강제 종료(SIGKILL)를 다시 띄우지 않는 것이 실측됐다.
+    """
+    return 0 if sys.platform == "darwin" else 1
 
 
 def startup_error_message(exc: BaseException) -> str:
@@ -111,7 +155,7 @@ def startup_error_message(exc: BaseException) -> str:
     return f"시작하지 못했습니다 ({type(exc).__name__})."
 
 
-# ── 단일 실행(윈도우) ────────────────────────────────────────────────────────
+# ── 단일 실행(윈도우 뮤텍스·맥 잠금 파일) ────────────────────────────────────
 
 
 def _win_try_claim_mutex() -> int | None:
@@ -180,18 +224,85 @@ def wait_for_first_instance(
         sleep(poll)
 
 
+def _posix_try_claim_lock():
+    """자료 폴더의 잠금 파일에 배타 잠금을 건다(ADR-004 8-5). 이미 잡혀 있으면 ``None``, 아니면 파일 핸들.
+
+    핸들은 프로세스가 끝날 때까지 닫지 않는다 — 프로세스가 죽으면 운영체제가 잠금을 푼다. 잡으면
+    자기 프로세스 번호를 적는다. 그 번호는 "첫 창이 살아 있다"는 표시이고 창이 닫히면 지운다
+    (``_mark_window_closed``).
+    """
+    import fcntl
+
+    from yakdong_rx import config
+
+    config.APP_DIR.mkdir(parents=True, exist_ok=True)
+    handle = open(config.INSTANCE_LOCK_PATH, "a+", encoding="ascii")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        return None
+    handle.truncate(0)
+    handle.write(str(os.getpid()))
+    handle.flush()
+    return handle
+
+
+def _posix_focus_first_window() -> bool:
+    """첫 실행의 창이 살아 있으면 앞으로 올려 보고 ``True``. 닫히는 중이면(번호가 지워짐) ``False``.
+
+    잠금 파일에 적힌 프로세스 번호로 첫 실행을 찾는다. 앞으로 올리기는 해 보는 데까지다 — 맥이
+    거절해도(다른 앱이 앞을 쥐고 있을 때) 첫 창은 살아 있으므로 둘째 실행은 끝낸다.
+    """
+    from yakdong_rx import config
+
+    try:
+        pid = int(config.INSTANCE_LOCK_PATH.read_text(encoding="ascii"))
+    except (OSError, ValueError):
+        return False
+    if sys.platform == "darwin":
+        try:
+            from AppKit import NSApplicationActivateAllWindows, NSRunningApplication
+        except ImportError:
+            return True  # 창 의존성 없는 개발 실행 — 올리지 못할 뿐 첫 실행은 살아 있다
+        first = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+        if first is not None:
+            first.activateWithOptions_(NSApplicationActivateAllWindows)
+    return True
+
+
+def _mark_window_closed(handle: object | None) -> None:
+    """창이 닫혔음을 둘째 실행이 알 수 있게 한다 — 닫자마자 다시 누른 실행이 이어받는다(결정 7-3).
+
+    윈도우는 창이 사라지면 둘째 실행의 창 찾기가 실패하므로 할 일이 없다. 맥은 잠금 파일의 프로세스
+    번호를 지운다. 잠금은 그대로 쥔다 — 서버가 멎고 종료 백업이 끝날 때까지 둘째 실행은 기다린다.
+    """
+    if sys.platform == "win32":
+        return
+    handle.truncate(0)  # type: ignore[union-attr]
+    handle.flush()  # type: ignore[union-attr]
+
+
 def _claim_single_instance() -> tuple[bool, object | None]:
-    """1단계. ``(이어서 기동할지, 뮤텍스 핸들)``. 맥은 판정하지 않는다."""
-    if sys.platform != "win32":
-        return True, None
-    handle = _win_try_claim_mutex()
+    """1단계. ``(이어서 기동할지, 뮤텍스 핸들 또는 잠금 파일 핸들)``.
+
+    윈도우는 이름 붙은 뮤텍스, 맥은 자료 폴더의 잠금 파일이다. 둘째 실행의 갈래는 같다
+    (``wait_for_first_instance``).
+    """
+    if sys.platform == "win32":
+        try_claim, focus_first = _win_try_claim_mutex, _win_focus_first_window
+        timeout_message = "이미 실행 중인 앱이 응답하지 않습니다."
+    else:
+        try_claim, focus_first = _posix_try_claim_lock, _posix_focus_first_window
+        timeout_message = "앱이 이미 실행 중입니다."
+    handle = try_claim()
     if handle is not None:
         return True, handle
-    outcome, handle = wait_for_first_instance(_win_try_claim_mutex, _win_focus_first_window)
+    outcome, handle = wait_for_first_instance(try_claim, focus_first)
     if outcome == "claimed":
         return True, handle
     if outcome == "timeout":
-        _show_startup_error("이미 실행 중인 앱이 응답하지 않습니다.", None)
+        _show_startup_error(timeout_message, None)
     return False, None
 
 
@@ -604,16 +715,35 @@ def _stop_server(server, thread: threading.Thread) -> None:
         logger.warning("서버 스레드가 제시간에 끝나지 않음 — 프로세스를 끝낸다")
 
 
+def _on_app_quit(callback: Callable[[], None]) -> object | None:
+    """앱 종료 요청으로 프로세스가 끝나기 직전에 ``callback``을 부르게 건다. 돌려준 값은 쥐고 있어야 한다.
+
+    맥의 종료 요청(Cmd+Q·Dock의 종료·로그아웃과 시스템 종료)은 창 닫기와 달리 ``webview.start()``로
+    돌아오지 않고 창 라이브러리 안에서 프로세스를 끝낸다 — 걸어 두지 않으면 종료 순서(서버 멈춤·종료
+    백업·창 자리 저장)가 통째로 빠진다. 상시 구동에서는 이것이 주된 종료 길이다. 윈도우는 창이 닫히면
+    ``webview.start()``가 돌아오므로 걸지 않는다.
+    """
+    if sys.platform != "darwin":
+        return None
+    from AppKit import NSApplicationWillTerminateNotification
+    from Foundation import NSNotificationCenter
+
+    return NSNotificationCenter.defaultCenter().addObserverForName_object_queue_usingBlock_(
+        NSApplicationWillTerminateNotification, None, None, lambda _notification: callback()
+    )
+
+
 # ── 진입점 ───────────────────────────────────────────────────────────────────
 
 
 def main() -> int:
     try:
-        proceed, _mutex = _claim_single_instance()  # 핸들은 프로세스가 끝날 때까지 쥔다
-    except OSError as exc:
-        # 둘째 실행의 정상 종료와 달리 뮤텍스 API 자체의 실패다 — 조용히 끝내지 않는다.
+        proceed, instance_handle = _claim_single_instance()  # 핸들은 프로세스가 끝날 때까지 쥔다
+    except Exception as exc:
+        # 둘째 실행의 정상 종료와 달리 뮤텍스 API·잠금 파일 자체의 실패다 — 조용히 끝내지 않는다.
+        # 맥 분기는 여기서 자료 폴더를 정하므로(``config``) 그 예외도 이 자리에서 보인다.
         _show_startup_error(startup_error_message(exc), None)
-        return 1
+        return shown_failure_exit_code()
     if not proceed:
         return 0
 
@@ -749,8 +879,25 @@ def main() -> int:
         if server is not None:
             _stop_server(server, thread)
         _show_startup_error(startup_error_message(exc), log_dir)
-        return 1
+        return shown_failure_exit_code()
 
+    finished = threading.Event()
+
+    def finish() -> None:
+        # 종료 순서(결정 7-4). 한 번만 돈다 — 맥의 종료 요청 알림과 창 닫기 뒤, 두 길에서 부른다.
+        if finished.is_set():
+            return
+        finished.set()
+        try:
+            _mark_window_closed(instance_handle)
+        except OSError as exc:
+            # 표시가 실패해도 종료 순서는 끝까지 지난다 — 닫자마자 다시 누른 실행이 이어받지 못할 뿐이다.
+            logger.warning("창 닫힘 표시 실패 (%s)", type(exc).__name__)
+        _stop_server(server, thread)
+        _save_window_state(geometry)
+        logger.info("종료")
+
+    _quit_observer = _on_app_quit(finish)  # 프로세스가 끝날 때까지 쥔다
     exit_code = 0
     try:
         webview.start(
@@ -764,14 +911,13 @@ def main() -> int:
         logger.error("창 실행 실패", exc_info=True)
         if not window.events.shown.is_set():
             _show_startup_error(_window_failure_message(), log_dir)
+            exit_code = shown_failure_exit_code()
     finally:
-        _stop_server(server, thread)
+        finish()
 
-    _save_window_state(geometry)
     if renderer_rejected.is_set():
-        exit_code = 1
         _show_startup_error(_window_failure_message(), log_dir)
-    logger.info("종료")
+        exit_code = shown_failure_exit_code()
     return exit_code
 
 

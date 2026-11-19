@@ -291,7 +291,20 @@ def test_app_dir_ignores_home_override_when_frozen(
     assert config._resolve_app_dir() == tmp_path / "home" / ".yakdong-rx"
 
 
-def test_app_dir_on_windows_is_under_localappdata(
+def test_installed_app_dir_on_windows_is_under_localappdata(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """설치본 자료 폴더 자리는 바뀌지 않는다 — 설치기와 기존 사용자 자료가 이 자리에 걸려 있다."""
+    # Arrange
+    monkeypatch.setattr(config, "FROZEN", True)
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+
+    # Act & Assert
+    assert config._resolve_app_dir() == tmp_path / "local" / "yakdong-rx"
+
+
+def test_unbundled_app_dir_on_windows_gets_dev_suffix(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     # Arrange
@@ -301,7 +314,7 @@ def test_app_dir_on_windows_is_under_localappdata(
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
 
     # Act & Assert
-    assert config._resolve_app_dir() == tmp_path / "local" / "yakdong-rx"
+    assert config._resolve_app_dir() == tmp_path / "local" / "yakdong-rx-dev"
 
 
 def test_app_dir_on_windows_without_localappdata_raises_instead_of_falling_to_home(
@@ -319,9 +332,10 @@ def test_app_dir_on_windows_without_localappdata_raises_instead_of_falling_to_ho
         config._resolve_app_dir()
 
 
-def test_app_dir_on_mac_is_hidden_folder_in_home(
+def test_unbundled_app_dir_on_mac_never_defaults_to_the_real_data_folder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
+    """제작자 맥에는 실사용 자료가 있다 — 개발 실행·시험의 기본값이 그 폴더면 사고다(ADR-004 8-6)."""
     # Arrange
     monkeypatch.setattr(config, "FROZEN", False)
     monkeypatch.setattr(sys, "platform", "darwin")
@@ -329,7 +343,7 @@ def test_app_dir_on_mac_is_hidden_folder_in_home(
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "home"))
 
     # Act & Assert
-    assert config._resolve_app_dir() == tmp_path / "home" / ".yakdong-rx"
+    assert config._resolve_app_dir() == tmp_path / "home" / ".yakdong-rx-dev"
 
 
 def test_dev_token_returns_env_value_when_not_frozen(monkeypatch: pytest.MonkeyPatch):

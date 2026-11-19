@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import socket
+import sys
 import types
 
 import pytest
@@ -727,3 +729,483 @@ def test_close_snapshot_is_skipped_outside_windows(monkeypatch):
     monkeypatch.setattr(desktop.sys, "platform", "darwin")
 
     assert desktop._close_snapshot(object()) is None
+
+
+# ── 단일 실행·기동 실패 표시의 맥 분기 ───────────────────────────────────────
+
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="fcntl 잠금은 윈도우에 없다")
+
+
+@pytest.fixture
+def lock_home(tmp_path, monkeypatch):
+    """자료 폴더·잠금 파일 경로를 tmp_path 아래로 옮긴다(아직 만들지 않는다)."""
+    app_dir = tmp_path / "data"
+    monkeypatch.setattr(config, "APP_DIR", app_dir)
+    monkeypatch.setattr(config, "INSTANCE_LOCK_PATH", app_dir / "instance.lock")
+    return app_dir
+
+
+@pytest.fixture
+def handles():
+    """시험이 연 잠금 핸들을 끝에 닫는다."""
+    opened: list = []
+    yield opened
+    for h in opened:
+        if not h.closed:
+            h.close()
+
+
+def _fake_appkit(monkeypatch, running=None):
+    """가짜 AppKit. ``running``은 번호→앱 매핑이고 호출 기록은 ``calls``에 쌓인다."""
+    calls: dict[str, list] = {"lookup": [], "activate": []}
+    apps = running or {}
+
+    class _App:
+        def activateWithOptions_(self, options):
+            calls["activate"].append(options)
+
+    class _Running:
+        @staticmethod
+        def runningApplicationWithProcessIdentifier_(pid):
+            calls["lookup"].append(pid)
+            return apps.get(pid)
+
+    module = types.ModuleType("AppKit")
+    module.NSRunningApplication = _Running
+    module.NSApplicationActivateAllWindows = 0x1
+    module._App = _App
+    monkeypatch.setitem(sys.modules, "AppKit", module)
+    return module, calls
+
+
+# _posix_try_claim_lock
+
+
+@posix_only
+def test_posix_claim_returns_handle_and_writes_own_pid_creating_data_dir(lock_home, handles):
+    # Arrange
+    assert not lock_home.exists()
+
+    # Act
+    handle = desktop._posix_try_claim_lock()
+    handles.append(handle)
+
+    # Assert
+    assert handle is not None
+    assert config.INSTANCE_LOCK_PATH.read_text(encoding="ascii") == str(os.getpid())
+
+
+@posix_only
+def test_posix_claim_when_already_held_returns_none_and_keeps_pid(lock_home, handles):
+    # Arrange
+    first = desktop._posix_try_claim_lock()
+    handles.append(first)
+
+    # Act
+    second = desktop._posix_try_claim_lock()
+
+    # Assert
+    assert second is None
+    assert config.INSTANCE_LOCK_PATH.read_text(encoding="ascii") == str(os.getpid())
+
+
+@posix_only
+def test_posix_claim_succeeds_again_after_first_handle_closed(lock_home, handles):
+    # Arrange
+    first = desktop._posix_try_claim_lock()
+    first.close()  # 프로세스 종료 흉내
+
+    # Act
+    again = desktop._posix_try_claim_lock()
+    handles.append(again)
+
+    # Assert
+    assert again is not None
+    assert config.INSTANCE_LOCK_PATH.read_text(encoding="ascii") == str(os.getpid())
+
+
+# _posix_focus_first_window
+
+
+@posix_only
+@pytest.mark.parametrize("content", [None, "", "abc", "12 34"])
+def test_posix_focus_is_false_when_lock_file_missing_empty_or_not_a_number(lock_home, monkeypatch, content):
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    _, calls = _fake_appkit(monkeypatch)
+    if content is not None:
+        lock_home.mkdir(parents=True)
+        config.INSTANCE_LOCK_PATH.write_text(content, encoding="ascii")
+
+    # Act
+    result = desktop._posix_focus_first_window()
+
+    # Assert
+    assert result is False
+    assert calls["lookup"] == []  # 번호가 없으면 앱을 찾지 않는다
+
+
+@posix_only
+def test_posix_focus_raises_first_app_forward_by_pid_on_mac(lock_home, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    activated: list = []
+
+    class _FirstApp:
+        def activateWithOptions_(self, options):
+            activated.append(options)
+
+    _, calls = _fake_appkit(monkeypatch, running={4321: _FirstApp()})
+    lock_home.mkdir(parents=True)
+    config.INSTANCE_LOCK_PATH.write_text("4321", encoding="ascii")
+
+    # Act
+    result = desktop._posix_focus_first_window()
+
+    # Assert
+    assert result is True
+    assert calls["lookup"] == [4321]
+    assert activated == [0x1]
+
+
+@posix_only
+def test_posix_focus_is_true_even_when_no_app_has_that_pid(lock_home, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    _, calls = _fake_appkit(monkeypatch, running={})
+    lock_home.mkdir(parents=True)
+    config.INSTANCE_LOCK_PATH.write_text("4321", encoding="ascii")
+
+    # Act
+    result = desktop._posix_focus_first_window()
+
+    # Assert
+    assert result is True
+    assert calls["lookup"] == [4321]
+
+
+# _mark_window_closed
+
+
+@posix_only
+def test_mark_closed_on_mac_clears_pid_but_keeps_lock(lock_home, monkeypatch, handles):
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    _fake_appkit(monkeypatch)
+    handle = desktop._posix_try_claim_lock()
+    handles.append(handle)
+
+    # Act
+    desktop._mark_window_closed(handle)
+
+    # Assert
+    assert config.INSTANCE_LOCK_PATH.read_text(encoding="ascii") == ""
+    assert desktop._posix_focus_first_window() is False
+    assert desktop._posix_try_claim_lock() is None  # 잠금은 아직 쥐고 있다
+
+
+def test_mark_closed_on_windows_does_nothing_with_int_handle(monkeypatch):
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+
+    # Act / Assert — 정수 핸들에 truncate를 부르면 AttributeError가 난다
+    assert desktop._mark_window_closed(12345) is None
+
+
+# _claim_single_instance
+
+
+def _stub_claim(monkeypatch, platform, *, claims=(), focus=False, wait=None):
+    """플랫폼과 갈래 함수를 가짜로 바꾼다. 상자 호출 문구는 ``shown``에 쌓인다."""
+    monkeypatch.setattr(desktop.sys, "platform", platform)
+    attempts = iter(claims)
+    shown: list[tuple] = []
+    waits: list[tuple] = []
+    claim = lambda: next(attempts)  # noqa: E731
+    focus_fn = lambda: focus  # noqa: E731
+    for name in ("_posix_try_claim_lock", "_win_try_claim_mutex"):
+        monkeypatch.setattr(desktop, name, claim)
+    for name in ("_posix_focus_first_window", "_win_focus_first_window"):
+        monkeypatch.setattr(desktop, name, focus_fn)
+
+    def fake_wait(try_claim, focus_first, **kw):
+        waits.append((try_claim, focus_first))
+        return wait
+
+    monkeypatch.setattr(desktop, "wait_for_first_instance", fake_wait)
+    monkeypatch.setattr(desktop, "_show_startup_error", lambda msg, log: shown.append((msg, log)))
+    return shown, waits
+
+
+def test_claim_on_mac_returns_true_with_handle_when_first_to_arrive(monkeypatch):
+    # Arrange
+    shown, waits = _stub_claim(monkeypatch, "darwin", claims=["LOCK"])
+
+    # Act
+    result = desktop._claim_single_instance()
+
+    # Assert
+    assert result == (True, "LOCK")
+    assert waits == [] and shown == []
+
+
+def test_claim_on_mac_second_run_ends_quietly_when_first_window_is_alive(monkeypatch):
+    # Arrange
+    shown, waits = _stub_claim(monkeypatch, "darwin", claims=[None], wait=("focused", None))
+
+    # Act
+    result = desktop._claim_single_instance()
+
+    # Assert
+    assert result == (False, None)
+    assert shown == []
+    assert len(waits) == 1
+
+
+def test_claim_on_mac_takes_over_when_first_run_is_closing(monkeypatch):
+    # Arrange
+    shown, _ = _stub_claim(monkeypatch, "darwin", claims=[None], wait=("claimed", "LOCK2"))
+
+    # Act
+    result = desktop._claim_single_instance()
+
+    # Assert
+    assert result == (True, "LOCK2")
+    assert shown == []
+
+
+def test_claim_on_mac_shows_already_running_message_once_on_timeout(monkeypatch):
+    # Arrange
+    shown, _ = _stub_claim(monkeypatch, "darwin", claims=[None], wait=("timeout", None))
+
+    # Act
+    result = desktop._claim_single_instance()
+
+    # Assert
+    assert result == (False, None)
+    assert shown == [("앱이 이미 실행 중입니다.", None)]
+
+
+def test_claim_on_windows_keeps_not_responding_message_on_timeout(monkeypatch):
+    # Arrange
+    shown, _ = _stub_claim(monkeypatch, "win32", claims=[None], wait=("timeout", None))
+
+    # Act
+    result = desktop._claim_single_instance()
+
+    # Assert
+    assert result == (False, None)
+    assert shown == [("이미 실행 중인 앱이 응답하지 않습니다.", None)]
+
+
+@posix_only
+def test_second_run_takes_over_real_lock_when_first_closes_during_wait(lock_home, monkeypatch, handles):
+    # Arrange — 첫 실행이 잠금을 잡고 창을 닫았다(번호만 지움). 아직 잠금은 쥔 상태.
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    _fake_appkit(monkeypatch)
+    first = desktop._posix_try_claim_lock()
+    handles.append(first)
+    desktop._mark_window_closed(first)
+    fake = FakeClock()
+
+    def sleep_then_first_exits(seconds: float) -> None:
+        fake.sleep(seconds)
+        first.close()  # 종료 백업이 끝나 프로세스가 사라진 것을 흉내
+
+    # Act
+    outcome, handle = desktop.wait_for_first_instance(
+        desktop._posix_try_claim_lock, desktop._posix_focus_first_window,
+        timeout=10, poll=1, clock=fake.clock, sleep=sleep_then_first_exits,
+    )
+    if handle is not None:
+        handles.append(handle)
+
+    # Assert
+    assert outcome == "claimed"
+    assert handle is not None and not handle.closed
+    assert fake.sleeps == [1]
+    assert config.INSTANCE_LOCK_PATH.read_text(encoding="ascii") == str(os.getpid())
+
+
+# _show_startup_error
+
+
+def _fake_alert_appkit(monkeypatch):
+    """경고 창을 흉내 내는 가짜 AppKit. 실제 창은 절대 뜨지 않는다."""
+    rec: dict = {"run": 0, "title": None, "body": None, "policy": [], "activated": []}
+
+    class _Alert:
+        @classmethod
+        def alloc(cls):
+            return cls()
+
+        def init(self):
+            return self
+
+        def setAlertStyle_(self, style):
+            rec["style"] = style
+
+        def setMessageText_(self, text):
+            rec["title"] = text
+
+        def setInformativeText_(self, text):
+            rec["body"] = text
+
+        def addButtonWithTitle_(self, title):
+            rec["button"] = title
+
+        def runModal(self):
+            rec["run"] += 1
+
+    class _Application:
+        @staticmethod
+        def sharedApplication():
+            return _Application()
+
+        def setActivationPolicy_(self, policy):
+            rec["policy"].append(policy)
+
+        def activateIgnoringOtherApps_(self, flag):
+            rec["activated"].append(flag)
+
+    module = types.ModuleType("AppKit")
+    module.NSAlert = _Alert
+    module.NSAlertStyleCritical = 2
+    module.NSApplication = _Application
+    module.NSApplicationActivationPolicyRegular = 0
+    monkeypatch.setitem(sys.modules, "AppKit", module)
+    return rec
+
+
+def test_startup_error_on_mac_shows_alert_with_title_and_message_not_stderr(monkeypatch, capsys, tmp_path):
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    rec = _fake_alert_appkit(monkeypatch)
+
+    # Act
+    desktop._show_startup_error("시작하지 못했습니다.", tmp_path / "logs")
+
+    # Assert
+    assert rec["title"] == desktop.APP_TITLE
+    assert rec["body"] == f"시작하지 못했습니다.\n\n로그: {tmp_path / 'logs'}"
+    assert rec["run"] == 1
+    captured = capsys.readouterr()
+    assert captured.err == "" and captured.out == ""
+
+
+def test_startup_error_on_mac_without_log_dir_shows_message_only(monkeypatch):
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    rec = _fake_alert_appkit(monkeypatch)
+
+    # Act
+    desktop._show_startup_error("앱이 이미 실행 중입니다.", None)
+
+    # Assert
+    assert rec["body"] == "앱이 이미 실행 중입니다."
+    assert rec["run"] == 1
+
+
+def test_startup_error_on_mac_falls_back_to_stderr_when_appkit_missing(monkeypatch, capsys, tmp_path):
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    monkeypatch.setitem(sys.modules, "AppKit", None)  # import 시 ImportError
+
+    # Act
+    desktop._show_startup_error("시작하지 못했습니다.", tmp_path / "logs")
+
+    # Assert
+    err = capsys.readouterr().err
+    assert err == f"{desktop.APP_TITLE}: 시작하지 못했습니다.\n\n로그: {tmp_path / 'logs'}\n"
+
+
+# ── 보인 기동 실패의 종료 코드(ADR-004 8-4) ──────────────────────────────────
+
+
+def test_shown_failure_exits_zero_on_mac_so_keepalive_does_not_relaunch(monkeypatch):
+    """맥 상시 구동은 "성공 종료가 아니면 다시 띄운다"다 — 0이 아니면 낫지 않는 실패가 10초마다 다시 뜬다."""
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+
+    assert desktop.shown_failure_exit_code() == 0
+
+
+def test_shown_failure_exits_one_on_windows(monkeypatch):
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+
+    assert desktop.shown_failure_exit_code() == 1
+
+
+def test_main_second_instance_exits_zero_without_showing_anything(monkeypatch):
+    """둘째 실행은 재기동 대상이 아니다 — 0이 아니면 맥 상시 구동이 둘째 실행을 계속 다시 띄운다."""
+    shown = []
+    monkeypatch.setattr(desktop, "_claim_single_instance", lambda: (False, None))
+    monkeypatch.setattr(desktop, "_show_startup_error", lambda message, log_dir: shown.append(message))
+
+    assert desktop.main() == 0
+    assert shown == []
+
+
+@pytest.mark.parametrize(
+    ("platform", "error", "expected"),
+    [("darwin", OSError("x"), 0), ("darwin", RuntimeError("x"), 0), ("win32", OSError("x"), 1)],
+)
+def test_main_shows_single_instance_failure_then_exits_with_platform_code(monkeypatch, platform, error, expected):
+    """1단계 실패(잠금 파일·뮤텍스·자료 폴더 결정)도 사람에게 보이고, 맥은 다시 뜨지 않게 0으로 끝난다."""
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", platform)
+    shown = []
+
+    def fail():
+        raise error
+
+    monkeypatch.setattr(desktop, "_claim_single_instance", fail)
+    monkeypatch.setattr(desktop, "_show_startup_error", lambda message, log_dir: shown.append((message, log_dir)))
+
+    # Act
+    code = desktop.main()
+
+    # Assert — 문구에는 예외 메시지가 아니라 종류 이름만 실린다.
+    assert code == expected
+    assert shown == [(f"시작하지 못했습니다 ({type(error).__name__}).", None)]
+
+
+# ── 맥 앱 종료 요청에 종료 순서 걸기 ─────────────────────────────────────────
+
+
+def test_app_quit_hook_on_mac_runs_callback_when_app_is_about_to_terminate(monkeypatch):
+    """Cmd+Q·로그아웃은 ``webview.start()``로 돌아오지 않는다 — 끝나기 직전 알림에 걸려 있어야 종료 백업이 돈다."""
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    registered = []
+
+    class FakeCenter:
+        def addObserverForName_object_queue_usingBlock_(self, name, obj, queue, block):
+            registered.append((name, block))
+            return "observer-token"
+
+    monkeypatch.setitem(
+        sys.modules, "AppKit", types.SimpleNamespace(NSApplicationWillTerminateNotification="will-terminate")
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "Foundation",
+        types.SimpleNamespace(NSNotificationCenter=types.SimpleNamespace(defaultCenter=lambda: FakeCenter())),
+    )
+    calls = []
+
+    # Act
+    token = desktop._on_app_quit(lambda: calls.append("finish"))
+
+    # Assert — 걸기만 하고 부르지 않는다. 알림이 오면 한 번 부른다.
+    assert token == "observer-token"
+    assert [name for name, _block in registered] == ["will-terminate"]
+    assert calls == []
+    registered[0][1](object())
+    assert calls == ["finish"]
+
+
+def test_app_quit_hook_is_not_registered_on_windows(monkeypatch):
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+    monkeypatch.setitem(sys.modules, "AppKit", None)  # 불러오면 ImportError — 불러오지 않아야 한다
+
+    assert desktop._on_app_quit(lambda: None) is None
