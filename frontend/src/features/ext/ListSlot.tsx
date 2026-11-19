@@ -266,7 +266,7 @@ export function ListPanel({
                       .filter(Boolean)
                       .join(", ")}
                     className={
-                      "flex min-h-15 items-center gap-3 border-b border-line text-left " +
+                      "flex min-h-15 items-center gap-3 border-b border-line px-2.5 text-left " +
                       "hover:bg-surface-soft active:bg-surface-soft disabled:opacity-45"
                     }
                   >

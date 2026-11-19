@@ -94,6 +94,7 @@ export function ExtDialog({
   const [sawForm, setSawForm] = useState(false);
 
   const session = useRef("");
+  const stepTitle = useRef("");
   const revision = useRef(0);
   const composing = useRef(false);
   const deferred = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -302,12 +303,10 @@ export function ExtDialog({
     onClose();
   };
 
+  // 결과 화면의 머리 제목은 앞 단계 제목을 잇는다 — 결과 제목은 상자 안에만 쓴다(사양서 5).
+  if (view.kind === "form" || view.kind === "confirm") stepTitle.current = view.screen.title;
   const title =
-    view.kind === "form" || view.kind === "confirm"
-      ? view.screen.title
-      : view.kind === "result"
-        ? view.screen.title || action.label
-        : action.label;
+    view.kind === "form" || view.kind === "confirm" ? view.screen.title : stepTitle.current || action.label;
 
   return (
     <Dialog.Root

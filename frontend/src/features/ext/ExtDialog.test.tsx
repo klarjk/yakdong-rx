@@ -130,6 +130,8 @@ describe("확장 대화상자", () => {
     expect(alert).toHaveTextContent("결과를 알 수 없습니다");
     const locked = screen.getByRole("button", { name: "실행A" });
     expect(locked).toHaveAttribute("aria-disabled", "true");
+    // 머리 제목은 앞 단계 제목을 잇는다 — 결과 상자 제목을 머리에 겹쳐 쓰지 않는다(사양서 5·시안 공통 ①)
+    expect(screen.getByRole("dialog", { name: "확인제목A" })).toBeInTheDocument();
 
     await user.click(locked);
 
