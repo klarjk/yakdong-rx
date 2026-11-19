@@ -1,0 +1,247 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>확정 시안 — 필요할 때 여는 대기실 판 + 처방전 종이 줄</title><style>
+@font-face{font-family:"Gothic A1";font-weight:400;src:url("../../../../frontend/src/assets/fonts/GothicA1-Regular.woff2") format("woff2")}
+@font-face{font-family:"Gothic A1";font-weight:500;src:url("../../../../frontend/src/assets/fonts/GothicA1-Medium.woff2") format("woff2")}
+@font-face{font-family:"Gothic A1";font-weight:700;src:url("../../../../frontend/src/assets/fonts/GothicA1-Bold.woff2") format("woff2")}
+@font-face{font-family:"Gothic A1";font-weight:800;src:url("../../../../frontend/src/assets/fonts/GothicA1-ExtraBold.woff2") format("woff2")}
+:root{--bg:#F3F5F1;--surface:#fff;--soft:#EEF3EC;--ink:#1C241E;--muted:#55605A;--faint:#8A958E;--line:#EEF1EC;
+--line-strong:#D0D9CE;--field:#B9C6B8;--primary:#2E5E3E;--primary-ink:#1F4129;--on-primary-muted:#E4EEE6;
+--manual:#B4581F;--manual-soft:#FCEBDD;--manual-ink:#8A3F10;--danger:#A3261B;--danger-soft:#FBE9E7;--warn-dot:#F2B37A;
+--shadow-card:0 1px 3px rgba(28,36,30,.08);--shadow-dialog:0 8px 32px rgba(28,36,30,.24)}
+*{box-sizing:border-box}
+body{margin:0;background:#DDE3DA;color:var(--ink);font:400 16px/24px "Gothic A1","Apple SD Gothic Neo",sans-serif;padding:40px 40px 120px}
+h1.doc{font:800 26px/34px "Gothic A1",sans-serif;margin:0 0 6px}
+p.doc{margin:0 0 28px;color:var(--muted);max-width:980px}
+h2.cap{font:800 17px/24px "Gothic A1",sans-serif;margin:44px 0 4px}
+p.cap{margin:0 0 12px;color:var(--muted);font-size:14px;line-height:20px;max-width:1100px}
+.frame{background:var(--bg);display:flex;flex-direction:column;overflow:hidden;position:relative;box-shadow:0 6px 28px rgba(28,36,30,.22);border-radius:10px}
+.f1440{width:1440px;height:960px}.f1280{width:1280px;height:800px}
+.f1280 .rightcol{gap:10px}.f1280 .rightcol .card{padding:12px 20px}.f1280 .body{padding:14px 28px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+/* 상단 띠 */
+.nav{height:72px;flex:none;background:var(--primary);display:flex;align-items:center;gap:24px;padding:14px 28px}
+.brand{font:800 19px/24px "Gothic A1",sans-serif;color:#fff}
+.menu{display:flex;gap:4px}
+.menu span{height:44px;display:flex;align-items:center;border-radius:999px;padding:0 20px;font-size:17px;color:var(--on-primary-muted)}
+.menu span.on{background:#fff;color:var(--ink);font-weight:700}
+.nav .right{margin-left:auto;display:flex;align-items:center;gap:14px}
+.status{font:700 14px/20px "Gothic A1",sans-serif;color:#fff;display:flex;align-items:center;gap:8px}
+.status i{width:10px;height:10px;border-radius:99px;background:var(--warn-dot)}
+.navact{height:40px;padding:0 16px;border-radius:999px;border:1.5px solid rgba(255,255,255,.55);color:#fff;font-weight:700;font-size:14px}
+.navact[aria-disabled=true]{opacity:.5}
+.navsep{width:1px;height:28px;background:rgba(255,255,255,.3)}
+/* 환자·처방 줄 */
+.ptrow{flex:none;background:#fff;border-bottom:1px solid var(--line-strong);display:flex;align-items:flex-end;gap:16px;padding:12px 28px}
+.pt{display:flex;align-items:center;gap:12px;background:var(--soft);border-radius:999px;padding:6px 8px 6px 6px}
+.pt .av{width:48px;height:48px;border-radius:99px;background:var(--primary);color:#fff;font:800 20px/48px "Gothic A1",sans-serif;text-align:center}
+.pt b{display:block;font:800 20px/28px "Gothic A1",sans-serif}
+.pt small{display:block;font-size:14px;line-height:20px;color:var(--muted)}
+.b-round{height:40px;padding:0 16px;border-radius:999px;background:#fff;border:1px solid var(--field);font-size:14px}
+.b-outline{height:46px;padding:0 20px;border-radius:10px;background:#fff;border:2px solid var(--primary);color:var(--primary);font:700 17px/24px "Gothic A1",sans-serif;white-space:nowrap}
+.b-soft{height:36px;padding:0 16px;border-radius:999px;background:var(--soft);color:var(--primary);font:700 14px/20px "Gothic A1",sans-serif;white-space:nowrap}
+.b-primary,.b-ink{height:56px;border-radius:14px;color:#fff;font:800 18px/26px "Gothic A1",sans-serif;flex:1}
+.b-primary{background:var(--primary)}.b-ink{background:var(--ink)}
+.dis{opacity:.45}
+.fld{display:flex;flex-direction:column;gap:2px}
+.fld label{font-size:13px;line-height:18px;color:var(--muted)}
+.fld .in{height:46px;border:1px solid var(--field);border-radius:10px;background:#fff;padding:0 14px;display:flex;align-items:center}
+.fld .in.ro{background:var(--bg);color:var(--muted)}
+.grow{flex:1;min-width:0}
+/* 본문 */
+.body{flex:1;min-height:0;display:flex;gap:20px;padding:18px 28px}
+.left{flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;position:relative}
+.rightcol{width:500px;flex:none;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.card{background:#fff;border-radius:16px;box-shadow:var(--shadow-card);padding:18px 24px}
+.card h3{margin:0 0 8px;font:800 17px/24px "Gothic A1",sans-serif;display:flex;align-items:center;gap:10px}
+.herb{display:flex;flex-direction:column;min-height:0}
+.hrow{display:grid;grid-template-columns:1fr 96px 120px 130px 40px;gap:8px;align-items:center;height:46px;border-bottom:1px solid var(--line)}
+.hrow.head{height:30px;font-size:13px;color:var(--muted)}
+.hrow .c{height:38px;border:1px solid var(--line-strong);border-radius:10px;padding:0 12px;display:flex;align-items:center;font-size:18px}
+.hrow .n{justify-content:flex-end}
+.hrow .g{color:var(--muted);font-size:18px;text-align:right;padding-right:8px}
+.hrow .x{color:var(--faint);text-align:center}
+.hfoot{border-top:2px solid var(--ink);margin-top:-1px;padding-top:12px;display:flex;align-items:center;gap:20px}
+.hfoot .sum{margin-left:auto;color:var(--muted)}
+.hfoot .tot b{font:800 22px/30px "Gothic A1",sans-serif}
+.kinds{display:flex;gap:8px;margin-bottom:10px}
+.kinds span{flex:1;height:48px;border-radius:999px;background:var(--soft);color:var(--primary);font:700 17px/48px "Gothic A1",sans-serif;text-align:center}
+.kinds span.on{background:var(--primary);color:#fff}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.four .in{justify-content:flex-end;font-size:18px}
+.liq{font:800 20px/30px "Gothic A1",sans-serif;color:var(--muted)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{height:34px;border-radius:999px;border:2px solid var(--line-strong);color:var(--muted);font-size:14px;line-height:30px;padding:0 14px}
+.tags span.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
+.pay{display:grid;grid-template-columns:1fr 1.2fr 96px;gap:8px;align-items:end}
+.cycle{height:44px;border:2px solid var(--ink);border-radius:10px;font-weight:800;text-align:center;line-height:40px;background:#fff}
+.cta{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.cta .two{display:flex;gap:12px}
+.hint{margin:0;font-size:14px;line-height:20px;color:var(--muted)}
+/* 대기 목록 공통 */
+.q-head{display:flex;align-items:center;gap:8px;font:800 17px/24px "Gothic A1",sans-serif}
+.q-live{margin-left:auto;font:400 13px/18px "Gothic A1",sans-serif;color:var(--muted);display:flex;align-items:center;gap:6px}
+.q-live i{width:8px;height:8px;border-radius:9px;background:var(--primary)}
+.q-live.off i{background:var(--danger)}.q-live.wait i{background:var(--warn-dot)}
+.q-group{font-size:13px;line-height:18px;color:var(--muted);display:flex;gap:6px;align-items:center;margin:12px 0 4px}
+.q-group b{font-weight:700;color:var(--ink)}
+.q-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border-radius:12px;padding:8px 10px;min-height:56px}
+.q-row:hover{background:var(--soft)}
+.q-row.cur{background:var(--soft);box-shadow:inset 3px 0 0 var(--primary)}
+.q-row .nm{font:700 17px/24px "Gothic A1",sans-serif}
+.q-row .sub{font-size:13px;line-height:18px;color:var(--muted)}
+.q-row .bd{margin-left:auto;display:flex;gap:4px}
+.badge{height:24px;border-radius:999px;background:var(--bg);border:1px solid var(--line-strong);font-size:13px;line-height:22px;padding:0 9px;color:var(--muted);white-space:nowrap}
+.q-msg{color:var(--muted);font-size:14px;line-height:20px;padding:14px 10px}
+.q-msg b{display:block;color:var(--ink);font-size:16px;line-height:24px}
+/* A — 왼쪽 레일 */
+.withrail{flex:1;min-height:0;display:flex}
+.rail{width:248px;flex:none;background:#E9EEE6;border-right:1px solid var(--line-strong);padding:16px 12px;display:flex;flex-direction:column;overflow:hidden}
+.rail .q-head{padding:0 10px}
+.spine{width:68px;flex:none;background:#E9EEE6;border-right:1px solid var(--line-strong);padding:12px 0;display:flex;flex-direction:column;align-items:center;gap:8px}
+.spine .cnt{font:800 17px/24px "Gothic A1",sans-serif}
+.spine .lbl{font-size:13px;color:var(--muted);line-height:18px;margin-bottom:6px}
+.spine .av{width:44px;height:44px;border-radius:99px;background:#fff;border:1px solid var(--line-strong);font:700 17px/42px "Gothic A1",sans-serif;text-align:center}
+.spine .av.cur{background:var(--primary);border-color:var(--primary);color:#fff}
+.spine .dv{width:28px;height:1px;background:var(--line-strong);margin:4px 0}
+.spine .open{margin-top:auto;width:44px;height:44px;border-radius:99px;color:var(--muted);font-size:18px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+/* B — 약재 표 아래 선반 */
+.shelf{flex:none;background:#fff;border-radius:16px;box-shadow:var(--shadow-card);padding:14px 20px 16px}
+.shelf .cols{display:flex;gap:24px;margin-top:6px}
+.shelf .col{min-width:0}
+.shelf .col .q-group{margin-top:4px}
+.tiles{display:flex;gap:8px;flex-wrap:wrap}
+.tile{min-width:148px;border:1px solid var(--line-strong);border-radius:12px;padding:8px 12px;text-align:left;background:#fff}
+.tile.cur{border:2px solid var(--primary);padding:7px 11px;background:var(--soft)}
+.tile .nm{font:700 17px/24px "Gothic A1",sans-serif;display:block}
+.tile .sub{font-size:13px;line-height:18px;color:var(--muted);display:block}
+.tile .bd{display:flex;gap:4px;margin-top:6px}
+.shelf .acts{margin-left:14px;display:flex;gap:8px}
+/* C — 약재 표 위에 여는 판 */
+.over{position:absolute;inset:0;background:#fff;border-radius:16px;box-shadow:var(--shadow-card);padding:20px 24px;display:flex;flex-direction:column}
+.over .lead{font:800 20px/28px "Gothic A1",sans-serif;margin:0}
+.over .two{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;margin-top:6px;overflow:hidden}
+.over .q-row{min-height:60px;border-bottom:1px solid var(--line);border-radius:0}
+.over .q-row .nm{font-size:18px}
+.qbtn{height:40px;padding:0 14px 0 12px;border-radius:999px;background:var(--primary);color:#fff;font:700 14px/20px "Gothic A1",sans-serif;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.qbtn em{font-style:normal;background:#fff;color:var(--primary);border-radius:99px;min-width:22px;height:22px;line-height:22px;text-align:center;font-weight:800;padding:0 6px}
+.actrow{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line-strong);padding-top:10px}
+.actrow .b-act{flex:1}
+.b-act{height:44px;border-radius:10px;border:1px solid var(--field);background:#fff;font-weight:700;padding:0 14px;white-space:nowrap}
+.b-act[aria-disabled=true]{color:var(--faint);border-style:dashed}
+/* 확장 없는 설치본의 장식 */
+.deco{flex:1;min-height:120px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.deco svg{width:168px;height:168px}
+.seal{font:800 54px/1 "Gothic A1";letter-spacing:.08em;color:rgba(28,36,30,.05);text-shadow:1.5px 1.5px 0 #fff,-1px -1px 0 rgba(28,36,30,.13);
+border:5px solid rgba(28,36,30,.055);box-shadow:1.5px 1.5px 0 #fff,inset 1.5px 1.5px 0 rgba(28,36,30,.1),inset -1.5px -1.5px 0 #fff,-1px -1px 0 rgba(28,36,30,.1);border-radius:12px;padding:20px 22px 16px 24px;writing-mode:vertical-rl;transform:rotate(-3deg)}
+.ghost{flex:1;min-height:0;margin-top:8px;background:repeating-linear-gradient(to bottom,transparent 0 45px,var(--line) 45px 46px);
+-webkit-mask-image:linear-gradient(to bottom,#000,transparent 92%);mask-image:linear-gradient(to bottom,#000,transparent 92%)}
+.herb.tall{flex:1}
+/* 공통 견본 */
+.samples{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start}
+.dlg{width:520px;background:#fff;border-radius:16px;box-shadow:var(--shadow-dialog);padding:24px}
+.dlg h3{margin:0;font:800 17px/24px "Gothic A1",sans-serif}
+.dlg .who{margin:2px 0 14px;font-size:14px;line-height:20px;color:var(--muted)}
+.steps{display:flex;gap:6px;margin:0 0 14px;font-size:13px;line-height:18px;color:var(--muted)}
+.steps b{color:var(--ink)}
+.dlg .fld{margin-bottom:12px}
+.dlg .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dlg .ta{height:72px;align-items:flex-start;padding-top:10px}
+.dlg .btns{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.dlg .btns .b-primary{flex:none;height:46px;padding:0 22px;font-size:17px}
+.radio{display:flex;gap:8px}
+.radio span{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--field);line-height:42px}
+.radio span.on{border:2px solid var(--primary);color:var(--primary);font-weight:700;line-height:40px}
+.block{background:var(--danger-soft);border-radius:10px;padding:12px 16px;margin-bottom:14px;font-size:14px;line-height:20px}
+.block b{color:var(--danger);display:block;font-size:16px;line-height:24px}
+.err{color:var(--danger);font:700 14px/20px "Gothic A1",sans-serif}
+.fld .in.bad{border:2px solid var(--danger)}
+dl.sum{margin:0;display:grid;grid-template-columns:110px 1fr;gap:8px 12px}
+dl.sum dt{color:var(--muted);font-size:14px}dl.sum dd{margin:0;font-weight:700}
+.warn{background:var(--manual-soft);color:var(--manual-ink);border-radius:10px;padding:12px 16px;font-weight:700;margin-top:14px}
+.unknown{background:var(--manual-soft);color:var(--manual-ink);border-radius:10px;padding:14px 16px}
+.unknown b{display:block;font-size:17px;line-height:24px}
+.band{background:var(--soft);padding:10px 28px;display:flex;align-items:center;gap:12px}
+.band b{color:var(--primary)}
+.statebox{width:248px;background:#E9EEE6;border-radius:12px;padding:16px 12px}
+.setcard{width:560px}
+.setcard p{margin:0 0 12px;color:var(--muted);font-size:14px;line-height:20px}
+.setcard ul{margin:0 0 14px;padding-left:18px;font-size:14px;line-height:22px}
+.okline{margin-top:12px;background:var(--soft);color:var(--primary);font-weight:700;border-radius:10px;padding:12px 16px;display:flex;align-items:center;gap:12px}
+</style></head><body><h1 class="doc">확정 시안 — 필요할 때 여는 대기실 판 + 처방전 종이 줄</h1><p class="doc">2026-11-19 원장님 선택: C안 배치에 B안의 빈 자리 장식. — 이름·번호는 모두 가짜 값입니다. 앱 이름 표시는 「약동」으로 바꿨습니다.</p><h2 class="cap">1. 확장이 있을 때 · 환자를 고르기 전 · 1440×960</h2><p class="cap">환자가 없으면 약재 표 자리에 대기실 판이 크게 열려 있다(「서식 불러오기」 판과 같은 방식). 줄을 누르면 판이 닫히고 그 환자의 처방이 시작된다. 커스텀 단추는 상단 띠 오른쪽 — 아직 쓸 수 없으면 흐려지고 옆에 이유가 보인다.</p><div id="f1"><div class="frame f1440"><div class="nav"><span class="brand">약동</span>
+<div class="menu"><span class="on">처방전</span><span>되돌리기</span><span>불러오기</span><span>설정</span></div>
+<div class="right"><span style="font-size:13px;color:var(--on-primary-muted)">환자를 고른 뒤 쓸 수 있습니다</span><button class="navact" aria-disabled="true">의료문서</button><button class="navact" aria-disabled="true">복약편지</button></div></div><div class="ptrow"><button class="b-outline">새로 입력</button><button class="qbtn">대기실 <em>6</em></button>
+<div class="fld" style="width:160px"><label>처방일</label><div class="in">2026.11.19</div></div>
+<div class="fld grow"><label>처방명</label><div class="in" style="font:800 20px/28px 'Gothic A1'"></div></div>
+<div class="fld" style="width:120px"><label>출전</label><div class="in"></div></div>
+<button class="b-outline">서식 불러오기</button></div><div class="body"><div class="left"><div class="card herb "><div class="hrow head"><div>약재</div><div>수치</div><div>돈수</div><div style="text-align:right;padding-right:8px">그램</div><div></div></div>
+<div class="hrow"><div class="c"></div><div class="c n"></div><div class="c n"></div><div class="g"></div><div></div></div><div class="hfoot"><button class="b-soft">+ 약재 추가</button><span class="sum">돈수 합 —</span><span class="tot">약재총량 <b>≈ 0 g</b></span></div></div><div class="over"><div class="q-head"><p class="lead">누구의 처방을 쓸까요?</p><span class="q-live"><i></i>14:02 갱신</span><button class="b-soft" style="margin-left:12px">닫기</button></div><div class="two"><div><div class="q-group"><b>접수 대기</b> 3</div><button class="q-row"><span><span class="nm">홍길동</span><br><span class="sub">차트번호 1001</span></span><span class="bd"><span class="badge">침</span><span class="badge">약 상담</span></span></button><button class="q-row"><span><span class="nm">성춘향</span><br><span class="sub">차트번호 1002</span></span><span class="bd"><span class="badge">약 상담</span></span></button><button class="q-row"><span><span class="nm">이몽룡</span><br><span class="sub">차트번호 1003</span></span><span class="bd"><span class="badge">침</span></span></button></div><div><div class="q-group"><b>치료 중</b> 3</div><button class="q-row"><span><span class="nm">심청</span><br><span class="sub">차트번호 1004</span></span><span class="bd"><span class="badge">2번 방</span></span></button><button class="q-row"><span><span class="nm">임꺽정</span><br><span class="sub">차트번호 1005</span></span><span class="bd"><span class="badge">4번 방</span><span class="badge">약 상담</span></span></button><button class="q-row"><span><span class="nm">전우치</span><br><span class="sub">차트번호 없음</span></span><span class="bd"><span class="badge">5번 방</span></span></button></div></div></div></div><div class="rightcol">
+<div class="card"><h3>약종</h3><div class="kinds"><span class="on">탕약</span><span>환제</span><span>산제</span></div><div class="four">
+<div class="fld"><label>첩수</label><div class="in"></div></div><div class="fld"><label>용량 cc</label><div class="in"></div></div>
+<div class="fld"><label>포수</label><div class="in"></div></div><div class="fld"><label>1돈 g</label><div class="in">4</div></div></div></div>
+<div class="card"><h3>총물량 <button class="b-soft" style="margin-left:auto">직접 입력</button></h3><div class="liq">≈ 800 cc<br>≈ 300 cc</div></div>
+<div class="card"><h3>복용주의 · 참고</h3><div class="tags"><span class="">술</span><span class="">커피</span><span class="">닭고기</span><span class="">돼지고기</span><span class="">밀가루 음식</span><span class="">자극성 음식(매운음식,짠음식)</span><span class="">생무우</span><span class="">담배</span><span class="">찬음식(빙과류,청량음료)</span><span class="">응급</span><span class="">택배</span><span class="">CALL</span></div></div>
+<div class="pay"><div class="fld"><label>결제일</label><div class="in" style="color:var(--faint)">yyyy-mm-dd</div></div>
+<div class="fld"><label>금액</label><div class="in"></div></div><div class="cycle" style="font-weight:400;color:var(--muted)">현금 / 카드</div></div>
+<div class="cta"><div class="two"><button class="b-primary dis">저장</button><button class="b-ink dis">발행</button></div><p class="hint">환자를 고른 뒤 저장할 수 있습니다.</p></div></div></div></div></div><h2 class="cap">2. 확장이 있을 때 · 처방 중 · 1280×800 (가장 작은 창)</h2><p class="cap">처방 중에는 목록이 사라지고 환자 옆 「대기실 6」 단추만 남는다. 배치는 오늘과 완전히 같다. 누르면 판이 다시 열린다.</p><div id="f2"><div class="frame f1280"><div class="nav"><span class="brand">약동</span>
+<div class="menu"><span class="on">처방전</span><span>되돌리기</span><span>불러오기</span><span>설정</span></div>
+<div class="right"><button class="navact">의료문서</button><button class="navact">복약편지</button><span class="navsep"></span><span class="status">저장됨 14:02</span></div></div><div class="ptrow"><div class="pt"><span class="av">홍</span><span><b>홍길동</b><small>차트번호 1001</small></span>
+<button class="b-round">환자 바꾸기</button></div><button class="qbtn">대기실 <em>6</em></button>
+<div class="fld" style="width:160px"><label>처방일</label><div class="in">2026.11.19</div></div>
+<div class="fld grow"><label>처방명</label><div class="in" style="font:800 20px/28px 'Gothic A1'">쌍화탕</div></div>
+<div class="fld" style="width:120px"><label>출전</label><div class="in">방약합편</div></div>
+<button class="b-outline">서식 불러오기</button></div><div class="body"><div class="left"><div class="card herb "><div class="hrow head"><div>약재</div><div>수치</div><div>돈수</div><div style="text-align:right;padding-right:8px">그램</div><div></div></div>
+<div class="hrow"><div class="c">백작약</div><div class="c n"></div><div class="c n">2.5</div><div class="g">≈ 200 g</div><div class="x">✕</div></div><div class="hrow"><div class="c">숙지황</div><div class="c n"></div><div class="c n">1</div><div class="g">≈ 80 g</div><div class="x">✕</div></div><div class="hrow"><div class="c">황기</div><div class="c n"></div><div class="c n">1</div><div class="g">≈ 80 g</div><div class="x">✕</div></div><div class="hrow"><div class="c">당귀</div><div class="c n"></div><div class="c n">1</div><div class="g">≈ 80 g</div><div class="x">✕</div></div><div class="hrow"><div class="c">천궁</div><div class="c n"></div><div class="c n">1</div><div class="g">≈ 80 g</div><div class="x">✕</div></div><div class="hrow"><div class="c">계피</div><div class="c n"></div><div class="c n">0.75</div><div class="g">≈ 60 g</div><div class="x">✕</div></div><div class="hrow"><div class="c">감초</div><div class="c n"></div><div class="c n">0.75</div><div class="g">≈ 60 g</div><div class="x">✕</div></div><div class="hrow"><div class="c"></div><div class="c n"></div><div class="c n"></div><div class="g"></div><div></div></div><div class="hfoot"><button class="b-soft">+ 약재 추가</button><span class="sum">돈수 합 8</span><span class="tot">약재총량 <b>≈ 640 g</b></span></div></div></div><div class="rightcol">
+<div class="card"><h3>약종</h3><div class="kinds"><span class="on">탕약</span><span>환제</span><span>산제</span></div><div class="four">
+<div class="fld"><label>첩수</label><div class="in">20</div></div><div class="fld"><label>용량 cc</label><div class="in">120</div></div>
+<div class="fld"><label>포수</label><div class="in">40</div></div><div class="fld"><label>1돈 g</label><div class="in">4</div></div></div></div>
+<div class="card"><h3>총물량 <button class="b-soft" style="margin-left:auto">직접 입력</button></h3><div class="liq">≈ 5,664 cc<br>≈ 1,580 cc</div></div>
+<div class="card"><h3>복용주의 · 참고</h3><div class="tags"><span class="on">술</span><span class="">커피</span><span class="">닭고기</span><span class="on">돼지고기</span><span class="on">밀가루 음식</span><span class="">자극성 음식(매운음식,짠음식)</span><span class="">생무우</span><span class="">담배</span><span class="">찬음식(빙과류,청량음료)</span><span class="">응급</span><span class="">택배</span><span class="">CALL</span></div></div>
+
+<div class="cta"><div class="two"><button class="b-primary">저장</button><button class="b-ink">발행</button></div></div></div></div></div></div><h2 class="cap">3. 확장이 없는 설치본 · 1440×960</h2><p class="cap">「대기실」 단추도 커스텀 단추도 없다. 약재 표 카드가 바닥까지 내려오고 옅은 줄이 아래로 사라진다(누를 수 없는 장식).</p><div id="f3"><div class="frame f1440"><div class="nav"><span class="brand">약동</span>
+<div class="menu"><span class="on">처방전</span><span>되돌리기</span><span>불러오기</span><span>설정</span></div>
+<div class="right"><span class="status">저장됨 14:02</span></div></div><div class="ptrow"><button class="b-outline">새로 입력</button>
+<div class="fld" style="width:160px"><label>처방일</label><div class="in">2026.11.19</div></div>
+<div class="fld grow"><label>처방명</label><div class="in" style="font:800 20px/28px 'Gothic A1'"></div></div>
+<div class="fld" style="width:120px"><label>출전</label><div class="in"></div></div>
+<button class="b-outline">서식 불러오기</button></div><div class="body"><div class="left"><div class="card herb tall"><div class="hrow head"><div>약재</div><div>수치</div><div>돈수</div><div style="text-align:right;padding-right:8px">그램</div><div></div></div>
+<div class="hrow"><div class="c"></div><div class="c n"></div><div class="c n"></div><div class="g"></div><div></div></div><div class="hfoot"><button class="b-soft">+ 약재 추가</button><span class="sum">돈수 합 —</span><span class="tot">약재총량 <b>≈ 0 g</b></span></div><div class=ghost></div></div></div><div class="rightcol">
+<div class="card"><h3>약종</h3><div class="kinds"><span class="on">탕약</span><span>환제</span><span>산제</span></div><div class="four">
+<div class="fld"><label>첩수</label><div class="in"></div></div><div class="fld"><label>용량 cc</label><div class="in"></div></div>
+<div class="fld"><label>포수</label><div class="in"></div></div><div class="fld"><label>1돈 g</label><div class="in">4</div></div></div></div>
+<div class="card"><h3>총물량 <button class="b-soft" style="margin-left:auto">직접 입력</button></h3><div class="liq">≈ 800 cc<br>≈ 300 cc</div></div>
+<div class="card"><h3>복용주의 · 참고</h3><div class="tags"><span class="">술</span><span class="">커피</span><span class="">닭고기</span><span class="">돼지고기</span><span class="">밀가루 음식</span><span class="">자극성 음식(매운음식,짠음식)</span><span class="">생무우</span><span class="">담배</span><span class="">찬음식(빙과류,청량음료)</span><span class="">응급</span><span class="">택배</span><span class="">CALL</span></div></div>
+<div class="pay"><div class="fld"><label>결제일</label><div class="in" style="color:var(--faint)">yyyy-mm-dd</div></div>
+<div class="fld"><label>금액</label><div class="in"></div></div><div class="cycle" style="font-weight:400;color:var(--muted)">현금 / 카드</div></div>
+<div class="cta"><div class="two"><button class="b-primary dis">저장</button><button class="b-ink dis">발행</button></div><p class="hint">환자를 고른 뒤 저장할 수 있습니다.</p></div></div></div></div></div><h2 class="cap">공통 ① 커스텀 단추가 여는 대화상자 — 넣기 · 확인 · 결과 모름</h2>
+<p class="cap">세 안 모두 같다. 확장이 내용을 정하고 본체가 기존 부품으로 그린다. 되돌릴 수 없는 실행은 반드시 확인 단계를 지나고, 결과를 모르면 실행 단추가 잠긴다.</p>
+<div class="samples"><div class="dlg"><h3>의료문서</h3><p class="who">홍길동 · 차트번호 1001</p>
+<div class="steps"><b>내용 넣기</b> › 확인</div>
+<div class="block"><b>아직 진행할 수 없습니다</b>• 진단명을 골라 주세요.</div>
+<div class="fld"><label>문서 종류</label><div class="radio"><span class="on">진단서</span><span>소견서</span><span>진료확인서</span></div></div>
+<div class="row2"><div class="fld"><label>발행일</label><div class="in">2026.11.19</div></div>
+<div class="fld"><label>진단명</label><div class="in bad" style="color:var(--faint)">찾아서 고르기</div><span class="err">진단명을 골라 주세요.</span></div></div>
+<div class="fld"><label>소견</label><div class="in ta"></div></div>
+<div class="btns"><button class="b-round" style="height:46px">그만두기</button><button class="b-primary">다음</button></div></div><div class="dlg"><h3>의료문서</h3><p class="who">홍길동 · 차트번호 1001</p>
+<div class="steps">내용 넣기 › <b>확인</b></div>
+<dl class="sum"><dt>문서 종류</dt><dd>진단서</dd><dt>발행일</dt><dd>2026.11.19</dd><dt>진단명</dt><dd>(가짜 진단명)</dd><dt>소견</dt><dd>2주간 안정 가료를 요함</dd></dl>
+<div class="warn">「만들기」를 누르면 차트 프로그램에 바로 들어가고, 이 앱에서 되돌릴 수 없습니다.</div>
+<div class="btns"><button class="b-outline">돌아가 고치기</button><button class="b-primary">만들기</button></div></div><div class="dlg"><h3>의료문서</h3><p class="who">홍길동 · 차트번호 1001</p>
+
+<div class="unknown"><b>결과를 알 수 없습니다</b>다시 누르지 말고 원래 프로그램에서 들어갔는지 확인하세요.</div>
+<div class="btns"><button class="b-primary dis" aria-disabled="true">만들기</button><button class="b-round" style="height:46px">닫기</button></div></div></div>
+<h2 class="cap">공통 ② 대기실 목록의 상태 문구</h2><p class="cap">끊기면 낡은 명단을 비우고 문구만 보인다(엉뚱한 환자를 여는 일을 막는다). 모양은 고른 안의 목록 자리에 맞춘다.</p>
+<div class="samples"><div class="statebox"><div class="q-head" style="padding:0 10px">대기실<span class="q-live wait"><i></i>연결 중</span></div><div class="q-msg"><b>연결하는 중입니다</b>잠시만 기다려 주세요.</div></div>
+<div class="statebox"><div class="q-head" style="padding:0 10px">대기실<span class="q-live off"><i></i>끊김</span></div><div class="q-msg"><b>대기실과 연결이 끊겼습니다</b>낡은 명단은 지웠습니다. 다시 이어지면 목록이 돌아옵니다. 그동안은 「새로 입력」으로 환자를 찾으세요.</div></div>
+<div class="statebox"><div class="q-head" style="padding:0 10px">대기실<span class="q-live off"><i></i>응답 없음</span></div><div class="q-msg"><b>대기실이 답하지 않습니다</b>5초 안에 답이 없었습니다. 곧 다시 물어봅니다.</div></div>
+<div class="statebox"><div class="q-head" style="padding:0 10px">대기실<span class="q-live"><i></i>14:02 갱신</span></div><div class="q-msg"><b>기다리는 환자가 없습니다</b></div></div></div>
+<h2 class="cap">공통 ③ 등록부에 없는 환자를 대기실에서 골랐을 때 — 「등록 전」 띠</h2><p class="cap">차트번호·이름이 채워진 채 열리고, 저장하는 순간 함께 등록된다.</p>
+<div class="samples"><div style="width:900px;border-radius:10px;overflow:hidden;box-shadow:var(--shadow-card)"><div class="band"><b>등록 전</b><span>저장하면 이 환자가 새로 등록됩니다. 차트번호는 대기실에서 온 값이라 여기서 고칠 수 없습니다.</span></div>
+<div class="ptrow" style="border:0"><div class="fld" style="width:140px"><label>차트번호</label><div class="in ro">1006</div></div><div class="fld" style="width:180px"><label>이름</label><div class="in">장길산</div></div>
+<button class="b-round" style="margin-bottom:3px">환자 바꾸기</button><div class="fld grow"><label>처방명</label><div class="in"></div></div></div></div></div>
+<h2 class="cap">공통 ④ 설정 화면 — 오류 보고 카드</h2><p class="cap">설정 왼쪽 칸 약종 카드 아래 빈 자리에 놓는다.</p>
+<div class="samples"><div class="card setcard"><h3>오류 보고</h3><p>앱이 이상하게 움직였을 때 만든이에게 보낼 파일을 만듭니다. 파일은 이 컴퓨터에만 생기고, 앱이 어디로도 보내지 않습니다.</p>
+<ul><li><b>들어가는 것</b> — 앱 판 번호, 윈도우 판, 최근 오류의 종류와 난 자리, 설정값(폴더 경로 제외)</li>
+<li><b>들어가지 않는 것</b> — 환자 이름·차트번호, 처방 내용, 파일 이름과 폴더 경로</li></ul>
+<p>보내기 전에 파일을 직접 열어 볼 수 있습니다. 안에 든 것의 목록이 함께 들어 있습니다.</p>
+<button class="b-outline">오류 보고 파일 만들기</button>
+<div class="okline">만들었습니다 — yakdong-report-20261119-1402.zip<button class="b-soft" style="margin-left:auto;background:#fff">폴더 열기</button></div></div></div></body></html>
