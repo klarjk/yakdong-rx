@@ -95,6 +95,12 @@ uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — YAKDONG_RX_H
 - **남이 만든 xlsx는 `xlsxsafe.read_entries`를 먼저 지나고, 그 바이트를 `BytesIO`로 openpyxl에 넘긴다.** `read_only=True`로 열지 않고(병합 범위가 사라진다) 저장도 하지 않는다.
 - **가져올 파일의 경로는 화면으로 돌려주지 않는다.** 다리·드롭 처리기가 서버의 가져오기 목록에 넣고 화면은 번호만 본다.
 
+## 개발계획서
+
+- [001 처방전 코어 이식과 설정 화면](docs/dev/plan/DEV_PLAN-001-core-and-settings.md) — 코어 이식·React 화면·윈도우 설치본 · 완료 · ADR-001·ADR-002
+- [002 엑셀 처방전 가져오기](docs/dev/plan/DEV_PLAN-002-excel-migration.md) — 다른 프로그램의 엑셀 처방전을 읽어 들이는 이전 도우미 · 진행 · ADR-003
+- [003 확장 자리와 제작자 진료실 전환](docs/dev/plan/DEV_PLAN-003-extension-slots-and-switchover.md) — 병원 전용 기능을 본체 밖 확장으로 얹는 틀·맥 상시 구동·윈도우 설치본 자동 확인 · 진행 · ADR-004(예정)
+
 ## 윈도우·맥 분기
 
 배포는 윈도우, 개발은 맥이다. **한쪽 전용 호출을 들일 때는 다른 쪽 분기를 같은 함수 안에 함께 쓴다.**
