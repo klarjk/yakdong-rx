@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from yakdong_rx import db, settings
+from yakdong_rx import db, report, settings
 
 # 접두·태그 줄은 001-N18이 쓰고 이후 아무도 고치지 않는다(ADR-002 2-2).
 router = APIRouter(prefix="/api/common", tags=["common"])
@@ -36,6 +37,50 @@ def _boot_notices(request: Request) -> list[BootNotice]:
 def boot(request: Request) -> BootInfo:
     """첫 화면이 읽는 기동 사실. 새 DB 알림이 여기 실린다(ADR-002 5-1)."""
     return BootInfo(notices=_boot_notices(request))
+
+
+class ErrorReportContents(BaseModel):
+    """보고 파일에 들어가는 것·들어가지 않는 것. 설정 화면 카드가 이 글자를 그대로 보인다."""
+
+    included: list[str]
+    excluded: list[str]
+
+
+class ErrorReportMade(BaseModel):
+    """만든 파일의 이름만. 폴더 경로는 싣지 않는다 — 「폴더 열기」가 서버 쪽에서 연다."""
+
+    file_name: str
+
+
+class ErrorReportFailed(BaseModel):
+    message: str
+
+
+class ErrorReportOpened(BaseModel):
+    opened: bool
+
+
+@router.get("/error-report")
+def error_report_contents() -> ErrorReportContents:
+    return ErrorReportContents(included=list(report.INCLUDED), excluded=list(report.EXCLUDED))
+
+
+@router.post("/error-report", responses={409: {"model": ErrorReportFailed}})
+def make_error_report() -> ErrorReportMade:
+    """오류 보고 파일을 이 컴퓨터에 만든다. 앱은 이 파일을 어디로도 보내지 않는다(003-N10)."""
+    try:
+        made = report.make()
+    except report.ReportFailed as exc:
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=409, content=ErrorReportFailed(message=str(exc)).model_dump()
+        )
+    return ErrorReportMade(file_name=made.file_name)
+
+
+@router.post("/error-report/folder/open")
+def open_error_report_folder() -> ErrorReportOpened:
+    """보고 폴더를 연다. 화면이 경로를 보내는 자리가 없다(ADR-002 7-1)."""
+    return ErrorReportOpened(opened=report.open_folder())
 
 
 def settings_snapshot() -> settings.Settings:

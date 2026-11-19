@@ -57,3 +57,16 @@ test("설정 화면에서 환산·계산식·약종을 맞추면 새 처방이 �
   await expect(page.getByLabel("포수")).toHaveValue("21");
   await expect(page.getByLabel("1돈 g")).toHaveValue("3.75");
 });
+
+// 003-N10 — 오류 보고 카드는 「설정 저장」과 무관하게 바로 파일을 만들고 이름만 보인다.
+test("설정 화면 약종 카드 아래 오류 보고 카드에서 보고 파일을 만든다", async ({ page }) => {
+  await installLateBridge(page);
+  await page.goto("/#/settings");
+  await expect(page.getByText("들어가는 것")).toBeVisible();
+  await expect(page.getByText(/— 앱 판 번호, 운영체제 판, 최근 오류의 종류와 난 자리, 설정값\(폴더 경로 제외\)$/)).toBeVisible();
+  await expect(page.getByText(/— 환자 이름·차트번호, 처방 내용, 파일 이름과 폴더 경로$/)).toBeVisible();
+
+  await page.getByRole("button", { name: "오류 보고 파일 만들기" }).click();
+
+  await expect(page.getByText(/^만들었습니다 — error-report-\d{8}-\d{6}\.txt$/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "폴더 열기" })).toBeVisible();});

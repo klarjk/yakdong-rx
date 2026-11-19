@@ -86,6 +86,9 @@ APP_DIR = _resolve_app_dir()
 #: 로그 폴더(ADR-002 6-4).
 LOG_DIR = APP_DIR / "logs"
 
+#: 오류 보고 파일 자리(003-N10). 앱이 만든 파일만 놓이고, 앱은 이 파일을 어디로도 보내지 않는다.
+REPORT_DIR = APP_DIR / "reports"
+
 #: 처방 DB 구조. 패키지 안에 둔다 — 설치본에는 저장소 루트가 없다(ADR-002 6-3).
 SCHEMA_PATH = Path(__file__).resolve().parent / "resources" / "schema.sql"
 

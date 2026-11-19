@@ -18,6 +18,7 @@ import {
   type SettingsForm,
   type SettingsOut,
 } from "./form";
+import { ErrorReportCard } from "./ErrorReportCard";
 import { DataCard, ImportCard, KindsCard, LiquidCard, PrintCard } from "./SettingsCards";
 
 /** 파일 이름 예시를 묻기 전에 기다리는 시간(ms) — 칠 때마다 묻지 않는다. */
@@ -134,7 +135,11 @@ function SettingsEditor({ initial }: { initial: SettingsOut }) {
         </div>
       ) : null}
       <div className="grid grid-cols-[1.15fr_1fr] items-start gap-5">
-        <KindsCard kinds={form.kinds} errors={errors} onChange={updateKind} />
+        {/* 격자로 쌓는다 — 약종 카드의 self-start가 세로 정렬로만 읽혀 너비는 칸을 채운다. */}
+        <div className="grid gap-3.5">
+          <KindsCard kinds={form.kinds} errors={errors} onChange={updateKind} />
+          <ErrorReportCard />
+        </div>
         <div className="flex flex-col gap-3.5">
           <LiquidCard form={form} errors={errors} update={update} />
           <PrintCard
