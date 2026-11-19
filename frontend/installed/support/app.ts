@@ -53,6 +53,8 @@ function freePort(): Promise<number> {
 
 /** 설치된 앱을 띄우고 그 화면에 붙는다. 첫 실행은 WebView2 준비까지 걸려 넉넉히 기다린다. */
 export async function launchInstalled(exe: string): Promise<{ browser: Browser; page: Page }> {
+  // 아래 정책 값은 기계 전체의 WebView2 앱에 디버깅 포트를 건다 — 일회용 빌드 기계 밖에서는 돌리지 않는다.
+  if (process.env.GITHUB_ACTIONS !== "true") throw new Error("설치본 확인은 GitHub 윈도우 빌드 기계에서만 돈다");
   const port = await freePort();
   const debugging = `--remote-debugging-port=${port}`;
   // 빌드 기계는 관리자 권한으로 돈다. WebView2는 150판부터 관리자 권한 프로세스에서 환경 변수와 사용자 영역(HKCU)

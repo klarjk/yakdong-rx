@@ -5,7 +5,8 @@
 한의원 처방전 작성·엑셀 발행 윈도우 데스크톱 앱. 비공개 진료 콘솔에서 처방전 기능만 떼어낸
 **공개 배포판**이다. 안쪽은 `127.0.0.1`의 FastAPI 서버이고, 같은 프로세스의 pywebview 창이
 React 화면을 띄운다(ADR-002).
-**배포는 윈도우만, 맥은 개발용 실행만.** 코드는 맥에서도 돌아야 한다(개발·시험).
+**배포는 윈도우 설치본만.** 맥은 개발 실행과 제작자 맥 앱(비공개 확장 저장소가 묶는다, ADR-004)을 지원한다 —
+맥 분기도 실사용 코드다.
 
 **이 저장소는 공개된다.** 이 저장소에는 실제 진료 데이터가 없고, 앞으로도 들어오면 안 된다.
 
@@ -52,14 +53,15 @@ uv sync --extra dev                    # 파이썬 환경 (창까지 띄우려�
 (cd frontend && npm run test:ime)      # 한글 입력기 시험
 (cd frontend && npm run dev)           # 개발 실행 — 서버와 Vite를 함께 띄운다. 브라우저로 Vite 주소를 연다
 (cd frontend && npm run build)         # 화면 빌드 → src/yakdong_rx/web/
-uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — YAKDONG_RX_HOME으로 자료 폴더를 옮긴다
+uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — 자료 폴더는 -dev가 붙은 폴더, YAKDONG_RX_HOME으로 옮긴다
 ```
 
 판 번호의 기준은 `pyproject.toml`이다. 올릴 때는 `uv version --bump <patch|minor|major>`(잠금 파일도 함께 고친다)
 → `src/yakdong_rx/__init__.py`의 `__version__`을 같은 값으로 → 커밋 → 그 값으로 태그(`v<판>`). 태그만 올리지 않는다.
 
 생성 타입(`frontend/src/api/schema.d.ts`)은 커밋하지 않는다. `npm run gen:api`가 만든다.
-설치본 빌드는 GitHub 윈도우 빌드(`.github/workflows/windows-build.yml`)만 한다 — 로컬에서 PyInstaller·Inno Setup을 돌리지 않는다.
+이 저장소의 설치본은 GitHub 윈도우 빌드(`.github/workflows/windows-build.yml`)만 만든다 — 이 저장소에서 PyInstaller·Inno Setup을 로컬로 돌리지 않는다.
+제작자 맥 앱은 비공개 확장 저장소가 제작자 맥에서 묶는다(ADR-004 §8-2).
 
 ## 설계 규칙
 
@@ -93,6 +95,8 @@ uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — YAKDONG_RX_H
 - **가져오기는 계산하지 않는다.** 파일 값을 그대로 `prescriptions.insert_imported`로 넣는다. 화면 저장(`save`)에 파일 값·그램을
   받는 입력을 더하지 않는다.
 - **남이 만든 xlsx는 `xlsxsafe.read_entries`를 먼저 지나고, 그 바이트를 `BytesIO`로 openpyxl에 넘긴다.** `read_only=True`로 열지 않고(병합 범위가 사라진다) 저장도 하지 않는다.
+- **보인 기동 실패의 종료 코드는 `desktop.shown_failure_exit_code` 한 곳이 정한다.** 맥은 0이다 — 0이 아니면 상시 구동이
+  낫지 않는 실패를 10초마다 다시 띄운다. 기동 실패를 보인 뒤 끝내는 새 경로를 만들면 이 함수의 값으로 끝낸다.
 - **가져올 파일의 경로는 화면으로 돌려주지 않는다.** 다리·드롭 처리기가 서버의 가져오기 목록에 넣고 화면은 번호만 본다.
 
 ## 개발계획서
@@ -109,8 +113,11 @@ uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — YAKDONG_RX_H
 - **발행물 열기** — 윈도우 `os.startfile`, 맥 `open` 명령. **운영체제 명령을 부르는 곳은
   `opener.py` 하나뿐이다.** 다른 모듈에 `subprocess`·`os.system`·`os.startfile`을 들이지 않는다.
   여는 경로는 서버가 만든 경로만이고, 화면이 보낸 경로를 열지 않는다.
-- **단일 실행·창·기동 실패 표시** — 윈도우 `ctypes` 호출은 `desktop.py`에만 두고 맥 분기를 함께 쓴다.
+- **단일 실행·창·기동 실패 표시·앱 종료 요청** — 윈도우 `ctypes` 호출과 맥 `AppKit` 호출은 `desktop.py`에만 두고
+  다른 쪽 분기를 함께 쓴다. 맥 단일 실행은 자료 폴더의 잠금 파일(`config.INSTANCE_LOCK_PATH`)이다.
 - **자료 폴더** — 윈도우 `%LOCALAPPDATA%\yakdong-rx`, 맥 `~/.yakdong-rx`. 분기는 `config.APP_DIR` 한 곳.
-  `YAKDONG_RX_HOME`은 개발·시험 전용이라 설치본(`sys.frozen`)에서는 읽지 않는다.
+  `YAKDONG_RX_HOME`은 개발·시험 전용이라 설치본(`sys.frozen`)에서는 읽지 않는다. 묶지 않은 실행은 `YAKDONG_RX_HOME`이
+  없으면 `-dev`가 붙은 폴더를 쓴다 — 실사용 자료 폴더를 기본값으로 열지 않는다.
+- **맥 자동 기동** — launchd·로그인 항목 코드는 본체에 두지 않는다(비공개 확장 저장소의 설치 스크립트 몫, ADR-004 §8-3).
 
 브라우저를 여는 기능이 필요해지면 파이썬 표준 `webbrowser`를 쓴다.
