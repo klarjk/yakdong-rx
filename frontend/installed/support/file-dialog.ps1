@@ -3,8 +3,13 @@
 #   powershell.exe -File file-dialog.ps1 -ProcessName yakdong-rx -FilePath <full path>
 #
 # The page cannot reach this dialog: the app opens it from Python (window bridge) and never hands a
-# path to the page. So it is driven from outside through UI Automation - put the path into the
-# "File name" box (automation id 1148) and press the default button (automation id 1).
+# path to the page. So it is driven from outside: UI Automation finds the dialog and its controls,
+# and plain window messages act on them - put the path into the "File name" box (control id 1148,
+# class Edit) and tell the dialog its default button (control id 1) was pressed.
+#
+# Controls are matched by id and window class, not by UI Automation control type or pattern: on the
+# build machine these controls show up as bare panes without the value/invoke patterns (seen on the
+# third Windows run).
 #
 # Run with Windows PowerShell 5.1 (UI Automation ships with .NET Framework). Keep this file ASCII:
 # 5.1 reads a BOM-less script as ANSI.
@@ -17,6 +22,14 @@ $ErrorActionPreference = "Stop"
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Namespace YakdongCheck -Name Win32 -MemberDefinition @'
+[DllImport("user32.dll", CharSet = CharSet.Unicode)]
+public static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr wParam, string lParam);
+[DllImport("user32.dll")]
+public static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
+'@
+$WM_SETTEXT = 0x000C
+$WM_COMMAND = 0x0111
 
 $Element = [System.Windows.Automation.AutomationElement]
 $Scope = [System.Windows.Automation.TreeScope]
@@ -38,12 +51,16 @@ function Find-Dialog {
     return $null
 }
 
-function Find-ById($root, $scope, [string]$id, [string[]]$types) {
+function Find-Control($root, [string]$id, [string]$class) {
     $byId = New-Object System.Windows.Automation.PropertyCondition($Element::AutomationIdProperty, $id)
-    foreach ($found in $root.FindAll($scope, $byId)) {
-        if ($types -contains $found.Current.ControlType.ProgrammaticName) { return $found }
+    foreach ($found in $root.FindAll($Scope::Descendants, $byId)) {
+        if ($found.Current.ClassName -eq $class -and $found.Current.NativeWindowHandle -ne 0) { return $found }
     }
     return $null
+}
+
+function Get-Handle($element) {
+    return [IntPtr]$element.Current.NativeWindowHandle
 }
 
 function Write-Tree($root) {
@@ -73,26 +90,27 @@ if ($null -eq $dialog) {
     exit 1
 }
 
-$edit = Wait-Until { Find-ById $dialog ($Scope::Descendants) "1148" @("ControlType.Edit") } $deadline
+$edit = Wait-Until { Find-Control $dialog "1148" "Edit" } $deadline
 if ($null -eq $edit) {
     Write-Host "the dialog has no file name box - it is not an open-file dialog"
     Write-Tree $dialog
     exit 1
 }
-$edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($FilePath)
+$null = [YakdongCheck.Win32]::SendMessage((Get-Handle $edit), $WM_SETTEXT, [IntPtr]::Zero, $FilePath)
 
-$open = Find-ById $dialog ($Scope::Descendants) "1" @("ControlType.Button", "ControlType.SplitButton")
-try {
-    if ($null -eq $open) { throw "default button not found" }
-    $open.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-} catch {
-    Write-Host "default button could not be invoked ($($_.Exception.GetType().Name)) - will press Enter"
+# WM_COMMAND with the default button's id is what the dialog gets when the button is pressed.
+# Unlike a simulated click or key press it does not need the dialog to be the active window.
+$open = Find-Control $dialog "1" "Button"
+if ($null -ne $open) {
+    $null = [YakdongCheck.Win32]::PostMessage((Get-Handle $dialog), $WM_COMMAND, [IntPtr]1, (Get-Handle $open))
+} else {
+    Write-Host "default button not found - will press Enter"
 }
 
 $closed = Wait-Until { -not (Find-Dialog) } (Get-Date).AddSeconds(5)
 if (-not $closed) {
     # Fallback: the box has the path, so Enter in it accepts the dialog.
-    $edit.SetFocus()
+    try { $edit.SetFocus() } catch { Write-Host "could not focus the file name box" }
     [System.Windows.Forms.SendKeys]::SendWait("{ENTER}")
     $closed = Wait-Until { -not (Find-Dialog) } $deadline
 }

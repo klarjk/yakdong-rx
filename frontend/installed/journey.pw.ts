@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { answerFileDialog, closeGracefully, killIfRunning, launchInstalled, requireEnv, Shots } from "./support/app";
+import { answerFileDialog, closeGracefully, dismissOpenWith, killIfRunning, launchInstalled, requireEnv, Shots } from "./support/app";
 
 /** 발행 폴더의 앱 기본값(`config.DEFAULT_EXPORT_DIR`) — 새 자료 폴더라 설정을 건드리지 않았다. */
 const exportDir = () => join(requireEnv("LOCALAPPDATA"), "yakdong-rx", "exports");
@@ -86,6 +86,9 @@ test("설치본에서 처방을 쓰고 저장·발행한 뒤 엑셀 처방전을
       await expect(app.getByText(/^발행했습니다 — |^파일은 만들었지만 열지 못했습니다\.$/)).toBeVisible({ timeout: 60_000 });
       await shots.page(app, "published");
       await shots.desktop("published-desktop");
+      // 엑셀이 없는 빌드 기계에서는 윈도우가 "이 파일을 열 앱 고르기" 창을 띄운다(윈도우 3회차 실측).
+      // 다음 단계의 파일 고르기 창을 가리지 않게 닫는다.
+      await dismissOpenWith();
 
       const files = readdirSync(exportDir()).filter((name) => name.endsWith(".xlsx") && !name.startsWith("~$"));
       expect(files, "발행 폴더의 xlsx").toHaveLength(1);
