@@ -28,10 +28,14 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** `check`가 값을 줄 때까지 기다린다. 끝내 못 받으면 `what`을 실어 던진다. */
 async function until<T>(what: string, seconds: number, check: () => Promise<T | undefined>): Promise<T> {
   const deadline = Date.now() + seconds * 1000;
+  let last = "";
   for (;;) {
-    const value = await check().catch(() => undefined);
+    const value = await check().catch((error: Error & { cause?: { code?: string } }) => {
+      last = ` (마지막 오류: ${error.cause?.code ?? error.message})`;
+      return undefined;
+    });
     if (value !== undefined) return value;
-    if (Date.now() >= deadline) throw new Error(`${what} — ${seconds}초 안에 되지 않았습니다`);
+    if (Date.now() >= deadline) throw new Error(`${what} — ${seconds}초 안에 되지 않았습니다${last}`);
     await sleep(500);
   }
 }
@@ -50,17 +54,29 @@ function freePort(): Promise<number> {
 /** 설치된 앱을 띄우고 그 화면에 붙는다. 첫 실행은 WebView2 준비까지 걸려 넉넉히 기다린다. */
 export async function launchInstalled(exe: string): Promise<{ browser: Browser; page: Page }> {
   const port = await freePort();
+  const debugging = `--remote-debugging-port=${port}`;
+  // 같은 인자를 WebView2의 사용자별 정책 값으로도 준다(실행 파일 이름별) — 1회차 윈도우 실행에서 환경 변수만으로는
+  // 포트가 열리지 않았다. 일회용 빌드 기계의 사용자 영역이라 남는 것이 없다.
+  await run("reg", [
+    "add", "HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments",
+    "/v", `${PROCESS_NAME}.exe`, "/t", "REG_SZ", "/d", debugging, "/f",
+  ]);
   const child = spawn(exe, [], {
     detached: true,
     stdio: "ignore",
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
+    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: debugging },
   });
   child.unref();
 
   const endpoint = `http://127.0.0.1:${port}`;
-  await until("앱 창의 디버깅 포트가 열리기", 120, async () => {
+  await until("앱 창의 디버깅 포트가 열리기", 90, async () => {
     const response = await fetch(`${endpoint}/json/version`);
     return response.ok ? true : undefined;
+  }).catch(async (error: Error) => {
+    const seen = await run("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script("diagnose.ps1")])
+      .then(({ stdout }) => stdout)
+      .catch(() => "(진단 실패)");
+    throw new Error(`${error.message}\n요청한 포트 ${port}\n${seen}`);
   });
   const browser = await chromium.connectOverCDP(endpoint);
   // 앱 창은 사생활 모드라 기본 묶음 밖에 있을 수 있다 — 모든 묶음에서 자기 서버 주소의 쪽을 찾는다.
