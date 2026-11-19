@@ -17,6 +17,8 @@ type Props = {
   hideLabel?: boolean;
   className?: string;
   inputClassName?: string;
+  /** 친 글자가 있는데 후보가 없을 때 목록에 보일 문장. 없으면 목록을 닫는다. */
+  emptyText?: string;
 };
 
 export function SuggestField({
@@ -27,7 +29,9 @@ export function SuggestField({
   hideLabel = false,
   className = "",
   inputClassName = "",
+  emptyText,
 }: Props) {
+  const showEmpty = emptyText !== undefined && value !== "";
   const inputRef = useRef<HTMLInputElement>(null);
   const composingRef = useRef(false);
   const finishComposition = () => {
@@ -61,7 +65,14 @@ export function SuggestField({
       </label>
       <Autocomplete.Portal>
         <Autocomplete.Positioner sideOffset={4}>
-          <Autocomplete.Popup className="w-(--anchor-width) rounded-field bg-surface py-1 shadow-dialog data-empty:hidden">
+          <Autocomplete.Popup
+            className={
+              "w-(--anchor-width) rounded-field bg-surface py-1 shadow-dialog " + (showEmpty ? "" : "data-empty:hidden")
+            }
+          >
+            {showEmpty ? (
+              <Autocomplete.Empty className="px-3 py-2 text-body text-muted">{emptyText}</Autocomplete.Empty>
+            ) : null}
             <Autocomplete.List>
               {(item: string) => (
                 <Autocomplete.Item

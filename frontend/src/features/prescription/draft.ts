@@ -19,6 +19,12 @@ type TextField = {
   [K in keyof PrescriptionDraft]: PrescriptionDraft[K] extends string ? K : never;
 }[keyof PrescriptionDraft];
 
+/**
+ * 「등록 전」 환자(ADR-004 §5-3) — 확장 목록에서 골랐고 등록부에 없는 사람. 저장하면 서버가 등록한다.
+ * 차트번호는 확장에서 온 값이라 고치지 않는다. 이름은 고칠 수 있다.
+ */
+export type PendingPatient = { pickId: string; chartNo: string; name: string };
+
 export type EditorState = {
   draft: PrescriptionDraft;
   revision: number;
@@ -26,6 +32,8 @@ export type EditorState = {
   baseRevision: number;
   prescriptionId: number | null;
   patient: PatientRef | null;
+  /** 등록 전 환자. 있으면 `patient`는 null이다. */
+  pending: PendingPatient | null;
   /** 저장된 처방을 열었을 때 그 행의 차트번호·이름(종이에 찍힌 사실). 새 처방이면 null. */
   recorded: { patient_no: string; patient_name: string; name_changed: boolean } | null;
   deleted: boolean;
@@ -49,7 +57,8 @@ export type Action =
   | { type: "manualValue"; line: 0 | 1; value: string }
   | { type: "apply"; formula: AppliedFormula }
   | { type: "patient"; patient: PatientRef }
-  | { type: "start"; draft: DraftOut; patient: PatientRef | null }
+  | { type: "pendingName"; name: string }
+  | { type: "start"; draft: DraftOut; patient: PatientRef | null; pending?: PendingPatient | null }
   | { type: "open"; prescription: PrescriptionOut }
   | { type: "saved"; prescription: PrescriptionOut; savedAt: string; atRevision: number };
 
@@ -107,6 +116,7 @@ function opened(prescription: PrescriptionOut, revision: number): Partial<Editor
     baseRevision: revision,
     prescriptionId: prescription.id,
     patient: prescription.patient,
+    pending: null,
     recorded: {
       patient_no: prescription.patient_no,
       patient_name: prescription.patient_name,
@@ -183,7 +193,9 @@ export function reducer(state: EditorState, action: Action): EditorState {
       });
     }
     case "patient":
-      return { ...edit(state, draft), patient: action.patient };
+      return { ...edit(state, draft), patient: action.patient, pending: null };
+    case "pendingName":
+      return state.pending ? { ...edit(state, draft), pending: { ...state.pending, name: action.name } } : state;
     case "start": {
       const revision = state.revision + 1;
       return {
@@ -193,6 +205,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         baseRevision: revision,
         prescriptionId: null,
         patient: action.patient,
+        pending: action.pending ?? null,
         recorded: null,
         deleted: false,
         importedOriginal: false,
@@ -209,6 +222,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
           ...state,
           prescriptionId: action.prescription.id,
           patient: action.prescription.patient,
+          pending: null,
           importedOriginal: action.prescription.imported_original,
           savedAt: action.savedAt,
           changedAfterSave: true,
@@ -229,6 +243,7 @@ export function initialState(newDraft: DraftOut): EditorState {
     baseRevision: 0,
     prescriptionId: null,
     patient: null,
+    pending: null,
     recorded: null,
     deleted: false,
     importedOriginal: false,

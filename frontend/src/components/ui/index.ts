@@ -6,5 +6,8 @@ export { CheckboxField, OptionGroup, TagGroup, TagToggle } from "./Choice";
 export { ConfirmDialog } from "./ConfirmDialog";
 export { Notice, type NoticeTone } from "./Notice";
 export { PreviewNumber } from "./PreviewNumber";
+export { RadioField } from "./RadioField";
+export { SelectField } from "./SelectField";
 export { SuggestField } from "./SuggestField";
+export { Textarea } from "./Textarea";
 export { TextField } from "./TextField";

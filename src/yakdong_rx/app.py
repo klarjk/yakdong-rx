@@ -16,6 +16,7 @@ import hmac
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Sequence
 
 from fastapi import FastAPI, Request
 from fastapi.routing import APIRoute
@@ -27,7 +28,9 @@ from yakdong_rx import (
     backup,
     config,
     db,
+    exthost,
     routes_common,
+    routes_ext,
     routes_formula,
     routes_import,
     routes_patient,
@@ -136,7 +139,7 @@ def _operation_id(route: APIRoute) -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """기동 게이트 → 기동 백업 → (요청 처리) → 종료 백업.
+    """기동 게이트 → 기동 백업 → 확장 상주 작업 → (요청 처리) → 확장 멈춤 → 종료 백업.
 
     기동 게이트(`db.open_or_die`)가 예외를 내면 **그 예외를 `app.state.startup_error`에
     남기고** 그대로 전파한다 — 앱을 띄우지 않는다. 설치본은 콘솔 창이 없어 표준 오류가
@@ -154,13 +157,25 @@ async def lifespan(app: FastAPI):
     logger.info("기동 게이트 통과 (db_created=%s)", app.state.boot_result.db_created)
     app.state.backup_result = backup.run_startup_backup()
     logger.info("기동 백업 결과=%s", app.state.backup_result)
+    # 게이트가 실패하면 위에서 끝나므로 여기 닿지 않는다 — 확장 작업은 게이트 뒤에만 뜬다(ADR-004 1-8).
+    app.state.ext.start()
     yield
+    # 확장이 멈추지 않아도 3초 뒤 돌아온다 — 종료 백업은 언제나 돈다.
+    await app.state.ext.stop()
     app.state.exit_backup_result = backup.run_exit_backup()
     logger.info("종료 백업 결과=%s", app.state.exit_backup_result)
 
 
-def create_app(*, frozen: bool = config.FROZEN, web_dir: Path | None = WEB_DIR) -> FastAPI:
+def create_app(
+    *,
+    frozen: bool = config.FROZEN,
+    web_dir: Path | None = WEB_DIR,
+    extensions: Sequence[object] = (),
+) -> FastAPI:
     """앱을 조립한다. 시험이 설치본 모드·빌드 화면 자리를 바꿔 끼울 수 있게 함수로 둔다.
+
+    ``extensions``는 실행 진입점이 건넨 확장 목록이다. 본체는 확장을 찾지 않는다(ADR-004 1-1).
+    어긋난 확장은 빼고 상태로 남긴다 — 확장 하나의 등록 실패가 기동을 막지 않는다.
 
     설치본(``frozen``)에서는 문서 경로(`/openapi.json`·`/docs`·`/redoc`)를 끈다 — 진료 기록
     API의 지도를 줄 이유가 없다. `app.openapi()`는 그대로 돈다(타입 생성이 쓴다).
@@ -174,6 +189,7 @@ def create_app(*, frozen: bool = config.FROZEN, web_dir: Path | None = WEB_DIR) 
     )
     # 서버 토큰. 실행기가 기동마다 덮어쓴다. 개발 실행은 환경 변수 토큰(묶음 아닐 때만).
     application.state.api_token = config.dev_token()
+    application.state.ext = exthost.Registry(extensions)
 
     web_files: StaticFiles | None = None
     if web_dir is not None and web_dir.is_dir():
@@ -199,6 +215,7 @@ def create_app(*, frozen: bool = config.FROZEN, web_dir: Path | None = WEB_DIR) 
     application.include_router(routes_settings.router)
     application.include_router(routes_formula.router)
     application.include_router(routes_import.router)  # ADR-003이 허락한 한 줄(002-N4)
+    application.include_router(routes_ext.router)  # 확장이 없어도 언제나 둔다(ADR-004 3-1)
 
     if web_files is not None:
         # 라우트 뒤에 둔다 — 위의 경로가 먼저 맞고, 남은 GET만 빌드 화면 파일로 간다.

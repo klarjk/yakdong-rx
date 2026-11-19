@@ -41,13 +41,13 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Sequence
 from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
 #: 창 제목. 둘째 실행이 이 제목으로 첫 창을 찾는다 — 환자 정보를 싣지 않는 고정 문자열이다.
-APP_TITLE = "약동 처방전"
+APP_TITLE = "약동"
 
 #: 단일 실행 뮤텍스 이름. **판이 바뀌어도 바꾸지 않는다** — Inno ``AppMutex``가 같은 이름을 본다.
 MUTEX_NAME = "yakdong-rx-single-instance"
@@ -736,7 +736,11 @@ def _on_app_quit(callback: Callable[[], None]) -> object | None:
 # ── 진입점 ───────────────────────────────────────────────────────────────────
 
 
-def main() -> int:
+def main(extensions: Sequence[object] = ()) -> int:
+    """창 앱을 띄운다. ``extensions``는 비공개 진입점이 건네는 확장 목록이다(ADR-004 1-1).
+
+    윈도우 설치본은 인자 없이 부른다 — 공개 설치본에는 확장을 찾는 자리가 아예 없다.
+    """
     try:
         proceed, instance_handle = _claim_single_instance()  # 핸들은 프로세스가 끝날 때까지 쥔다
     except Exception as exc:
@@ -759,7 +763,9 @@ def main() -> int:
 
         import webview
 
-        from yakdong_rx.app import app
+        from yakdong_rx.app import create_app
+
+        app = create_app(extensions=extensions)
 
         if sys.platform == "win32" and not _win_webview2_installed():
             raise StartupError(_WEBVIEW2_MISSING)

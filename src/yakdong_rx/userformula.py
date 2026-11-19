@@ -18,6 +18,8 @@
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 from dataclasses import dataclass
 
@@ -105,12 +107,40 @@ def _compute(draft: Draft, settings: Settings) -> rules.Computed:
     return rules.compute(form, settings)
 
 
-def save(conn: sqlite3.Connection, draft: Draft, *, settings: Settings, overwrite: bool) -> Saved:
+def fingerprint(conn: sqlite3.Connection, formula_id: int) -> str | None:
+    """저장된 서식 행·약재 줄의 해시. 없는 번호는 ``None``. 덮어쓰기 대조에 쓴다(ADR-004 6-6)."""
+    row = conn.execute("SELECT * FROM user_formula WHERE id = ?", (formula_id,)).fetchone()
+    if row is None:
+        return None
+    items = conn.execute(
+        "SELECT * FROM user_formula_item WHERE formula_id = ? ORDER BY item_no, id", (formula_id,)
+    ).fetchall()
+    payload = json.dumps(
+        {"formula": dict(row), "items": [dict(item) for item in items]},
+        ensure_ascii=False,
+        sort_keys=True,
+        default=str,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def save(
+    conn: sqlite3.Connection,
+    draft: Draft,
+    *,
+    settings: Settings,
+    overwrite: bool,
+    expect: tuple[int, str] | None = None,
+) -> Saved:
     """처방전 칸을 내 서식으로 저장한다.
 
     같은 이름이 있고 ``overwrite``가 거짓이면 :class:`NameTaken` — 아무것도 바꾸지 않는다. 막는
     사유가 있으면 :class:`Blocked`. 어떤 예외에도 롤백한다 — 서식 행만 남고 약재가 빈 반쪽 저장을
     만들지 않는다.
+
+    ``expect=(번호, 지문)``이면 **쓰기 잠금을 먼저 잡고**(``BEGIN IMMEDIATE``) 그 이름의 지금 행이 그
+    번호·지문일 때만 덮는다. 다르면 :class:`NameTaken` — 돌려준 그 판만 덮인다(ADR-004 6-6). 창 앱과
+    확장 입구 두 프로세스 사이에서 대조와 덮기가 끼어들지 않게 하려는 순서다.
     """
     computed = _compute(draft, settings)
     reasons = _validate(draft, computed)
@@ -118,8 +148,14 @@ def save(conn: sqlite3.Connection, draft: Draft, *, settings: Settings, overwrit
         raise Blocked(reasons)
 
     name = textnorm.clean(draft.formula_name)
-    exists = conn.execute("SELECT 1 FROM user_formula WHERE formula_name = ?", (name,)).fetchone()
-    if exists is not None and not overwrite:
+    if expect is not None:
+        conn.execute("BEGIN IMMEDIATE")
+    exists = conn.execute("SELECT id FROM user_formula WHERE formula_name = ?", (name,)).fetchone()
+    if exists is not None and expect is not None:
+        if exists["id"] != expect[0] or fingerprint(conn, exists["id"]) != expect[1]:
+            conn.rollback()
+            raise NameTaken()
+    elif exists is not None and not overwrite:
         # 예외에 처방명을 싣지 않는다 — 누가 이 예외를 로그로 남겨도 이름이 새지 않게.
         raise NameTaken()
 
@@ -173,6 +209,19 @@ def save(conn: sqlite3.Connection, draft: Draft, *, settings: Settings, overwrit
 
 
 # --------------------------------------------------------------------------- 찾기·얹기·지우기
+
+
+def list_all(
+    conn: sqlite3.Connection, offset: int = 0, limit: int = 50
+) -> tuple[list[formulary.Suggestion], int]:
+    """내 서식을 이름순으로 ``offset``부터 ``limit``개와 전체 개수. 읽기만 한다."""
+    total = int(conn.execute("SELECT COUNT(*) FROM user_formula").fetchone()[0])
+    rows = conn.execute(
+        "SELECT id, formula_name, formula_source FROM user_formula ORDER BY formula_name, id "
+        "LIMIT ? OFFSET ?",
+        (limit, offset),
+    ).fetchall()
+    return [formulary.Suggestion(r["id"], r["formula_name"], r["formula_source"]) for r in rows], total
 
 
 def search(conn: sqlite3.Connection, query: str | None, limit: int = USER_LIMIT) -> list[formulary.Suggestion]:

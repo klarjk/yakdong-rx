@@ -36,16 +36,19 @@ class SafeFormatter(logging.Formatter):
         return "(stack omitted)"
 
 
-def configure(log_dir: Path | None) -> None:
+def configure(log_dir: Path | None, file_name: str = LOG_FILE_NAME) -> None:
     """루트 로거를 설정한다. ``log_dir``이 있으면 그 폴더의 회전 파일, 없으면 표준 오류.
 
     ``log_dir``은 앱이 정한 자리(``config.LOG_DIR``)라 없으면 만든다. 만들지 못하면 예외가
     그대로 올라간다 — 실행기의 기동 감싸기가 상자로 보인다(ADR-002 1-4).
+
+    ``file_name``은 창 앱과 함께 도는 다른 프로세스(확장의 MCP 실행)가 자기 파일을 쓰게 한다 —
+    회전 파일을 두 프로세스가 같이 쓰지 않는다(ADR-004 6-3).
     """
     if log_dir is not None:
         log_dir.mkdir(parents=True, exist_ok=True)
         handler: logging.Handler = RotatingFileHandler(
-            log_dir / LOG_FILE_NAME,
+            log_dir / file_name,
             maxBytes=_MAX_BYTES,
             backupCount=_BACKUP_COUNT,
             encoding="utf-8",

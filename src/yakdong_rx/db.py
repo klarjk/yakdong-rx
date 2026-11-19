@@ -138,16 +138,22 @@ class BootResult:
 
 
 @contextmanager
-def connect(path: Path | str | None = None):
+def connect(path: Path | str | None = None, *, create: bool = True):
     """SQLite 커넥션을 컨텍스트 매니저로 연다.
 
     ``path``를 생략하면 ``config.db_path()``를 쓴다. ``sqlite3.Row`` row factory ·
     WAL 저널 · 외래키 강제를 **매 커넥션마다** 다시 적용한다.
     커밋은 호출자 책임이다(이 함수는 커밋하지 않는다).
+
+    ``create``가 거짓이면 폴더도 파일도 만들지 않는다 — 파일이 없으면 ``sqlite3.OperationalError``.
+    창 밖에서 DB를 여는 확장 입구가 쓴다(ADR-004 6-3).
     """
     db_file = Path(path) if path is not None else config.db_path()
-    db_file.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_file)
+    if create:
+        db_file.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(db_file)
+    else:
+        conn = sqlite3.connect(f"{db_file.resolve().as_uri()}?mode=rw", uri=True)
     try:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")

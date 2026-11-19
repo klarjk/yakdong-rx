@@ -5,7 +5,10 @@
 // - 없는 차트번호면 친 이름으로 새로 등록할지 묻는다. 묻지 않고 만들지 않는다.
 // - 차트번호 없이 이름만 치면 이름으로 찾아 후보를 보이고 사람이 고른다. 새 등록은 차트번호가 있어야 한다.
 // - 차트번호 칸은 글자 입력칸이다(`type="number"`는 앞의 0을 벗긴다, ADR-002 3-5).
-import { useState } from "react";
+//
+// 확장 목록에서 고른 줄이 `ambiguous`·`mismatch`면(ADR-004 §5-2) `preset`으로 그 번호를 채워 열고 가족 번호
+// 안내를 첫머리에 둔다. 이 앱은 한 번호에 한 사람만 둔다.
+import { useEffect, useState } from "react";
 
 import { api } from "@/api/client";
 import { Button, ConfirmDialog, TextField } from "@/components/ui";
@@ -18,20 +21,58 @@ type Step =
   | { kind: "mismatch"; patient: PatientRef }
   | { kind: "choose"; patients: PatientRef[]; more: boolean };
 
+/** 확장 목록에서 온 열기. `ambiguous`는 번호를 채워 찾기부터, `mismatch`는 불일치 단계로 연다. */
+export type PatientPreset =
+  | { kind: "ambiguous"; chartNo: string; registered: PatientRef | null }
+  | { kind: "mismatch"; waitingName: string; registered: PatientRef };
+
+function FamilyNotice({ preset }: { preset: PatientPreset }) {
+  if (preset.registered === null) return null;
+  const name = preset.registered.name;
+  return (
+    <div className="rounded-field bg-manual-soft px-4 py-3 text-small text-manual-ink">
+      {preset.kind === "mismatch" ? (
+        <p className="m-0 mb-1 font-bold">
+          대기실 이름 {preset.waitingName} · 등록된 이름 {name}
+        </p>
+      ) : null}
+      <p className="m-0">
+        이 번호는 {name}으로 등록돼 있습니다. 이 앱은 한 번호에 한 사람만 둡니다 — 열면 처방전에 {name}이
+        찍힙니다.
+      </p>
+    </div>
+  );
+}
+
 export function PatientDialog({
   open,
   onCancel,
   onPick,
+  preset = null,
 }: {
   open: boolean;
   onCancel: () => void;
   onPick: (patient: PatientRef) => void;
+  preset?: PatientPreset | null;
 }) {
   const [chartNo, setChartNo] = useState("");
   const [name, setName] = useState("");
   const [step, setStep] = useState<Step>({ kind: "ask" });
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open || preset === null) return;
+    setMessage(null);
+    setName("");
+    if (preset.kind === "ambiguous") {
+      setChartNo(preset.chartNo);
+      setStep({ kind: "ask" });
+    } else {
+      setChartNo(preset.registered.chart_no);
+      setStep({ kind: "mismatch", patient: preset.registered });
+    }
+  }, [open, preset]);
 
   const reset = () => {
     setChartNo("");
@@ -98,19 +139,27 @@ export function PatientDialog({
     }
   };
 
+  const fromList = preset?.kind === "mismatch" && step.kind === "mismatch";
   const confirmLabel =
-    step.kind === "register" ? "새로 등록" : step.kind === "mismatch" ? "이 환자로" : "찾기";
+    step.kind === "register"
+      ? "새로 등록"
+      : fromList
+        ? "그 환자로 열기"
+        : step.kind === "mismatch"
+          ? "이 환자로"
+          : "찾기";
   return (
     <ConfirmDialog
       open={open}
       title="환자 찾기"
-      cancelLabel="닫기"
+      cancelLabel={fromList ? "돌아가기" : "닫기"}
       confirmLabel={confirmLabel}
       onCancel={close}
       onConfirm={() => void confirm()}
       busy={busy}
     >
       <div className="flex flex-col gap-3">
+        {preset ? <FamilyNotice preset={preset} /> : null}
         <div className="flex gap-3">
           <TextField
             label="차트번호"

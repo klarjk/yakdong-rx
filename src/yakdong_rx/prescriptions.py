@@ -227,6 +227,33 @@ class SaveOutcome:
     saved_at: str
 
 
+@dataclass(frozen=True)
+class NewPatient:
+    """저장 때 등록할 환자(ADR-004 §5-3). ``chart_no``는 서버의 지목 기록에서 꺼낸 값이다 —
+    화면이 보낸 번호가 아니다. ``name``은 사람이 고쳤을 수 있다."""
+
+    chart_no: str
+    name: str
+
+
+#: 지목 뒤 저장 전에 같은 번호가 다른 이름으로 등록됐을 때(ADR-004 §5-3의 4).
+TAKEN_BY_OTHER_NAME = "이 차트번호는 다른 이름으로 이미 등록돼 있습니다 — 환자를 다시 골라 주세요."
+
+
+def _patient_for_save(conn: sqlite3.Connection, new: NewPatient, stamp: str) -> patients.Patient:
+    """저장 트랜잭션 안에서 환자를 등록한다. **커밋하지 않는다.**
+
+    그 사이 같은 번호가 등록됐으면 이름이 같을 때만 그 환자를 쓴다(같은 사람을 두 번 누른 정상
+    경우). 거절은 :class:`patients.PatientRejected`(빈 이름·길이·정리 대기 충돌) 또는 :class:`Rejected`.
+    """
+    found = patients.lookup_by_chart_no(conn, new.chart_no)
+    if found.patient is not None:
+        if textnorm.clean(found.patient.name) == textnorm.clean(new.name):
+            return found.patient
+        raise Rejected(TAKEN_BY_OTHER_NAME)
+    return patients.add(conn, new.chart_no, new.name, stamp)
+
+
 def _manual_liquid(
     raw: str, label: str, *, required: bool, blocking: list[str]
 ) -> float | None:
@@ -500,11 +527,12 @@ def save(
     conn: sqlite3.Connection,
     draft: Draft,
     *,
-    patient_id: int,
+    patient_id: int | None,
     prescription_id: int | None,
     settings: Settings,
     kinds: Sequence[MedicineKind],
     confirm_warnings: bool,
+    new_patient: NewPatient | None = None,
     today: date | None = None,
     now: str | None = None,
 ) -> SaveOutcome:
@@ -514,10 +542,19 @@ def save(
     :class:`NeedsConfirm`) → 트랜잭션 1개. 재저장은 직전 상태를 ``prescription_history``에 남기고
     ``revision``을 올린다. 어떤 예외에도 롤백한다 — 처방 행만 남고 약재가 사라진 반쪽
     의무기록을 만들지 않는다.
+
+    ``new_patient``이면(``patient_id`` 대신, 새 처방만) 검증을 지난 뒤 **같은 트랜잭션에서** 환자를
+    등록하고 처방을 넣는다(ADR-004 §5-3). 검증에 막히면 환자도 등록하지 않는다.
     """
-    patient = patients.get(conn, patient_id)
-    if patient is None:
-        raise Rejected("환자를 찾지 못했습니다 — 환자를 다시 골라 주세요.")
+    if (patient_id is None) == (new_patient is None):
+        raise Rejected("환자를 다시 골라 주세요.")
+    if new_patient is not None and prescription_id is not None:
+        raise Rejected("새 처방에서만 환자를 새로 등록합니다 — 환자를 다시 골라 주세요.")
+    patient = None
+    if patient_id is not None:
+        patient = patients.get(conn, patient_id)
+        if patient is None:
+            raise Rejected("환자를 찾지 못했습니다 — 환자를 다시 골라 주세요.")
 
     blocking, warnings, computed, manual = _validate(draft, settings, kinds, today)
     if blocking:
@@ -525,12 +562,14 @@ def save(
     if warnings and not confirm_warnings:
         raise NeedsConfirm(warnings)
 
-    record, items = _record(draft, patient, computed, manual)
     stamp = _now(now)
-    columns = list(_RECORD_COLUMNS)
-    values = [record[column] for column in columns]
-
     try:
+        if patient is None:
+            patient = _patient_for_save(conn, new_patient, stamp)
+        record, items = _record(draft, patient, computed, manual)
+        columns = list(_RECORD_COLUMNS)
+        values = [record[column] for column in columns]
+
         if prescription_id is None:
             new_id = _insert_new(conn, record, items, stamp)
             conn.commit()

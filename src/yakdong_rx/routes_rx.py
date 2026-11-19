@@ -183,9 +183,19 @@ class PrescriptionOut(BaseModel):
     imported_original: bool
 
 
+class NewPatientIn(BaseModel):
+    """저장 때 등록(ADR-004 §5-3). 차트번호는 싣지 않는다 — 서버가 지목 기록에서 꺼낸다."""
+
+    pick_id: str = Field(min_length=1, max_length=64)
+    name: str = Field(max_length=200)
+
+
 class SaveIn(BaseModel):
+    """``patient_id``와 ``new_patient``는 정확히 하나만 온다. ``new_patient``는 새 처방에만."""
+
     prescription_id: RowId | None = None
-    patient_id: RowId
+    patient_id: RowId | None = None
+    new_patient: NewPatientIn | None = None
     confirm_warnings: bool = False
     draft: DraftIn
 
@@ -199,6 +209,8 @@ class SavedOut(BaseModel):
 class SaveBlockedOut(BaseModel):
     blocking: list[str]
     warnings: list[str]
+    #: 저장 때 등록이 거절된 칸(ADR-004 §5-3의 3). 그 밖의 거절에는 없다.
+    field: Literal["chart_no", "name"] | None = None
 
 
 class NeedsConfirmOut(BaseModel):
@@ -451,19 +463,37 @@ class _SaveRoute(APIRoute):
         return guarded
 
 
-def save(body: SaveIn, snapshot: SettingsSnapshot) -> SavedOut:
+def save(body: SaveIn, snapshot: SettingsSnapshot, request: Request) -> SavedOut:
     """저장. 서버가 다시 계산한 값을 저장하고, 저장된 처방을 폼 복귀 문자열로 돌려준다."""
+    new_patient = None
+    picks = request.app.state.ext.picks
+    if body.new_patient is not None:
+        pick = picks.get(body.new_patient.pick_id)
+        if pick is None:
+            # 앱을 다시 켰거나 12시간이 지났다 — 편집은 화면에 그대로 남는다.
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=422,
+                content={"blocking": ["대기실 목록에서 환자를 다시 골라 주세요."], "warnings": []},
+            )
+        new_patient = prescriptions.NewPatient(chart_no=pick.chart_no, name=body.new_patient.name)
     with db.connect() as conn:
         try:
             outcome = prescriptions.save(
                 conn,
                 _to_draft(body.draft),
                 patient_id=body.patient_id,
+                new_patient=new_patient,
                 prescription_id=body.prescription_id,
                 settings=snapshot,
                 kinds=settings.medicine_kinds(conn),
                 confirm_warnings=body.confirm_warnings,
                 today=date.today(),
+            )
+        except patients.PatientRejected as exc:
+            # 저장 때 등록 거절(빈 이름·길이·정리 대기 충돌) — 처방도 넣지 않았다.
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=422,
+                content={"blocking": [str(exc)], "warnings": [], "field": exc.field},
             )
         except prescriptions.SaveBlocked as exc:
             return JSONResponse(  # type: ignore[return-value]
@@ -480,6 +510,8 @@ def save(body: SaveIn, snapshot: SettingsSnapshot) -> SavedOut:
             )
         loaded = prescriptions.load(conn, outcome.prescription_id)
     assert loaded is not None  # 방금 같은 커넥션으로 커밋한 행이다
+    if new_patient is not None:
+        picks.forget_chart(new_patient.chart_no)
     return SavedOut(prescription=_prescription_out(loaded), saved_at=outcome.saved_at[11:16])
 
 

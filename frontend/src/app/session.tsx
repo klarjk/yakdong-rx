@@ -19,6 +19,19 @@ export type EditStatus =
   | { kind: "dirty" } // 저장 안 한 편집 있음 — 「저장 전」
   | { kind: "saved"; at: string }; // 저장됨 — 「저장됨 HH:MM」. 시각 문자열은 서버 응답에서 온다
 
+/**
+ * 커스텀 단추가 쓰는 지금 처방전의 대상(ADR-004 §2). 번호만 쥔다 — 이름·차트번호는 서버가 다시 읽는다.
+ * `saved`는 편집 상태가 저장값과 같은가다(편집 중이면 처방 단추를 막는다).
+ */
+export type ExtTarget = {
+  patientId: number | null;
+  pickId: string | null;
+  prescriptionId: number | null;
+  saved: boolean;
+};
+
+const NO_TARGET: ExtTarget = { patientId: null, pickId: null, prescriptionId: null, saved: false };
+
 type Session = {
   boot: BootInfo | undefined;
   authFailed: boolean;
@@ -26,6 +39,10 @@ type Session = {
   setEditStatus: (status: EditStatus) => void;
   importing: boolean;
   setImporting: (importing: boolean) => void;
+  extTarget: ExtTarget;
+  setExtTarget: (target: ExtTarget) => void;
+  extConfirming: boolean;
+  setExtConfirming: (confirming: boolean) => void;
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -36,9 +53,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // 엑셀 가져오기가 도는 중(ADR-003 7-2). 창 닫기 확인은 이 자리 한 곳에서만 건다 — 가져오기 페이지가
   // 다리를 직접 부르면 끝날 때 보관 중인 처방 편집의 닫기 확인까지 꺼 버린다.
   const [importing, setImporting] = useState(false);
+  const [extTarget, setExtTarget] = useState<ExtTarget>(NO_TARGET);
+  // 확장의 확인(되돌릴 수 없는 바깥 쓰기)이 도는 중 — 창을 닫으려 하면 묻는다(ADR-004 3-4-1).
+  const [extConfirming, setExtConfirming] = useState(false);
 
   useEffect(() => onAuthFailure(() => setAuthFailed(true)), []);
-  useEffect(() => setDirty(editStatus.kind === "dirty" || importing), [editStatus.kind, importing]);
+  useEffect(
+    () => setDirty(editStatus.kind === "dirty" || importing || extConfirming),
+    [editStatus.kind, importing, extConfirming],
+  );
 
   const bootQuery = useQuery({
     queryKey: ["common", "boot"],
@@ -52,8 +75,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   });
 
   const value = useMemo<Session>(
-    () => ({ boot: bootQuery.data, authFailed, editStatus, setEditStatus, importing, setImporting }),
-    [bootQuery.data, authFailed, editStatus, importing],
+    () => ({
+      boot: bootQuery.data,
+      authFailed,
+      editStatus,
+      setEditStatus,
+      importing,
+      setImporting,
+      extTarget,
+      setExtTarget,
+      extConfirming,
+      setExtConfirming,
+    }),
+    [bootQuery.data, authFailed, editStatus, importing, extTarget, extConfirming],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
@@ -77,6 +111,16 @@ export function useEditStatus(): { status: EditStatus; set: (status: EditStatus)
 /** 가져오기 진행 중 표시. 참인 동안 창을 닫으려 하면 확인을 묻는다. */
 export function useImporting(): (importing: boolean) => void {
   return useSession().setImporting;
+}
+
+/** 처방전 화면이 알리는 커스텀 단추의 대상. 상단 띠의 단추가 읽는다. */
+export function useExtTarget(): { target: ExtTarget; set: (target: ExtTarget) => void } {
+  const session = useSession();
+  return { target: session.extTarget, set: session.setExtTarget };
+}
+
+export function useExtConfirming(): (confirming: boolean) => void {
+  return useSession().setExtConfirming;
 }
 
 export function useAuthFailed(): boolean {

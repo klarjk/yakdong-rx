@@ -43,11 +43,14 @@ export function HerbTable({
   preview,
   pending,
   dispatch,
+  fill = false,
 }: {
   draft: PrescriptionDraft;
   preview: PreviewOut | null;
   pending: boolean;
   dispatch: Dispatch<Action>;
+  /** 카드가 칸의 남는 높이를 다 쓰고, 표 아래 남는 자리에 옅은 줄 장식을 그린다(확장 사양서 2-5). */
+  fill?: boolean;
 }) {
   // 끝의 빈 줄은 화면에만 있다. 거기 치면 실제 줄이 된다.
   const rows = [...draft.items, { herb_name: "", processing: "", don: "" }];
@@ -56,7 +59,7 @@ export function HerbTable({
     document.querySelector<HTMLInputElement>(`[data-herb-row="${lastIndex}"] input`)?.focus();
 
   return (
-    <Card className="flex min-h-0 flex-col" aria-label="약재">
+    <Card className={`flex min-h-0 flex-col ${fill ? "flex-1" : ""}`} aria-label="약재">
       <div className="flex gap-3 border-b border-line pb-2 text-caption text-muted" aria-hidden="true">
         <span className="flex-1">약재</span>
         <span className="w-24">수치</span>
@@ -64,7 +67,7 @@ export function HerbTable({
         <span className="w-37.5 text-right">그램</span>
         <span className="w-10" />
       </div>
-      <ol className="m-0 min-h-0 flex-1 list-none overflow-auto p-0">
+      <ol className={`m-0 min-h-0 list-none overflow-auto p-0 ${fill ? "flex-initial" : "flex-1"}`}>
         {rows.map((item, index) => (
           <li
             key={index}
@@ -127,6 +130,19 @@ export function HerbTable({
           />
         </span>
       </div>
+      {fill ? (
+        // 빈 자리 장식 — 요소 하나의 배경. 글자·단추 모양이 없고 포인터를 받지 않는다.
+        <div
+          aria-hidden="true"
+          data-testid="herb-filler"
+          className="pointer-events-none mt-2 min-h-0 flex-1"
+          style={{
+            backgroundImage:
+              "repeating-linear-gradient(to bottom, transparent 0 45px, var(--color-line) 45px 46px)",
+            maskImage: "linear-gradient(to bottom, #000, transparent 92%)",
+          }}
+        />
+      ) : null}
     </Card>
   );
 }

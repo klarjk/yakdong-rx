@@ -11,8 +11,10 @@ import { useNavigate, useSearchParams } from "react-router";
 
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { useBoot, useEditStatus } from "@/app/session";
+import { useBoot, useEditStatus, useExtTarget } from "@/app/session";
 import { Button, Card, ConfirmDialog, Notice, TextField, type NoticeTone } from "@/components/ui";
+import { ListButton, ListPanel, useListRows, type PanelNotice } from "@/features/ext/ListSlot";
+import { useSlots, type ExtRow } from "@/features/ext/slots";
 import FormulaPanel from "@/features/formula/FormulaPanel";
 
 import {
@@ -23,9 +25,10 @@ import {
   reducer,
   toServer,
   type PatientRef,
+  type PendingPatient,
 } from "./draft";
 import { HerbTable } from "./HerbTable";
-import { PatientDialog } from "./PatientDialog";
+import { PatientDialog, type PatientPreset } from "./PatientDialog";
 import { KindCard, LiquidCard, MemoRow, PaymentRow, TagsCard } from "./SideCards";
 import { usePreview } from "./usePreview";
 
@@ -101,6 +104,23 @@ function Editor({ options }: { options: Options }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [discard, setDiscard] = useState<{ run: () => void } | null>(null);
   const [bootClosed, setBootClosed] = useState(bootNoticeClosed);
+  /** 저장 거절이 가리킨 칸(등록 전 이름 칸의 오류 표현). */
+  const [fieldError, setFieldError] = useState<{ field: "chart_no" | "name"; message: string } | null>(null);
+
+  // ── 확장 목록 자리(ADR-004 §5-2, 사양서 2절) ─────────────────────────────────
+  const slots = useSlots();
+  const listSlot = slots.list;
+  const listView = useListRows(listSlot?.ext_id ?? null, listSlot?.poll_seconds ?? 5);
+  // auto: 환자가 없는 새 처방이면 열려 있다. 사람이 닫거나 연 뒤로는 그 처방 동안 그 뜻을 따른다.
+  const [listChoice, setListChoice] = useState<"auto" | "open" | "closed">("auto");
+  const [listNotice, setListNotice] = useState<PanelNotice | null>(null);
+  const [pickingRef, setPickingRef] = useState<string | null>(null);
+  const [preset, setPreset] = useState<PatientPreset | null>(null);
+  const listOpen =
+    listSlot !== null &&
+    !formulaOpen &&
+    (listChoice === "open" ||
+      (listChoice === "auto" && state.patient === null && state.pending === null && state.prescriptionId === null));
 
   /** 저장 안 한 편집이 있으면 묻고 나서 한다. */
   const guard = useCallback((run: () => void) => {
@@ -109,13 +129,101 @@ function Editor({ options }: { options: Options }) {
   }, []);
 
   const startFor = useCallback(
-    (patient: PatientRef | null) => {
-      dispatch({ type: "start", draft: options.new_draft, patient });
+    (patient: PatientRef | null, pending: PendingPatient | null = null) => {
+      dispatch({ type: "start", draft: options.new_draft, patient, pending });
       setNotice(null);
       setLiquidNotice(null);
+      setFieldError(null);
+      setListNotice(null);
+      setListChoice("auto");
     },
     [options.new_draft],
   );
+
+  // 커스텀 단추의 대상 — 번호만 알린다(ADR-004 §2).
+  const { set: setExtTarget } = useExtTarget();
+  useEffect(() => {
+    setExtTarget({
+      patientId: state.patient?.id ?? null,
+      pickId: state.pending?.pickId ?? null,
+      prescriptionId: state.prescriptionId,
+      saved: state.prescriptionId !== null && !dirty,
+    });
+  }, [state.patient?.id, state.pending?.pickId, state.prescriptionId, dirty, setExtTarget]);
+  useEffect(
+    () => () => setExtTarget({ patientId: null, pickId: null, prescriptionId: null, saved: false }),
+    [setExtTarget],
+  );
+
+  const pickSeq = useRef(0);
+  const revisionRef = useRef(state.revision);
+  revisionRef.current = state.revision;
+  const pickRow = async (row: ExtRow) => {
+    if (listSlot === null) return;
+    // 마지막에 누른 줄만 반영한다. 기다리는 사이에 더 친 글자가 있으면 덮지 않는다.
+    const mine = ++pickSeq.current;
+    const atRevision = revisionRef.current;
+    setPickingRef(row.ref);
+    setListNotice(null);
+    try {
+      const { data } = await api.POST("/api/ext/{ext_id}/list/pick", {
+        params: { path: { ext_id: listSlot.ext_id } },
+        body: { ref: row.ref },
+      });
+      if (mine !== pickSeq.current) return;
+      if (revisionRef.current !== atRevision) {
+        setListNotice({ tone: "manual", title: "기다리는 사이에 편집이 바뀌었습니다 — 다시 골라 주세요." });
+        return;
+      }
+      if (!data) {
+        setListNotice({ tone: "error", title: "서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요." });
+        return;
+      }
+      switch (data.status) {
+        case "found":
+          if (data.patient) startFor(data.patient);
+          break;
+        case "new":
+          startFor(null, { pickId: data.pick_id, chartNo: data.chart_no, name: data.name });
+          break;
+        case "invalid":
+          setListNotice({ tone: "manual", title: "이 줄에는 차트번호가 없습니다." });
+          break;
+        case "gone":
+          setListNotice({ tone: "manual", title: "목록이 바뀌었습니다 — 다시 골라 주세요." });
+          break;
+        case "pending_cleanup":
+          setListNotice({
+            tone: "manual",
+            title: "이 차트번호는 정리를 기다리는 환자와 겹칩니다 — 환자 화면에서 먼저 정리해 주세요.",
+            action: (
+              <Button variant="soft" onClick={() => void navigate("/patients")}>
+                환자 화면으로
+              </Button>
+            ),
+          });
+          break;
+        case "ambiguous":
+          setPreset({ kind: "ambiguous", chartNo: data.chart_no, registered: data.patient ?? null });
+          setPatientOpen(true);
+          break;
+        case "mismatch":
+          if (data.patient) {
+            setPreset({ kind: "mismatch", waitingName: data.name, registered: data.patient });
+            setPatientOpen(true);
+          }
+          break;
+        default:
+          // busy·no_answer·broken — 확장이 답하지 못했다
+          setListNotice({ tone: "error", title: data.message || "서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요." });
+      }
+    } catch {
+      if (mine === pickSeq.current)
+        setListNotice({ tone: "error", title: "서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요." });
+    } finally {
+      if (mine === pickSeq.current) setPickingRef(null);
+    }
+  };
 
   // ── 질의로 열기 ───────────────────────────────────────────────────────────
   const [params, setParams] = useSearchParams();
@@ -177,15 +285,18 @@ function Editor({ options }: { options: Options }) {
 
   // ── 저장 ──────────────────────────────────────────────────────────────────
   const save = async (confirmWarnings: boolean) => {
-    if (state.patient === null) return;
+    if (state.patient === null && state.pending === null) return;
     const atRevision = state.revision;
     setBusy("save");
     setNotice(null);
+    setFieldError(null);
     try {
       const { data, error, response } = await api.POST("/api/prescription", {
         body: {
           prescription_id: state.prescriptionId,
-          patient_id: state.patient.id,
+          ...(state.patient
+            ? { patient_id: state.patient.id }
+            : { new_patient: { pick_id: state.pending!.pickId, name: state.pending!.name } }),
           confirm_warnings: confirmWarnings,
           draft: toServer(state.draft),
         },
@@ -199,6 +310,8 @@ function Editor({ options }: { options: Options }) {
       } else if (response.status === 422 && error && "blocking" in error) {
         setWarnings(null);
         setNotice({ tone: "error", title: "저장할 수 없습니다", items: error.blocking });
+        if ("field" in error && error.field)
+          setFieldError({ field: error.field, message: error.blocking[0] ?? "" });
       } else {
         setWarnings(null);
         setNotice({ tone: "error", title: SAVE_FAILED });
@@ -286,6 +399,13 @@ function Editor({ options }: { options: Options }) {
 
   const pickPatient = (patient: PatientRef) => {
     setPatientOpen(false);
+    setFieldError(null);
+    if (preset !== null) {
+      // 목록 줄에서 온 열기 — 편집 확인은 줄을 누를 때 이미 지났다. 그 환자의 새 처방이다.
+      setPreset(null);
+      startFor(patient);
+      return;
+    }
     // 저장된 처방에서 환자를 바꾸면 그 환자의 새 처방으로 시작한다 — 남의 처방을 덮지 않는다.
     if (state.prescriptionId === null) dispatch({ type: "patient", patient });
     else guard(() => startFor(patient));
@@ -335,9 +455,38 @@ function Editor({ options }: { options: Options }) {
         </div>
       ) : null}
 
+      {/* 등록 전 띠(ADR-004 §5-3) */}
+      {state.pending && listSlot ? (
+        <div role="status" className="bg-surface-soft px-7 py-2.5 text-body">
+          <b className="text-primary">등록 전</b> 저장하면 이 환자가 새로 등록됩니다. 차트번호는 {listSlot.title}에서
+          온 값이라 여기서 고칠 수 없습니다.
+        </div>
+      ) : null}
+
       {/* 환자·처방 줄 */}
       <div className="flex items-end gap-4 border-b border-line-strong bg-surface px-7 py-3">
-        {state.patient ? (
+        {state.pending ? (
+          <>
+            <TextField
+              label="차트번호"
+              value={state.pending.chartNo}
+              onChange={() => undefined}
+              readOnly
+              className="w-35"
+              inputClassName="bg-bg! text-muted!"
+            />
+            <TextField
+              label="이름"
+              value={state.pending.name}
+              onChange={(name) => dispatch({ type: "pendingName", name })}
+              error={fieldError?.field === "name" ? fieldError.message : null}
+              className="w-45"
+            />
+            <Button variant="round" disabled={busy !== null} onClick={() => setPatientOpen(true)}>
+              환자 바꾸기
+            </Button>
+          </>
+        ) : state.patient ? (
           <div className="flex items-center gap-3 rounded-pill bg-surface-soft py-1.5 pr-2 pl-1.5">
             <span
               aria-hidden="true"
@@ -364,6 +513,21 @@ function Editor({ options }: { options: Options }) {
             새로 입력
           </Button>
         )}
+        {listSlot ? (
+          <ListButton
+            title={listSlot.title}
+            view={listView}
+            expanded={listOpen}
+            disabled={busy !== null}
+            onClick={() => {
+              if (listOpen) setListChoice("closed");
+              else {
+                setFormulaOpen(false);
+                setListChoice("open");
+              }
+            }}
+          />
+        ) : null}
         <TextField
           label="처방일"
           calendar
@@ -387,7 +551,10 @@ function Editor({ options }: { options: Options }) {
         <Button
           variant="outline"
           disabled={busy !== null}
-          onClick={() => setFormulaOpen(true)}
+          onClick={() => {
+            if (listOpen) setListChoice("closed");
+            setFormulaOpen(true);
+          }}
           aria-expanded={formulaOpen}
         >
           서식 불러오기
@@ -397,7 +564,22 @@ function Editor({ options }: { options: Options }) {
       {/* 본문 두 칸 */}
       <div className="flex min-h-0 flex-1 gap-5 px-7 py-4.5">
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          <HerbTable draft={draft} preview={preview.data} pending={preview.pending} dispatch={dispatch} />
+          <HerbTable
+            draft={draft}
+            preview={preview.data}
+            pending={preview.pending}
+            dispatch={dispatch}
+            fill={listSlot === null}
+          />
+          {listOpen ? (
+            <ListPanel
+              view={listView}
+              notice={listNotice}
+              pendingRef={pickingRef}
+              onPick={(row) => guard(() => void pickRow(row))}
+              onClose={() => setListChoice("closed")}
+            />
+          ) : null}
           {formulaOpen ? (
             <Card
               className="absolute inset-0 flex flex-col"
@@ -472,7 +654,7 @@ function Editor({ options }: { options: Options }) {
               <Button
                 variant="primary"
                 className="flex-1"
-                disabled={busy !== null || state.patient === null}
+                disabled={busy !== null || (state.patient === null && state.pending === null)}
                 onClick={() => void save(false)}
               >
                 {busy === "save" ? "저장 중…" : "저장"}
@@ -486,7 +668,7 @@ function Editor({ options }: { options: Options }) {
                 {busy === "export" ? "발행 중…" : "발행"}
               </Button>
             </div>
-            {state.patient === null ? (
+            {state.patient === null && state.pending === null ? (
               <p className="m-0 text-small text-muted">환자를 고른 뒤 저장할 수 있습니다.</p>
             ) : exportBlocked && !state.deleted ? (
               <p className="m-0 text-small text-muted">저장한 뒤 발행할 수 있습니다.</p>
@@ -505,7 +687,15 @@ function Editor({ options }: { options: Options }) {
         </div>
       </div>
 
-      <PatientDialog open={patientOpen} onCancel={() => setPatientOpen(false)} onPick={pickPatient} />
+      <PatientDialog
+        open={patientOpen}
+        preset={preset}
+        onCancel={() => {
+          setPatientOpen(false);
+          setPreset(null);
+        }}
+        onPick={pickPatient}
+      />
       <ConfirmDialog
         open={warnings !== null}
         title="확인해 주세요"

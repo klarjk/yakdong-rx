@@ -1,6 +1,8 @@
 // 상단 띠·메뉴 — 사양서 2-7·2-9. 001-N18 단독 소유(ADR-002 2-5), 이후 아무도 고치지 않는다.
 import { NavLink } from "react-router";
 
+import { ExtActions } from "@/features/ext/ExtActions";
+
 import { useEditStatus } from "./session";
 
 export const NAV_ITEMS = [
@@ -11,9 +13,10 @@ export const NAV_ITEMS = [
 ] as const;
 
 export function Nav() {
+  const { status } = useEditStatus();
   return (
     <header className="flex h-18 shrink-0 items-center gap-6 bg-primary px-7 py-3.5">
-      <span className="text-brand font-extrabold text-white">약동 처방전</span>
+      <span className="shrink-0 text-brand font-extrabold text-white">약동</span>
       <nav aria-label="메뉴" className="flex gap-1">
         {NAV_ITEMS.map((item) => (
           <NavLink
@@ -29,7 +32,8 @@ export function Nav() {
           </NavLink>
         ))}
       </nav>
-      <div className="ml-auto">
+      <div className="ml-auto flex min-w-0 items-center gap-3.5">
+        <ExtActions divider={status.kind !== "none"} />
         <EditStatusBadge />
       </div>
     </header>

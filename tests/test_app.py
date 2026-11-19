@@ -15,7 +15,7 @@ from yakdong_rx import app as app_module
 TOKEN = "test-token-0123456789"
 AUTH = {"x-yakdong-token": TOKEN}
 
-_TAGS = ("common", "prescription", "patients", "settings", "formula", "import")
+_TAGS = ("common", "prescription", "patients", "settings", "formula", "import", "ext")
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def web_dir(tmp_path: Path) -> Path:
     """빌드된 화면 자리의 흉내. 실제 `npm run build` 산출물에 기대지 않는다."""
     root = tmp_path / "web"
     (root / "assets").mkdir(parents=True)
-    (root / "index.html").write_text("<!doctype html><title>약동 처방전</title>", encoding="utf-8")
+    (root / "index.html").write_text("<!doctype html><title>약동</title>", encoding="utf-8")
     (root / "assets" / "index-abc.js").write_text("console.log(1)", encoding="utf-8")
     (root / "favicon.ico").write_bytes(b"\x00\x00\x01\x00")
     return root
@@ -66,9 +66,10 @@ def _api_routes(application):
     return [r for r in application.routes if isinstance(r, APIRoute)]
 
 
-def test_six_routers_declare_their_fixed_prefix_and_tag():
+def test_seven_routers_declare_their_fixed_prefix_and_tag():
     from yakdong_rx import (
         routes_common,
+        routes_ext,
         routes_formula,
         routes_import,
         routes_patient,
@@ -78,7 +79,9 @@ def test_six_routers_declare_their_fixed_prefix_and_tag():
 
     declared = {
         (m.router.prefix, tuple(m.router.tags))
-        for m in (routes_common, routes_rx, routes_patient, routes_settings, routes_formula, routes_import)
+        for m in (
+            routes_common, routes_rx, routes_patient, routes_settings, routes_formula, routes_import, routes_ext
+        )
     }
 
     assert declared == {
@@ -88,6 +91,7 @@ def test_six_routers_declare_their_fixed_prefix_and_tag():
         ("/api/settings", ("settings",)),
         ("/api/formula", ("formula",)),
         ("/api/import", ("import",)),
+        ("/api/ext", ("ext",)),
     }
 
 
@@ -108,7 +112,7 @@ def test_api_operation_ids_follow_tag_prefix_rule_and_are_unique():
         for op in item.values()
     ]
 
-    pattern = re.compile(r"^(common|prescription|patients|settings|formula|import)_[a-z0-9_]+$")
+    pattern = re.compile(r"^(common|prescription|patients|settings|formula|import|ext)_[a-z0-9_]+$")
     assert ids, "API 경로가 하나도 없으면 규칙 시험이 비어 통과한다"
     assert all(pattern.fullmatch(i) for i in ids), ids
     assert len(ids) == len(set(ids))
@@ -283,7 +287,7 @@ def test_root_serves_built_index_with_csp_and_no_cache(client):
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "약동 처방전" in response.text
+    assert "<title>약동</title>" in response.text
     csp = response.headers["content-security-policy"]
     for directive in (
         "default-src 'self'",
