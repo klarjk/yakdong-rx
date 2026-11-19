@@ -55,12 +55,13 @@ function freePort(): Promise<number> {
 export async function launchInstalled(exe: string): Promise<{ browser: Browser; page: Page }> {
   const port = await freePort();
   const debugging = `--remote-debugging-port=${port}`;
-  // 같은 인자를 WebView2의 사용자별 정책 값으로도 준다(실행 파일 이름별) — 1회차 윈도우 실행에서 환경 변수만으로는
-  // 포트가 열리지 않았다. 일회용 빌드 기계의 사용자 영역이라 남는 것이 없다.
-  await run("reg", [
-    "add", "HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments",
-    "/v", `${PROCESS_NAME}.exe`, "/t", "REG_SZ", "/d", debugging, "/f",
-  ]);
+  // 빌드 기계는 관리자 권한으로 돈다. WebView2는 150판부터 관리자 권한 프로세스에서 환경 변수와 사용자 영역(HKCU)
+  // 정책 값을 일부러 무시하고(WebView2Feedback #5640, "by design"), 기계 영역(HKLM) 정책 값만 받는다 — 윈도우
+  // 1·2회차 실행에서 실측. 그래서 같은 인자를 HKLM 정책으로도 준다. 값 자리는 문서의 꼴(실행 파일 이름별)과
+  // 위 이슈의 꼴 둘 다 쓴다. 일회용 빌드 기계라 남는 것이 없다.
+  const policy = "HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2";
+  await run("reg", ["add", `${policy}\\AdditionalBrowserArguments`, "/v", `${PROCESS_NAME}.exe`, "/t", "REG_SZ", "/d", debugging, "/f"]);
+  await run("reg", ["add", policy, "/v", "AdditionalBrowserArguments", "/t", "REG_SZ", "/d", debugging, "/f"]);
   const child = spawn(exe, [], {
     detached: true,
     stdio: "ignore",
