@@ -118,3 +118,58 @@ jobs:
             packaging/Output/*.exe
             packaging/Output/*.exe.sha256
           if-no-files-found: error
+
+      # ── 설치본 자동 확인(DEV_PLAN-003 여정 J6) ─────────────────────────────────────────────
+      # 방금 만든 설치본을 이 기계에 조용히 깔고, 띄워서 처방 작성·저장·엑셀 발행·엑셀 가져오기를 조작한다.
+      # 설치본을 올린 뒤에 둔다 — 확인이 실패해도 설치본은 결과물로 남는다. 스크립트는 frontend/installed/.
+
+      # 러너 기본 화면(1024x768)은 앱 창의 최소 크기보다 작다. 캡처용이라 실패해도 넘어간다.
+      - name: Set display resolution
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Install silently
+        id: install
+        shell: pwsh
+        run: |
+          $version = uv run python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+          ./frontend/installed/support/install.ps1 `
+            -Installer "packaging/Output/yakdong-rx-setup-$version.exe" `
+            -ExpectedVersion $version `
+            -LogDir "$env:RUNNER_TEMP/installed-check"
+
+      # 가져오기에 넣을 가짜 처방전 — E2E와 같은 표본 생성기(가짜 값만).
+      - name: Make fake files to import
+        shell: pwsh
+        run: uv run python -I frontend/e2e/support/make_fake_xlsx.py "$env:RUNNER_TEMP/installed-fixtures"
+
+      - name: Drive the installed app (write, save, publish, import)
+        working-directory: frontend
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $env:YAKDONG_RX_VERIFY_OUT = "$env:RUNNER_TEMP/installed-check"
+          $env:YAKDONG_RX_VERIFY_FIXTURES = "$env:RUNNER_TEMP/installed-fixtures"
+          npx playwright test --config installed/playwright.config.ts
+          if ($LASTEXITCODE -ne 0) { throw "installed app check failed" }
+
+      # 앱 로그에는 환자 이름·차트번호가 실리지 않는다(설계 규칙) — 여기 자료는 가짜 값이기도 하다.
+      # 아래 둘은 확인이 실패해도 돌되, 설치 단계까지 오지 못했으면(앞 단계 실패) 건너뛴다.
+      - name: Collect app logs
+        if: ${{ !cancelled() && steps.install.conclusion != 'skipped' }}
+        shell: pwsh
+        run: |
+          $logs = Join-Path $env:LOCALAPPDATA "yakdong-rx/logs"
+          if (Test-Path $logs) {
+            Copy-Item $logs (Join-Path $env:RUNNER_TEMP "installed-check/app-logs") -Recurse
+          }
+
+      # 단계별 화면 캡처·발행물·설치 기록·앱 로그. 확인이 실패해도 올린다 — 어디서 멈췄는지가 캡처에 있다.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() && steps.install.conclusion != 'skipped' }}
+        with:
+          name: yakdong-rx-installed-check
+          path: ${{ runner.temp }}/installed-check
+          if-no-files-found: error
+          retention-days: 7 # 공개 저장소의 결과물은 누구나 받는다 — 확인용이라 오래 둘 까닭이 없다
