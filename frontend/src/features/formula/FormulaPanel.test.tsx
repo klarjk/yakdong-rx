@@ -1,6 +1,6 @@
 // 처방 서식 패널 — 찾기·얹기(서버 응답 그대로 전달)·저장(409 덮어쓰기·422 막힘)·내 서식 지우기.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -271,5 +271,208 @@ describe("내 서식 지우기", () => {
     expect(await screen.findByText(/지웠습니다\. — 가짜탕/)).toBeInTheDocument();
     const [sent] = await sentTo("/api/formula/user/7/delete");
     expect(sent?.method).toBe("POST");
+  });
+});
+
+// ── 확장 서식 줄(ADR-004 11-5·11-6) ──
+describe("확장 서식 줄", () => {
+  const EXT_PATH = "/api/ext/sample/formula/apply";
+  const EXT_A = {
+    origin: "ext",
+    id: 0,
+    formula_name: "가짜탕",
+    formula_source: null,
+    ext_id: "sample",
+    ref: "ref-a",
+    badge: "예시출처",
+  };
+  const EXT_B = { ...EXT_A, id: 1, formula_name: "가짜탕2", ref: "ref-b" };
+  const EXT_APPLIED: AppliedFormula = { ...APPLIED, formula_name: "확장가짜탕" };
+
+  function renderExt(_unused: null, draft: PrescriptionDraft = DRAFT) {
+    const onApply = vi.fn<(formula: AppliedFormula, memo?: string) => void>();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (d: PrescriptionDraft) => (
+      <QueryClientProvider client={client}>
+        <FormulaPanel draft={d} onApply={onApply} />
+      </QueryClientProvider>
+    );
+    const view = render(tree(draft));
+    return {
+      onApply,
+      user: userEvent.setup(),
+      rerenderWith: (d: PrescriptionDraft) => view.rerender(tree(d)),
+      unmount: view.unmount,
+    };
+  }
+
+  /** 얹기 요청마다 ref별로 응답을 쥐고 있다가 풀어 주는 흉내. */
+  function holdApply() {
+    const gates = new Map<string, (r: Response) => void>();
+    fetchMock.mockImplementation(async (request: Request) => {
+      const path = new URL(request.url).pathname;
+      if (path === "/api/formula/search") {
+        return json({ candidates: [EXT_A, EXT_B], unavailable: [] });
+      }
+      if (path === EXT_PATH) {
+        const { ref } = JSON.parse(await request.clone().text()) as { ref: string };
+        return new Promise<Response>((resolve) => gates.set(ref, resolve));
+      }
+      return json({ message: "없음" }, 404);
+    });
+    return gates;
+  }
+
+  it("확장 줄은 서버가 준 badge 글자를 그리고 지우기 단추는 없으며, 내 서식·기본 서식 표시는 그대로다", async () => {
+    respond({
+      "/api/formula/search": () =>
+        json({ candidates: [...CANDIDATES, EXT_A], unavailable: [] }),
+    });
+    const { user } = renderExt(null);
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+
+    const buttons = await screen.findAllByRole("button", { name: "가짜탕 얹기" });
+    expect(buttons).toHaveLength(3);
+    expect(buttons[0]).toHaveTextContent("내 서식");
+    expect(buttons[1]).toHaveTextContent("기본 서식");
+    expect(buttons[2]).toHaveTextContent("예시출처");
+    expect(screen.getAllByRole("button", { name: "가짜탕 서식 지우기" })).toHaveLength(1);
+  });
+
+  it("unavailable에 이름이 있으면 결과 밑에 못 찾았다는 줄을 보이고 목록은 그대로 둔다", async () => {
+    respond({
+      "/api/formula/search": () => json({ candidates: [EXT_A], unavailable: ["예시출처"] }),
+    });
+    const { user } = renderExt(null);
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+
+    expect(await screen.findByText("예시출처 서식을 지금 찾지 못했습니다")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "가짜탕 얹기" })).toBeInTheDocument();
+  });
+
+  it("unavailable이 비면 못 찾았다는 줄이 없다", async () => {
+    respond({ "/api/formula/search": () => json({ candidates: [EXT_A], unavailable: [] }) });
+    const { user } = renderExt(null);
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await screen.findByRole("button", { name: "가짜탕 얹기" });
+
+    expect(screen.queryByText(/서식을 지금 찾지 못했습니다/)).not.toBeInTheDocument();
+  });
+
+  it("확장 줄을 누르면 ref와 그 순간의 메모를 보내고, 메모가 그대로면 합친 메모를 onApply에 넘긴다", async () => {
+    respond({
+      "/api/formula/search": () => json({ candidates: [EXT_A], unavailable: [] }),
+      [EXT_PATH]: () => json({ formula: EXT_APPLIED, memo: "원래 메모\n덧붙임" }),
+    });
+    const { user, onApply } = renderExt(null, { ...DRAFT, memo: "원래 메모" });
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
+
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
+    expect(onApply).toHaveBeenCalledWith(EXT_APPLIED, "원래 메모\n덧붙임");
+    const [sent] = await sentTo(EXT_PATH);
+    expect(sent?.method).toBe("POST");
+    expect(sent?.body).toEqual({ ref: "ref-a", memo: "원래 메모" });
+  });
+
+  it("응답 전에 메모를 고치면 메모 없이 얹고 덧붙이지 않았다는 안내를 보인다", async () => {
+    const gates = holdApply();
+    const { user, onApply, rerenderWith } = renderExt(null, { ...DRAFT, memo: "처음" });
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
+    await waitFor(() => expect(gates.has("ref-a")).toBe(true));
+    rerenderWith({ ...DRAFT, memo: "처음 + 고침" });
+    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: "처음\n덧붙임" }));
+
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
+    expect(onApply).toHaveBeenCalledWith(EXT_APPLIED);
+    expect(onApply.mock.calls[0]).toHaveLength(1);
+    expect(await screen.findByText("메모가 바뀌어 덧붙이지 않았습니다")).toBeInTheDocument();
+  });
+
+  it("응답 전에 패널을 닫으면 늦게 온 응답을 얹지 않는다", async () => {
+    const gates = holdApply();
+    const { user, onApply, unmount } = renderExt(null);
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
+    await waitFor(() => expect(gates.has("ref-a")).toBe(true));
+    unmount();
+    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: null }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it("응답 전에 처방일만 고치면 메모는 그대로이므로 합친 메모를 넘긴다", async () => {
+    const gates = holdApply();
+    const { user, onApply, rerenderWith } = renderExt(null, { ...DRAFT, memo: "처음" });
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
+    await waitFor(() => expect(gates.has("ref-a")).toBe(true));
+    rerenderWith({ ...DRAFT, memo: "처음", pres_date: "2026.10.5" });
+    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: "처음\n덧붙임" }));
+
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
+    expect(onApply).toHaveBeenCalledWith(EXT_APPLIED, "처음\n덧붙임");
+    expect(screen.queryByText("메모가 바뀌어 덧붙이지 않았습니다")).not.toBeInTheDocument();
+  });
+
+  it("연달아 두 확장 줄을 누르면 마지막 요청의 응답만 반영하고 늦게 온 첫 응답은 버린다", async () => {
+    const gates = holdApply();
+    const { user, onApply } = renderExt(null);
+    const second: AppliedFormula = { ...APPLIED, formula_name: "둘째가짜탕" };
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
+    await user.click(screen.getByRole("button", { name: "가짜탕2 얹기" }));
+    await waitFor(() => expect(gates.size).toBe(2));
+    gates.get("ref-b")?.(json({ formula: second, memo: null }));
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
+    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: null }));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(onApply).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenCalledWith(second);
+  });
+
+  it("내 서식·기본 서식을 얹을 때 onApply는 인자 하나로만 불린다", async () => {
+    respond({
+      ...SEARCH_FOUND,
+      "/api/formula/template/3": () => json(APPLIED),
+      "/api/formula/user/7": () => json(APPLIED),
+    });
+    const { user, onApply } = renderExt(null);
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    const [mine, base] = (await screen.findAllByRole("button", { name: "가짜탕 얹기" })) as [
+      HTMLElement,
+      HTMLElement,
+    ];
+    await user.click(mine);
+    await user.click(base);
+
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(2));
+    expect(onApply.mock.calls.map((call) => call.length)).toEqual([1, 1]);
+  });
+
+  it.each([404, 503])("얹기가 %i로 실패하면 서버 message를 안내로 보이고 onApply는 부르지 않는다", async (status) => {
+    respond({
+      "/api/formula/search": () => json({ candidates: [EXT_A], unavailable: [] }),
+      [EXT_PATH]: () => json({ message: "예시출처 서식을 열지 못했습니다" }, status),
+    });
+    const { user, onApply } = renderExt(null);
+
+    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
+
+    expect(await screen.findByText("예시출처 서식을 열지 못했습니다")).toBeInTheDocument();
+    expect(onApply).not.toHaveBeenCalled();
   });
 });

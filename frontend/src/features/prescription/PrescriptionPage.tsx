@@ -599,8 +599,8 @@ function Editor({ options }: { options: Options }) {
             >
               <FormulaPanel
                 draft={draft}
-                onApply={(formula) => {
-                  dispatch({ type: "apply", formula });
+                onApply={(formula, memo) => {
+                  dispatch({ type: "apply", formula, memo });
                   setFormulaOpen(false);
                 }}
               />

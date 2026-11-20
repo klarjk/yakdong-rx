@@ -20,6 +20,9 @@ from typing import Annotated, Callable, Literal, Mapping, Sequence, Union
 
 from pydantic import BaseModel, ConfigDict, Field as PField
 
+# 확장이 자기 자료의 찾기 열쇠를 본체와 같은 정규화로 만들도록 그대로 다시 내보낸다(결정 11-1).
+from yakdong_rx.formulary import normalize_query
+
 #: 창구의 호환 판. 하위 호환이 깨지는 변경에만 올린다. 이름·칸·서술 어휘를 더하는 것은 올리지 않는다.
 API_VERSION = 1
 
@@ -243,6 +246,63 @@ class Action:
     step: Callable[[Step], Union[Form, Confirm, Result]]
 
 
+# ── 서식 출처 자리(결정 11) ─────────────────────────────────────────────────────
+
+#: 서식 출처 글자 상한(결정 11-1).
+MAX_SOURCE_LABEL = 12
+MAX_SOURCE_TEXT = 80
+MAX_SOURCE_HERBS = 30
+
+
+class FormulaSourceNotReady(Exception):
+    """확장이 아직 자기 자료를 다 읽지 못했다. ``search``·``get``이 던진다. 본체는 로그에 남기지 않는다."""
+
+
+@dataclass(frozen=True)
+class SourceHit:
+    """서식 찾기 결과 줄 하나. ``ref``는 확장이 정한 불투명 문자열이다(결정 11-3).
+
+    만들 때 검증하지 않는다 — 글자 수·타입은 본체가 받은 뒤에 보고, 어긋난 줄만 뺀다(결정 11-4).
+    """
+
+    ref: str
+    name: str
+    source: str = ""
+    #: 줄의 짧은 표시. 비면 ``FormulaSource.label``.
+    badge: str = ""
+
+
+@dataclass(frozen=True)
+class SourceHerb:
+    herb_name: str
+    processing: str = ""
+    don: str = ""
+
+
+@dataclass(frozen=True)
+class SourceFormula:
+    """얹을 서식. 첩수·용량·포수·환산·복용주의 칸이 없다 — 얹기는 그 칸을 건드리지 않는다(결정 11-1)."""
+
+    name: str
+    source: str = ""
+    items: Sequence[SourceHerb] = ()
+    #: 메모에 덧붙일 글.
+    memo_note: str = ""
+
+
+@dataclass(frozen=True)
+class FormulaSource:
+    """서식 출처 자리 서술. 앱 전체에 하나뿐이다. ``search``·``get``은 아무것도 쓰지 않고,
+    파일·망 입출력을 하지 않는다 — 자료는 상주 작업이 미리 읽어 쥔다(결정 11-2).
+
+    ``search(질의어, 상한)``의 질의어는 본체가 :func:`normalize_query`로 정규화한 것이다.
+    """
+
+    label: str
+    search: Callable[[str, int], Sequence[SourceHit]]
+    get: Callable[[str], SourceFormula | None]
+
+
 @dataclass(frozen=True)
 class Extension:
     """확장 하나의 서술. ``run``은 ``async def run(stop: asyncio.Event)`` — 본체 ``lifespan``이 띄운다."""
@@ -253,6 +313,7 @@ class Extension:
     list_slot: ListSlot | None = None
     actions: Sequence[Action] = ()
     run: Callable[[asyncio.Event], object] | None = None
+    formula_source: FormulaSource | None = None
 
 
 # ── 내 서식(결정 6) ─────────────────────────────────────────────────────────────
@@ -547,6 +608,8 @@ __all__ = [
     "FormulaPage",
     "FormulaRefused",
     "FormulaSaved",
+    "FormulaSource",
+    "FormulaSourceNotReady",
     "GRAM_DROPPED",
     "Gone",
     "ListSlot",
@@ -559,9 +622,13 @@ __all__ = [
     "Row",
     "Rows",
     "Screen",
+    "SourceFormula",
+    "SourceHerb",
+    "SourceHit",
     "Step",
     "UnverifiedCandidate",
     "data_dir",
     "formulas",
+    "normalize_query",
     "open_path",
 ]

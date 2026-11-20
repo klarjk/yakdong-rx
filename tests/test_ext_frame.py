@@ -98,7 +98,7 @@ def test_slots_are_empty_when_no_extension_is_given(make_client):
 
     body = _slots(client)
 
-    assert body == {"list": None, "actions": [], "status": []}
+    assert body == {"list": None, "actions": [], "status": [], "formula_source": None}
 
 
 def test_ext_list_route_is_404_without_leaking_ext_id_when_no_extension(make_client):

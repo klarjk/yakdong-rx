@@ -97,6 +97,7 @@ class Registered:
     actions: dict[str, ext.Action]
     state: State = "ok"
     notes: list[str] = field(default_factory=list)
+    formula_source: ext.FormulaSource | None = None
 
 
 @dataclass(frozen=True)
@@ -351,6 +352,7 @@ class Registry:
         self._status: list[Status] = []
         self._rejected: list[Status] = []
         self._list_owner: str | None = None
+        self._source_owner: str | None = None
         self._tasks: dict[str, asyncio.Task] = {}
         self._stop: asyncio.Event | None = None
         self.picks = PickBook()
@@ -398,8 +400,11 @@ class Registry:
                 notes.append(f"단추 {getattr(action, 'id', '?')}: {reason}")
                 continue
             actions[action.id] = action
+        formula_source = self._checked_formula_source(item, notes)
         if list_slot is not None:
             self._list_owner = item.id
+        if formula_source is not None:
+            self._source_owner = item.id
         self._registered[item.id] = Registered(
             extension=item,
             pool=_Pool(item.id),
@@ -407,8 +412,24 @@ class Registry:
             actions=actions,
             state="partial" if notes else "ok",
             notes=notes,
+            formula_source=formula_source,
         )
         return len(actions)
+
+    def _checked_formula_source(self, item: ext.Extension, notes: list[str]) -> ext.FormulaSource | None:
+        source = item.formula_source
+        if source is None:
+            return None
+        if not isinstance(source, ext.FormulaSource) or not callable(source.search) or not callable(source.get):
+            notes.append("서식 출처 서술이 아닙니다")
+            return None
+        if not isinstance(source.label, str) or not 0 < len(source.label) <= ext.MAX_SOURCE_LABEL:
+            notes.append("서식 출처 이름 글자 수가 맞지 않습니다")
+            return None
+        if self._source_owner is not None:
+            notes.append("서식 출처는 앱 전체에 하나뿐입니다")
+            return None
+        return source
 
     def _checked_list_slot(self, item: ext.Extension, notes: list[str]) -> ext.ListSlot | None:
         slot = item.list_slot
@@ -449,6 +470,10 @@ class Registry:
     @property
     def list_owner(self) -> Registered | None:
         return self._registered.get(self._list_owner) if self._list_owner else None
+
+    @property
+    def source_owner(self) -> Registered | None:
+        return self._registered.get(self._source_owner) if self._source_owner else None
 
     def actions(self) -> list[tuple[Registered, ext.Action]]:
         return [(reg, action) for reg in self._registered.values() for action in reg.actions.values()]

@@ -104,6 +104,20 @@ def exact_or_none(value) -> str | None:
     return None if value is None else numfmt.format_exact(float(value))
 
 
+def append_memo(current: str, note: str) -> str | None:
+    """얹을 서식의 덧붙일 글을 지금 메모 뒤에 붙인다(ADR-004 11-6). ``None``은 "메모를 건드리지 않음".
+
+    덮지 않고 덧붙인다 — 사람이 적은 메모를 지우지 않는다. 같은 글이 이미 들어 있으면 다시 붙이지 않는다.
+    """
+    memo = textnorm.clean(current)
+    extra = textnorm.clean(note)
+    if not extra or extra in memo:
+        return None
+    if not memo:
+        return extra
+    return f"{memo}\n{extra}"
+
+
 def caution_keys(raw: str) -> tuple[str, ...]:
     """저장된 태그 문자열 → 화이트리스트를 지난 키 목록(서식 목록 순서)."""
     chosen = {textnorm.clean(key) for key in raw.split(",")}

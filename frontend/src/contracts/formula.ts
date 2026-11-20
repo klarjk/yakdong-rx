@@ -1,5 +1,6 @@
 // 처방 서식 패널 계약 — ADR-002 2-6 #13. 뼈대는 001-N18, `PrescriptionDraft` 확정과 패널 놓는 자리는
 // 001-N7(**001-N7 회수 때 동결**), 패널 본문은 001-N10. 동결 뒤 이 파일은 아무도 고치지 않는다.
+// 예외 하나: ADR-004 13-2(004-N3)가 `onApply`에 생략 가능한 둘째 인자 `memo`를 더했다. 그 밖은 동결 그대로다.
 
 /**
  * 처방전 편집 상태 — **사람이 친 문자열 그대로**(001-N7 확정). 계산 결과 칸(그램·약재총량·자동 총물량)이
@@ -50,5 +51,9 @@ export type AppliedFormula = {
 /** 저장: 처방전 → 서식. 패널은 draft를 서버로 보내고 서버가 정규화·재계산해 저장한다(ADR-002 3-5). */
 export type FormulaPanelProps = {
   draft: Readonly<PrescriptionDraft>;
-  onApply: (formula: AppliedFormula) => void;
+  /**
+   * `memo`는 서버가 합친 메모 전문 — 확장 서식을 얹을 때, 요청에 실은 메모가 응답 순간에도 그대로일 때만
+   * 넘어온다(ADR-004 11-6). 받는 쪽은 다듬거나 합치지 않고 메모 칸에 그대로 넣는다. 없으면 메모를 건드리지 않는다.
+   */
+  onApply: (formula: AppliedFormula, memo?: string) => void;
 };

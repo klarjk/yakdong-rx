@@ -55,7 +55,7 @@ export type Action =
   | { type: "toManual"; values: readonly [string, string] }
   | { type: "toAuto" }
   | { type: "manualValue"; line: 0 | 1; value: string }
-  | { type: "apply"; formula: AppliedFormula }
+  | { type: "apply"; formula: AppliedFormula; memo?: string }
   | { type: "patient"; patient: PatientRef }
   | { type: "pendingName"; name: string }
   | { type: "start"; draft: DraftOut; patient: PatientRef | null; pending?: PendingPatient | null }
@@ -185,6 +185,8 @@ export function reducer(state: EditorState, action: Action): EditorState {
         po_count: f.po_count ?? draft.po_count,
         don_to_gram: f.don_to_gram ?? draft.don_to_gram,
         caution_tags: f.caution_tags ?? draft.caution_tags,
+        // 서버가 합친 메모 전문을 그대로 넣는다(ADR-004 11-6). 없으면 건드리지 않는다.
+        memo: action.memo ?? draft.memo,
         items: f.items.map((item) => ({
           herb_name: item.herb_name,
           processing: item.processing,

@@ -17,10 +17,15 @@ from pydantic import BaseModel
 from pydantic import Field as PField
 from starlette.concurrency import run_in_threadpool
 
-from yakdong_rx import db, patients, routes_patient
+from fastapi.responses import JSONResponse
+
+from yakdong_rx import db, formulary, numfmt, patients, routes_patient, rules, textnorm
 from yakdong_rx import extension as ext
 from yakdong_rx import exthost
+from yakdong_rx.routes_formula import AppliedFormulaOut, AppliedItemOut
 from yakdong_rx.routes_patient import PatientRef
+from yakdong_rx.routes_rx import _MAX_TEXT as MAX_REQUEST_TEXT
+from yakdong_rx.routes_rx import MessageOut, Text
 
 # 접두·태그 줄은 고치지 않는다(ADR-002 2-2, ADR-004 3-1).
 router = APIRouter(prefix="/api/ext", tags=["ext"])
@@ -65,17 +70,24 @@ class StatusOut(BaseModel):
     message: str
 
 
+class FormulaSourceOut(BaseModel):
+    ext_id: str
+    label: str
+
+
 class SlotsOut(BaseModel):
     list: ListSlotOut | None
     actions: list[ActionOut]
     status: list[StatusOut]
+    formula_source: FormulaSourceOut | None
 
 
 @router.get("/slots")
 def slots(request: Request) -> SlotsOut:
-    """확장 자리. 확장이 없으면 ``{list: null, actions: [], status: []}``."""
+    """확장 자리. 확장이 없으면 ``{list: null, actions: [], status: [], formula_source: null}``."""
     registry = _registry(request)
     owner = registry.list_owner
+    source = registry.source_owner
     return SlotsOut(
         list=(
             ListSlotOut(
@@ -91,7 +103,139 @@ def slots(request: Request) -> SlotsOut:
             for reg, a in registry.actions()
         ],
         status=[StatusOut(**vars(s)) for s in registry.status()],
+        formula_source=(
+            FormulaSourceOut(ext_id=source.extension.id, label=source.formula_source.label)
+            if source is not None and source.formula_source is not None
+            else None
+        ),
     )
+
+
+# ── 서식 출처 얹기(결정 11-5·11-6) ─────────────────────────────────────────────
+
+#: 확장 서식 얹기 응답 상한(초) — 목록 ``resolve``와 같은 급.
+SOURCE_GET_TIMEOUT = 5.0
+_MAX_MEMO_NOTE = ext.MAX_TEXT
+
+
+class FormulaApplyIn(BaseModel):
+    ref: str = PField(min_length=1, max_length=ext.MAX_REF)
+    #: 요청 순간의 메모 칸 값. 서버가 덧붙일 글과 합친다.
+    memo: Text = ""
+
+
+class ExtAppliedOut(BaseModel):
+    """``formula``는 얹기 모양, ``memo``는 합친 메모 전문(``null`` = 메모를 건드리지 않음)."""
+
+    formula: AppliedFormulaOut
+    memo: str | None
+
+
+class _NotApplied(Exception):
+    def __init__(self, message: str) -> None:
+        super().__init__(message)
+        self.message = message
+
+
+_TOO_LONG = "확장 서식을 얹지 못했습니다 — 칸이 너무 깁니다"
+_EMPTY = "확장 서식을 얹지 못했습니다 — 내용이 비어 있습니다"
+
+
+def _short(value: object) -> str:
+    if not isinstance(value, str):
+        raise _NotApplied(_EMPTY)
+    text = textnorm.clean(value)
+    if len(text) > ext.MAX_SOURCE_TEXT:
+        raise _NotApplied(_TOO_LONG)
+    return text
+
+
+def _don(value: object) -> str | None:
+    """돈 칸 — 비면 ``None``, 숫자로 읽히면 ``format_exact``, 안 읽히면 원문(저장 검증이 막는다)."""
+    text = _short(value)
+    if not text:
+        return None
+    number = rules.parse_number(text)
+    return text if number is None else numfmt.format_exact(number)
+
+
+def rebuild(found: object, memo: str) -> ExtAppliedOut:
+    """확장이 준 서식을 본체 정규화로 다시 만든다(11-6). 확장 문자열을 그대로 화면에 넘기지 않는다.
+
+    첩수·용량·포수·환산·복용주의는 ``None``(건드리지 않음). 약재 이름은 바꾸지 않는다(11-7).
+    """
+    if not isinstance(found, ext.SourceFormula):
+        raise _NotApplied(_EMPTY)
+    name = _short(found.name)
+    source = _short(found.source)
+    herbs = found.items
+    if isinstance(herbs, (str, bytes)) or not isinstance(herbs, (list, tuple)):
+        raise _NotApplied(_EMPTY)
+    if len(herbs) > ext.MAX_SOURCE_HERBS:
+        raise _NotApplied(_TOO_LONG)
+    items = []
+    for herb in herbs:
+        if not isinstance(herb, ext.SourceHerb):
+            raise _NotApplied(_EMPTY)
+        items.append(
+            AppliedItemOut(herb_name=_short(herb.herb_name), processing=_short(herb.processing), don=_don(herb.don))
+        )
+    if not isinstance(found.memo_note, str):
+        raise _NotApplied(_EMPTY)
+    if len(found.memo_note) > _MAX_MEMO_NOTE:
+        raise _NotApplied(_TOO_LONG)
+    if not name or not items:
+        raise _NotApplied(_EMPTY)
+    merged = formulary.append_memo(memo, found.memo_note)
+    # 처방전 요청 칸의 상한을 넘는 메모를 화면에 넣으면 다음 미리보기·저장이 문장 없는 422로 막힌다.
+    # 저장 상한(200자) 초과는 저장 검증이 문장으로 막으므로 얹기를 막지 않는다(11-6).
+    if merged is not None and len(merged) > MAX_REQUEST_TEXT:
+        raise _NotApplied(_TOO_LONG)
+    return ExtAppliedOut(
+        formula=AppliedFormulaOut(
+            formula_name=name,
+            formula_source=source or None,
+            chub_count=None,
+            dose_cc=None,
+            po_count=None,
+            don_to_gram=None,
+            caution_tags=None,
+            items=items,
+        ),
+        memo=merged,
+    )
+
+
+def _message(status: int, message: str) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"message": message})
+
+
+@router.post(
+    "/{ext_id}/formula/apply",
+    responses={404: {"model": MessageOut}, 502: {"model": MessageOut}, 503: {"model": MessageOut}},
+)
+async def formula_apply(ext_id: ExtId, body: FormulaApplyIn, request: Request) -> ExtAppliedOut:
+    """확장 서식 1건을 얹기 모양으로. 본체 DB에 아무것도 쓰지 않는다(11-8)."""
+    registry = _registry(request)
+    reg = registry.get(ext_id)
+    if reg is None or reg.formula_source is None:
+        raise _not_found()
+    try:
+        found = await registry.call(reg, reg.formula_source.get, body.ref, timeout=SOURCE_GET_TIMEOUT)
+    except exthost.Busy:
+        return _message(503, "확장이 바쁩니다")  # type: ignore[return-value]
+    except (TimeoutError, ext.FormulaSourceNotReady):
+        return _message(503, "확장이 응답하지 않습니다")  # type: ignore[return-value]
+    except Exception as exc:  # noqa: BLE001 - 확장 예외
+        registry.log_failure(reg, "formula_get", exc)
+        return _message(503, "확장이 응답하지 않습니다")  # type: ignore[return-value]
+    if found is None:
+        return _message(404, "서식을 찾지 못했습니다 — 다시 찾아 주세요")  # type: ignore[return-value]
+    try:
+        return rebuild(found, body.memo)
+    except _NotApplied as exc:
+        registry.log_failure(reg, "formula_get", TypeError("bad formula"))
+        return _message(502, exc.message)  # type: ignore[return-value]
 
 
 # ── 목록 ────────────────────────────────────────────────────────────────────

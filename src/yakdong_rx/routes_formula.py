@@ -8,15 +8,22 @@
 """
 from __future__ import annotations
 
-from typing import Annotated, Literal
+import asyncio
+import logging
+from collections.abc import Sequence
+from typing import Annotated, Literal, Union
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
-from yakdong_rx import db, formulary, routes_common, settings, sheetmap, userformula
+from yakdong_rx import db, exthost, formulary, routes_common, settings, sheetmap, textnorm, userformula
+from yakdong_rx import extension as ext
 from yakdong_rx.prescriptions import DraftItem as ItemDraft
 from yakdong_rx.routes_rx import DraftItem, MessageOut, RowIdPath, Text
+
+logger = logging.getLogger(__name__)
 
 # 접두·태그 줄은 001-N18이 쓰고 이후 아무도 고치지 않는다(ADR-002 2-2).
 router = APIRouter(prefix="/api/formula", tags=["formula"])
@@ -24,7 +31,14 @@ router = APIRouter(prefix="/api/formula", tags=["formula"])
 SettingsSnapshot = Annotated[settings.Settings, Depends(routes_common.settings_snapshot)]
 
 # 찾기 한 번의 후보 상한. 내 서식이 먼저 `userformula.USER_LIMIT`까지, 남는 자리를 기본 서식이 채운다.
+# 서식 출처가 등록돼 있으면 기본 서식은 `TEMPLATE_LIMIT_WITH_SOURCE`까지만 받고 나머지가 확장 서식 몫이다
+# (ADR-004 11-4).
 _TOTAL_LIMIT = 20
+TEMPLATE_LIMIT_WITH_SOURCE = 10
+#: 확장 서식 찾기를 기다리는 상한(초, 11-2). 넘기면 확장 몫은 비고 ``unavailable``에 실린다.
+SOURCE_SEARCH_TIMEOUT = 1.0
+# 확장이 돌려준 줄 중 살펴보는 상한 — 어긋난 줄만 끝없이 나와도 순회가 길어지지 않게.
+_MAX_SCANNED = 200
 # 터무니없이 큰 요청을 받지 않는 문턱. 30줄 넘침은 저장 검증이 문장으로 막는다.
 _MAX_ITEMS = 100
 
@@ -41,8 +55,22 @@ class FormulaCandidate(BaseModel):
     formula_source: str | None
 
 
+class ExtFormulaCandidate(BaseModel):
+    """확장 서식 후보(ADR-004 11-5). ``id``는 확장 몫 안의 순번이고 얹기는 ``ref``로 한다."""
+
+    origin: Literal["ext"]
+    id: int
+    formula_name: str
+    formula_source: str | None
+    ext_id: str
+    ref: str
+    badge: str
+
+
 class SearchOut(BaseModel):
-    candidates: list[FormulaCandidate]
+    candidates: list[Annotated[Union[FormulaCandidate, ExtFormulaCandidate], Field(discriminator="origin")]]
+    #: 지금 찾지 못한 서식 출처의 이름. 비지 않으면 화면이 한 줄로 알린다.
+    unavailable: list[str]
 
 
 class AppliedItemOut(BaseModel):
@@ -119,21 +147,109 @@ def _not_found() -> JSONResponse:
 # --------------------------------------------------------------------------- 라우트
 
 
+def _hit_ok(hit: object) -> bool:
+    """확장 줄 하나가 글자 수·타입 상한 안인가(11-1·11-4). 어긋난 줄은 그 줄만 뺀다."""
+    if not isinstance(hit, ext.SourceHit):
+        return False
+    fields = (hit.ref, hit.name, hit.source, hit.badge)
+    if not all(isinstance(value, str) for value in fields):
+        return False
+    return (
+        0 < len(hit.ref) <= ext.MAX_REF
+        and 0 < len(textnorm.clean(hit.name)) <= ext.MAX_SOURCE_TEXT
+        and len(hit.source) <= ext.MAX_SOURCE_TEXT
+        and len(hit.badge) <= ext.MAX_SOURCE_LABEL
+    )
+
+
+async def _source_hits(
+    registry: exthost.Registry, reg: exthost.Registered, query: str
+) -> tuple[list[ext.SourceHit], list[str]]:
+    """확장 서식 찾기. 어떤 실패도 올리지 않는다 — 확장 몫이 비고 출처 이름이 ``unavailable``에 실린다."""
+    source = reg.formula_source
+    assert source is not None
+    missed = ([], [source.label])
+    try:
+        raw = await registry.call(reg, source.search, query, _TOTAL_LIMIT, timeout=SOURCE_SEARCH_TIMEOUT)
+    except ext.FormulaSourceNotReady:
+        return missed  # 치는 동안 줄마다 쌓이므로 로그에 남기지 않는다
+    except (exthost.Busy, TimeoutError):
+        return missed
+    except Exception as exc:  # noqa: BLE001 - 확장 예외는 무엇이든 확장 몫만 비운다
+        registry.log_failure(reg, "formula_search", exc)
+        return missed
+    if isinstance(raw, (str, bytes)) or not isinstance(raw, Sequence):
+        registry.log_failure(reg, "formula_search", TypeError("not a sequence"))
+        return missed
+    hits: list[ext.SourceHit] = []
+    dropped = 0
+    for hit in raw[:_MAX_SCANNED]:
+        if len(hits) >= _TOTAL_LIMIT:
+            break
+        if _hit_ok(hit):
+            hits.append(hit)
+        else:
+            dropped += 1
+    if dropped:
+        # 이름을 싣지 않는다 — 종류와 수만.
+        logger.warning("확장 서식 줄을 뺐습니다 (ext=%s, count=%d)", reg.extension.id, dropped)
+    return hits, []
+
+
 @router.get("/search")
-def search(q: str = "") -> SearchOut:
-    """처방명 찾기 — 내 서식이 먼저, 남는 자리를 기본 서식이 채운다.
+async def search(request: Request, q: str = "") -> SearchOut:
+    """처방명 찾기 — 내 서식이 먼저, 남는 자리를 기본 서식이, 서식 출처가 있으면 그 뒤를 확장 서식이 채운다.
 
     긴 질의어를 422로 거절하지 않는다 — 처방명 상한을 넘는 부분은 서버가 잘라 찾는다
     (``formulary.normalize_query``). 화면은 친 글자를 다듬지 않는다.
+
+    내 서식·기본 서식(DB)은 공용 풀에서, 확장 찾기는 그 확장의 일꾼에서 **동시에** 돈다. 확장이 죽거나
+    느려도 내 서식·기본 서식 후보는 언제나 뜬다(ADR-004 11-2).
     """
-    with db.connect() as conn:
-        user = userformula.search(conn, q, limit=min(userformula.USER_LIMIT, _TOTAL_LIMIT))
-        template = formulary.search_templates(conn, q, limit=_TOTAL_LIMIT - len(user))
+    normalized = formulary.normalize_query(q)
+    if not normalized:
+        return SearchOut(candidates=[], unavailable=[])
+    registry: exthost.Registry = request.app.state.ext
+    owner = registry.source_owner
+
+    def from_db() -> tuple[list[formulary.Suggestion], list[formulary.Suggestion]]:
+        with db.connect() as conn:
+            user = userformula.search(conn, normalized, limit=min(userformula.USER_LIMIT, _TOTAL_LIMIT))
+            room = _TOTAL_LIMIT - len(user)
+            if owner is not None:
+                room = min(room, TEMPLATE_LIMIT_WITH_SOURCE)
+            template = formulary.search_templates(conn, normalized, limit=room)
+        return user, template
+
+    if owner is None:
+        user, template = await run_in_threadpool(from_db)
+        hits: list[ext.SourceHit] = []
+        unavailable: list[str] = []
+    else:
+        (user, template), (hits, unavailable) = await asyncio.gather(
+            run_in_threadpool(from_db), _source_hits(registry, owner, normalized)
+        )
+    room = max(0, _TOTAL_LIMIT - len(user) - len(template))
+    badge_default = owner.formula_source.label if owner is not None and owner.formula_source else ""
     return SearchOut(
         candidates=[
             *(FormulaCandidate(origin="user", **s.__dict__) for s in user),
             *(FormulaCandidate(origin="template", **s.__dict__) for s in template),
-        ]
+            *(
+                ExtFormulaCandidate(
+                    origin="ext",
+                    id=n,
+                    formula_name=textnorm.clean(hit.name),
+                    formula_source=textnorm.clean(hit.source) or None,
+                    ext_id=owner.extension.id,
+                    ref=hit.ref,
+                    badge=textnorm.clean(hit.badge) or badge_default,
+                )
+                for n, hit in enumerate(hits[:room], start=1)
+                if owner is not None
+            ),
+        ],
+        unavailable=unavailable,
     )
 
 

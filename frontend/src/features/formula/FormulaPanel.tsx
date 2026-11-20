@@ -6,15 +6,20 @@
 // - 「현재 처방을 서식으로 저장」은 편집 상태의 서식 칸만 보낸다. 그램은 서버가 다시 계산한다.
 //   같은 이름이 있으면 서버가 409로 묻고, 확인하면 덮어쓰기를 붙여 다시 보낸다.
 // - 저장·지우기는 서버 응답이 온 뒤에만 목록에 보인다(낙관적 갱신 없음, 3-7).
+// - 확장 서식 줄(ADR-004 11-5·11-6)은 출처 표시를 서버가 준 글자로 그리고, 얹기는 지금 메모를 실어 보낸다.
+//   응답이 올 때 메모 칸이 보낸 값과 글자 그대로 같을 때만 합친 메모를 넘긴다. 연달아 누르면 마지막 응답만 반영한다.
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { Button, ConfirmDialog, Notice, TextField, type NoticeTone } from "@/components/ui";
 import type { FormulaPanelProps } from "@/contracts/formula";
 
-type Candidate = components["schemas"]["FormulaCandidate"];
+type Candidate = components["schemas"]["SearchOut"]["candidates"][number];
+
+/** 응답 전에 메모가 바뀌었을 때의 안내(ADR-004 11-6). */
+export const MEMO_CHANGED = "메모가 바뀌어 덧붙이지 않았습니다";
 
 /** 찾기 지연 — 처방전 미리보기와 같은 값. */
 export const SEARCH_DELAY_MS = 300;
@@ -40,6 +45,17 @@ export default function FormulaPanel({ draft, onApply }: FormulaPanelProps) {
   const [busy, setBusy] = useState(false);
   const [overwriteOpen, setOverwriteOpen] = useState(false);
   const [removing, setRemoving] = useState<Candidate | null>(null);
+  // 응답 순간의 메모 칸 값과 마지막 얹기 요청 번호 — 렌더마다 최신으로 둔다.
+  const memoNow = useRef(draft.memo);
+  memoNow.current = draft.memo;
+  const lastApply = useRef(0);
+  // 패널이 닫히면 응답을 기다리던 확장 얹기를 버린다 — 닫은 뒤 처방전이 바뀌지 않게.
+  useEffect(
+    () => () => {
+      lastApply.current++;
+    },
+    [],
+  );
 
   const search = useQuery({
     queryKey: ["formula", "search", asked],
@@ -49,11 +65,42 @@ export default function FormulaPanel({ draft, onApply }: FormulaPanelProps) {
     queryFn: async () => {
       const { data } = await api.GET("/api/formula/search", { params: { query: { q: asked } } });
       if (!data) throw new Error("search");
-      return data.candidates;
+      return data;
     },
   });
 
+  const applyExt = async (candidate: Extract<Candidate, { origin: "ext" }>) => {
+    const ticket = ++lastApply.current;
+    const sent = draft.memo;
+    setNotice(null);
+    try {
+      const { data, error } = await api.POST("/api/ext/{ext_id}/formula/apply", {
+        params: { path: { ext_id: candidate.ext_id } },
+        body: { ref: candidate.ref, memo: sent },
+      });
+      if (ticket !== lastApply.current) return; // 뒤에 누른 얹기가 있다
+      if (!data) {
+        const message = error && "message" in error ? error.message : null;
+        setNotice({ tone: "error", title: message ?? "확장 서식을 얹지 못했습니다" });
+        return;
+      }
+      if (data.memo !== null && memoNow.current === sent) {
+        onApply(data.formula, data.memo);
+      } else {
+        if (data.memo !== null) setNotice({ tone: "info", title: MEMO_CHANGED });
+        onApply(data.formula);
+      }
+    } catch {
+      if (ticket === lastApply.current) setNotice({ tone: "error", title: UNREACHABLE });
+    }
+  };
+
   const apply = async (candidate: Candidate) => {
+    if (candidate.origin === "ext") {
+      await applyExt(candidate);
+      return;
+    }
+    lastApply.current++; // 앞서 보낸 확장 얹기 응답을 버린다
     setBusy(true);
     setNotice(null);
     try {
@@ -137,7 +184,8 @@ export default function FormulaPanel({ draft, onApply }: FormulaPanelProps) {
     }
   };
 
-  const candidates = search.data ?? [];
+  const candidates = search.data?.candidates ?? [];
+  const unavailable = search.data?.unavailable ?? [];
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <TextField
@@ -176,7 +224,11 @@ export default function FormulaPanel({ draft, onApply }: FormulaPanelProps) {
                     <span className="truncate text-small text-muted">{candidate.formula_source}</span>
                   ) : null}
                   <span className="ml-auto shrink-0 text-caption text-muted">
-                    {candidate.origin === "user" ? "내 서식" : "기본 서식"}
+                    {candidate.origin === "user"
+                      ? "내 서식"
+                      : candidate.origin === "ext"
+                        ? candidate.badge
+                        : "기본 서식"}
                   </span>
                 </button>
                 {candidate.origin === "user" ? (
@@ -195,6 +247,13 @@ export default function FormulaPanel({ draft, onApply }: FormulaPanelProps) {
             ))}
           </ul>
         )}
+        {asked !== "" && search.isSuccess
+          ? unavailable.map((label) => (
+              <p key={label} className="m-0 py-2 text-small text-muted">
+                {label} 서식을 지금 찾지 못했습니다
+              </p>
+            ))
+          : null}
       </div>
 
       <div className="flex flex-col gap-2 border-t-2 border-ink pt-3">
