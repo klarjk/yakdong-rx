@@ -322,7 +322,7 @@ export function ExtDialog({
             ref={popup}
             initialFocus={false}
             aria-busy={pending !== null ? true : undefined}
-            className="flex max-h-[86vh] w-[520px] flex-col rounded-card bg-surface p-6 shadow-dialog outline-none"
+            className="flex max-h-[86vh] w-[640px] flex-col rounded-card bg-surface p-6 shadow-dialog outline-none"
           >
             <div className="mb-4">
               <Dialog.Title className="m-0 text-strong font-extrabold">{title}</Dialog.Title>
