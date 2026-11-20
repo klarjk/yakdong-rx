@@ -75,19 +75,26 @@ class FormulaSourceOut(BaseModel):
     label: str
 
 
+class PlaceOut(BaseModel):
+    ext_id: str
+    title: str
+
+
 class SlotsOut(BaseModel):
     list: ListSlotOut | None
     actions: list[ActionOut]
     status: list[StatusOut]
     formula_source: FormulaSourceOut | None
+    place: PlaceOut | None
 
 
 @router.get("/slots")
 def slots(request: Request) -> SlotsOut:
-    """확장 자리. 확장이 없으면 ``{list: null, actions: [], status: [], formula_source: null}``."""
+    """확장 자리. 확장이 없으면 ``{list: null, actions: [], status: [], formula_source: null, place: null}``."""
     registry = _registry(request)
     owner = registry.list_owner
     source = registry.source_owner
+    place = registry.place_owner
     return SlotsOut(
         list=(
             ListSlotOut(
@@ -108,6 +115,7 @@ def slots(request: Request) -> SlotsOut:
             if source is not None and source.formula_source is not None
             else None
         ),
+        place=PlaceOut(ext_id=place.extension.id, title=place.extension.title) if place is not None else None,
     )
 
 

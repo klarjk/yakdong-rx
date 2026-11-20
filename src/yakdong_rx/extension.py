@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Annotated, Callable, Literal, Mapping, Sequence, Union
 
@@ -303,6 +304,56 @@ class FormulaSource:
     get: Callable[[str], SourceFormula | None]
 
 
+# ── 발행 위치 자리(결정 12) ─────────────────────────────────────────────────────
+
+#: ``PlaceRefused.message`` 글자 상한(결정 12-1).
+MAX_PLACE_MESSAGE = 80
+
+
+@dataclass(frozen=True)
+class PlaceRequest:
+    """발행할 처방 행에 **저장된** 차트번호(본체 정본)·이름·처방일. 등록부를 다시 읽은 값이 아니다(결정 12-1).
+
+    ``existing_folders()``는 저장 폴더 바로 아래의 폴더 이름만 준다(파일·점 이름 제외, NFC, 이름순).
+    읽지 못하면 빈 목록이 아니라 예외를 올린다 — 확장은 그 예외를 그대로 올리면 된다(결정 12-3).
+    """
+
+    chart_no: str
+    name: str
+    pres_date: date
+    existing_folders: Callable[[], tuple[str, ...]]
+
+
+@dataclass(frozen=True)
+class Placement:
+    """놓을 자리. ``folder``는 저장 폴더 바로 아래 하위 폴더 이름 **하나**, ``stem``은 확장자 없는 파일 이름.
+
+    겹침 번호의 모양(``{stem}.xlsx`` 다음 ``{stem}-{k}.xlsx``)은 본체가 쥐고, 확장은
+    ``1 ≤ suffix_from ≤ suffix_max ≤ 999`` 안에서 시작·끝만 고른다(결정 12-2). 이름은 본체가
+    검사해 고치지 않고 거절한다(결정 12-5).
+    """
+
+    folder: str
+    stem: str
+    suffix_from: int = 2
+    suffix_max: int = 99
+
+
+@dataclass(frozen=True)
+class PlaceRefused:
+    """확장이 자리를 정하지 못했다. ``message``는 사람에게 보일 문장이며 환자 이름·번호를 싣지 않는다."""
+
+    message: str
+
+
+@dataclass(frozen=True)
+class PublishPlace:
+    """발행 위치 자리 서술. 앱 전체에 하나뿐이다. 확장이 정하는 것은 이름뿐이고, 검사·폴더 만들기·
+    놓기·장부는 본체가 한다. 위치를 정하지 못하면 본체는 발행하지 않는다(결정 12-6)."""
+
+    place: Callable[[PlaceRequest], Union[Placement, PlaceRefused]]
+
+
 @dataclass(frozen=True)
 class Extension:
     """확장 하나의 서술. ``run``은 ``async def run(stop: asyncio.Event)`` — 본체 ``lifespan``이 띄운다."""
@@ -314,6 +365,7 @@ class Extension:
     actions: Sequence[Action] = ()
     run: Callable[[asyncio.Event], object] | None = None
     formula_source: FormulaSource | None = None
+    place: PublishPlace | None = None
 
 
 # ── 내 서식(결정 6) ─────────────────────────────────────────────────────────────
@@ -616,8 +668,12 @@ __all__ = [
     "Option",
     "Pair",
     "Patient",
+    "PlaceRefused",
+    "PlaceRequest",
+    "Placement",
     "Prescription",
     "PrescriptionItem",
+    "PublishPlace",
     "Result",
     "Row",
     "Rows",

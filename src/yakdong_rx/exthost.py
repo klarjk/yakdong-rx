@@ -98,6 +98,7 @@ class Registered:
     state: State = "ok"
     notes: list[str] = field(default_factory=list)
     formula_source: ext.FormulaSource | None = None
+    place: ext.PublishPlace | None = None
 
 
 @dataclass(frozen=True)
@@ -353,6 +354,7 @@ class Registry:
         self._rejected: list[Status] = []
         self._list_owner: str | None = None
         self._source_owner: str | None = None
+        self._place_owner: str | None = None
         self._tasks: dict[str, asyncio.Task] = {}
         self._stop: asyncio.Event | None = None
         self.picks = PickBook()
@@ -401,10 +403,13 @@ class Registry:
                 continue
             actions[action.id] = action
         formula_source = self._checked_formula_source(item, notes)
+        place = self._checked_place(item, notes)
         if list_slot is not None:
             self._list_owner = item.id
         if formula_source is not None:
             self._source_owner = item.id
+        if place is not None:
+            self._place_owner = item.id
         self._registered[item.id] = Registered(
             extension=item,
             pool=_Pool(item.id),
@@ -413,8 +418,21 @@ class Registry:
             state="partial" if notes else "ok",
             notes=notes,
             formula_source=formula_source,
+            place=place,
         )
         return len(actions)
+
+    def _checked_place(self, item: ext.Extension, notes: list[str]) -> ext.PublishPlace | None:
+        place = item.place
+        if place is None:
+            return None
+        if not isinstance(place, ext.PublishPlace) or not callable(place.place):
+            notes.append("발행 위치 서술이 아닙니다")
+            return None
+        if self._place_owner is not None:
+            notes.append("발행 위치는 앱 전체에 하나뿐입니다")
+            return None
+        return place
 
     def _checked_formula_source(self, item: ext.Extension, notes: list[str]) -> ext.FormulaSource | None:
         source = item.formula_source
@@ -474,6 +492,10 @@ class Registry:
     @property
     def source_owner(self) -> Registered | None:
         return self._registered.get(self._source_owner) if self._source_owner else None
+
+    @property
+    def place_owner(self) -> Registered | None:
+        return self._registered.get(self._place_owner) if self._place_owner else None
 
     def actions(self) -> list[tuple[Registered, ext.Action]]:
         return [(reg, action) for reg in self._registered.values() for action in reg.actions.values()]

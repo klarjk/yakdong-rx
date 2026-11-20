@@ -21,9 +21,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 
+from yakdong_rx import extension as ext
 from yakdong_rx import (
     db,
+    exthost,
     herbs,
     numfmt,
     patients,
@@ -44,6 +47,9 @@ router = APIRouter(prefix="/api/prescription", tags=["prescription"])
 # 알릴 수 있게 넉넉히 둔다.
 _MAX_TEXT = 1000
 _MAX_ITEMS = 100
+
+#: 발행 위치 확장 호출 상한(초, ADR-004 12-6). 망 드라이브의 큰 보관 폴더 나열을 자르지 않는다.
+PLACE_TIMEOUT = 10.0
 
 SettingsSnapshot = Annotated[settings.Settings, Depends(routes_common.settings_snapshot)]
 Text = Annotated[str, Field(max_length=_MAX_TEXT)]
@@ -554,14 +560,92 @@ def restore(prescription_id: RowIdPath) -> MessageOut:
     return MessageOut(message="되살렸습니다.")
 
 
-@router.post("/{prescription_id}/export", responses={409: {"model": MessageOut}})
-def export_prescription(prescription_id: RowIdPath, snapshot: SettingsSnapshot) -> ExportOut:
-    """저장된 처방을 발행하고 연결 프로그램으로 연다. 발행 실패는 409 ``{message}``."""
-    with db.connect() as conn:
+async def _placement(
+    registry: exthost.Registry,
+    reg: exthost.Registered,
+    values: tuple[str, str, date],
+    snapshot: settings.Settings,
+) -> ext.Placement:
+    """발행 위치 확장에 자리를 묻는다. 어떤 실패든 :class:`publish.PublishRejected`다(결정 12-6).
+
+    확장 풀에서 부른다 — 공용 풀은 확장 호출을 기다리지 않는다(결정 3-4-1).
+    """
+    assert reg.place is not None
+    unreadable: list[bool] = []
+
+    def existing_folders() -> tuple[str, ...]:
         try:
-            done = publish.publish(conn, prescription_id, snapshot, name_format=snapshot.name_format)
-        except publish.PublishRejected as exc:
-            return _message(409, str(exc))  # type: ignore[return-value]
+            return publish.folder_names(publish.export_dir(snapshot))
+        except Exception:
+            unreadable.append(True)  # 빈 목록이 아니라 실패로 알린다(결정 12-3)
+            raise
+
+    chart_no, name, pres_date = values
+    request = ext.PlaceRequest(
+        chart_no=chart_no, name=name, pres_date=pres_date, existing_folders=existing_folders
+    )
+    try:
+        answer = await registry.call(reg, reg.place.place, request, timeout=PLACE_TIMEOUT)
+    except exthost.Busy:
+        raise publish.place_failed("확장이 다른 일을 하는 중입니다") from None
+    except TimeoutError:
+        registry.log_failure(reg, "place", TimeoutError())
+        raise publish.place_failed("확장이 제때 응답하지 않았습니다") from None
+    except Exception as exc:  # noqa: BLE001 - 확장 예외는 무엇이든 발행 거절이다
+        registry.log_failure(reg, "place", exc)
+        if unreadable:
+            raise publish.place_failed("저장 폴더의 폴더 목록을 읽지 못했습니다") from None
+        raise publish.place_failed("확장이 오류를 냈습니다") from None
+    if isinstance(answer, ext.PlaceRefused):
+        message = textnorm.clean(answer.message) if isinstance(answer.message, str) else ""
+        if message and len(message) <= ext.MAX_PLACE_MESSAGE:
+            publish.logger.warning("발행 위치 거절 (reason=refused)")
+            raise publish.place_failed(message)
+    elif isinstance(answer, ext.Placement):
+        if unreadable:
+            # 목록을 못 읽었는데 자리를 냈다 — 기존 폴더를 모른 채 조립한 이름일 수 있다(결정 12-3).
+            raise publish.place_failed("저장 폴더의 폴더 목록을 읽지 못했습니다")
+        return answer
+    publish.logger.warning("발행 위치 거절 (reason=shape)")
+    raise publish.place_failed("확장이 낸 값이 발행 위치 모양이 아닙니다")
+
+
+@router.post("/{prescription_id}/export", responses={409: {"model": MessageOut}})
+async def export_prescription(
+    request: Request, prescription_id: RowIdPath, snapshot: SettingsSnapshot
+) -> ExportOut:
+    """저장된 처방을 발행하고 연결 프로그램으로 연다. 발행 실패는 409 ``{message}``.
+
+    발행 위치 자리가 등록돼 있으면 먼저 확장에 자리를 묻는다(결정 12-7). 확장이 자리를 정하지 못하면
+    발행하지 않는다 — 다른 자리에 놓지 않는다.
+    """
+    registry: exthost.Registry = request.app.state.ext
+    owner = registry.place_owner
+
+    def values() -> tuple[str, str, date]:
+        with db.connect() as conn:
+            return publish.place_values(publish.published_row(conn, prescription_id))
+
+    def run(placement: ext.Placement | None, expect: tuple[str, str, date] | None) -> publish.Published:
+        with db.connect() as conn:
+            return publish.publish(
+                conn,
+                prescription_id,
+                snapshot,
+                name_format=snapshot.name_format,
+                placement=placement,
+                expect=expect,
+            )
+
+    try:
+        if owner is None:
+            done = await run_in_threadpool(run, None, None)
+        else:
+            expect = await run_in_threadpool(values)
+            placement = await _placement(registry, owner, expect, snapshot)
+            done = await run_in_threadpool(run, placement, expect)
+    except publish.PublishRejected as exc:
+        return _message(409, str(exc))  # type: ignore[return-value]
     return ExportOut(
         file_name=done.file_name,
         warnings=done.warnings,

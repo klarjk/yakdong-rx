@@ -18,7 +18,7 @@ export type StepIn = components["schemas"]["StepIn"];
 /** 사양서 4절 — 앱 전체 단추 칸 수. 서버 등록 검증이 정본이고 화면은 넘는 것을 그리지 않는다. */
 export const MAX_ACTIONS = 3;
 
-const EMPTY: Slots = { list: null, actions: [], status: [], formula_source: null };
+const EMPTY: Slots = { list: null, actions: [], status: [], formula_source: null, place: null };
 
 export function useSlots(): Slots {
   const { data } = useQuery({

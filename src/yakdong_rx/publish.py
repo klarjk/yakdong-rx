@@ -3,22 +3,27 @@
 ``export``는 대상 경로를 받아 그 자리에 xlsx를 놓는 일만 한다. 어디에 어떤 이름으로 놓을지,
 놓은 뒤 무엇을 할지는 이 모듈이 정한다.
 
-- **저장 위치는 설정의 발행물 저장 폴더 바로 아래다**(환자별 하위 폴더 없음).
-- **덮어쓰기 경로가 없다.** 이름이 겹치면 ``-2``·``-3``…을 붙여 다시 놓고, 같은 처방을 다시
-  발행해도 새 파일을 만든다. 겹침은 ``export.ExportTargetExists``로만 가른다(문구 비교 금지).
+- **저장 위치는 설정의 발행물 저장 폴더 바로 아래다.** 발행 위치 자리(ADR-004 결정 12)가 등록돼
+  있으면 그 아래 한 단계 하위 폴더이고, 폴더 이름·파일 이름 줄기·겹침 번호 범위를 확장이 정한다.
+  본체는 그 이름을 :func:`check_name`으로 검사해 **고치지 않고 거절**하고, 한 단계만 만들고, 놓는다.
+- **덮어쓰기 경로가 없다.** 이름이 겹치면 ``-2``·``-3``…(발행 위치가 있으면 그 범위)을 붙여 다시
+  놓고, 같은 처방을 다시 발행해도 새 파일을 만든다. 겹침은 ``export.ExportTargetExists``로만
+  가른다(문구 비교 금지).
 - **여는 경로는 서버가 만든 경로뿐이다.** 화면이 보낸 경로를 여는 함수를 두지 않는다.
 - **로그에 파일 이름·경로를 남기지 않는다** — 파일 이름에 환자 이름이 들어 있다. 예외는 종류만.
 """
 from __future__ import annotations
 
 import logging
+import os
 import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from yakdong_rx import config, export, opener
+from yakdong_rx import config, export, opener, textnorm
+from yakdong_rx import extension as ext
 from yakdong_rx.settings import NAME_PLACEHOLDERS, Settings
 
 logger = logging.getLogger(__name__)
@@ -44,8 +49,106 @@ _RESERVED_NAMES = frozenset(
 )
 
 
+#: 발행 위치 자리의 겹침 번호 범위(결정 12-2).
+PLACE_SUFFIX_LIMIT = 999
+
+#: 발행 위치가 있는데 설정의 저장 폴더가 비었을 때의 경고(결정 12-4).
+DEFAULT_DIR_WARNING = (
+    "발행물 저장 폴더가 지정되지 않아 앱 기본 자리에 놓았습니다 — 설정에서 저장 폴더를 지정해 주세요"
+)
+
+
 class PublishRejected(Exception):
     """발행하지 않았다. 메시지는 화면 표시 전용이며 환자 정보·경로를 담지 않는다."""
+
+
+def place_failed(reason: str) -> PublishRejected:
+    """발행 위치를 정하지 못한 거절(결정 12-6). ``reason``에 경로·이름을 싣지 않는다."""
+    return PublishRejected(f"발행 위치를 정하지 못해 발행하지 않았습니다 — {reason}")
+
+
+def check_name(text: str, *, max_len: int = MAX_STEM) -> str | None:
+    """폴더·파일 이름으로 쓸 수 없으면 사유 종류, 쓸 수 있으면 ``None``. **고치지 않는다**(결정 12-5).
+
+    ``file_stem``과 같은 윈도우 규칙을 맥에서도 쓴다. 대조는 :func:`textnorm.nfc`를 지난 값으로 한다.
+    """
+    if not isinstance(text, str):
+        return "type"
+    name = textnorm.nfc(text)
+    if not name:
+        return "empty"
+    if name.startswith("."):
+        return "dot"  # `.`·`..`·숨김 이름
+    if name[-1] in " .":
+        return "edge"
+    if _UNSAFE_NAME_RE.search(name):
+        return "char"
+    if name.split(".")[0].rstrip(" ").upper() in _RESERVED_NAMES:
+        return "reserved"
+    if len(name) > max_len:
+        return "long"
+    return None
+
+
+def folder_names(base: Path) -> tuple[str, ...]:
+    """저장 폴더 바로 아래 폴더 이름(파일·점 이름 제외, NFC, 이름순). 읽지 못하면 ``OSError``를 올린다(결정 12-3)."""
+    with os.scandir(base) as entries:
+        names = [
+            textnorm.nfc(entry.name)
+            for entry in entries
+            if not entry.name.startswith(".") and entry.is_dir()
+        ]
+    return tuple(sorted(names))
+
+
+def _subfolder(base: Path, folder: str) -> Path:
+    """하위 폴더 한 단계를 찾거나 만든다. NFC로 같은 기존 폴더가 있으면 디스크의 그 이름을 쓴다(결정 12-4)."""
+    try:
+        with os.scandir(base) as entries:
+            existing = next(
+                (e.name for e in entries if textnorm.nfc(e.name) == folder and e.is_dir()), None
+            )
+    except OSError:
+        raise PublishRejected(
+            "발행물 저장 폴더를 찾지 못했습니다 — 설정의 저장 폴더를 확인해 주세요."
+        ) from None
+    sub = base / (existing or folder)
+    # 담김 확인 — 하위 폴더가 밖을 가리키는 링크면 거절한다. 만들기보다 먼저 본다.
+    resolved, home = sub.resolve(), base.resolve()
+    if resolved != home and resolved.parent != home:
+        logger.warning("발행 위치 거절 (reason=outside)")
+        raise place_failed("하위 폴더가 저장 폴더 밖을 가리킵니다")
+    if existing is None:
+        try:
+            # 한 단계만 — 저장 폴더가 없으면 실패하므로 상위 폴더가 새로 생기는 길이 없다.
+            sub.mkdir(parents=False, exist_ok=True)
+        except OSError as exc:
+            logger.warning("발행 폴더 만들기 실패 (reason=%s)", type(exc).__name__)
+            raise PublishRejected("발행 폴더를 만들지 못했습니다.") from None
+    return sub
+
+
+def _checked_placement(placement: ext.Placement) -> tuple[str, str, int, int]:
+    """확장이 정한 자리를 검사한다. 고치지 않고 거절한다(결정 12-2·12-5)."""
+    first, last = placement.suffix_from, placement.suffix_max
+    if not all(isinstance(n, int) and not isinstance(n, bool) for n in (first, last)) or not (
+        1 <= first <= last <= PLACE_SUFFIX_LIMIT
+    ):
+        logger.warning("발행 위치 거절 (reason=suffix)")
+        raise place_failed("확장이 정한 겹침 번호 범위가 맞지 않습니다")
+    reason = check_name(placement.folder) or check_name(placement.stem)
+    if reason is None:
+        stem = textnorm.nfc(placement.stem)
+        # 겹침 번호를 붙인 최종 이름도 각각 본다. 길이는 줄기 상한에 번호·확장자 몫을 더한다.
+        longest = MAX_STEM + len(f"-{PLACE_SUFFIX_LIMIT}.xlsx")
+        reason = next(
+            (r for n in _numbers(first, last) if (r := check_name(_candidate(stem, n), max_len=longest))),
+            None,
+        )
+    if reason is not None:
+        logger.warning("발행 위치 거절 (reason=%s)", reason)
+        raise place_failed("확장이 정한 이름을 쓸 수 없습니다")
+    return textnorm.nfc(placement.folder), textnorm.nfc(placement.stem), first, last
 
 
 @dataclass(frozen=True)
@@ -81,8 +184,13 @@ def file_stem(name_format: str, *, pres_date: date, chart_no: str, name: str) ->
     return stem
 
 
-def _candidate(stem: str, number: int) -> str:
-    return f"{stem}.xlsx" if number == 1 else f"{stem}-{number}.xlsx"
+def _candidate(stem: str, number: int | None) -> str:
+    return f"{stem}.xlsx" if number is None else f"{stem}-{number}.xlsx"
+
+
+def _numbers(first: int, last: int) -> list[int | None]:
+    """겹침 번호 순서 — 번호 없는 이름 다음 ``first``…``last``(결정 12-2). 기본은 ``2``…:data:`MAX_SUFFIX`."""
+    return [None, *range(first, last + 1)]
 
 
 def export_dir(settings: Settings) -> Path:
@@ -100,6 +208,21 @@ def export_dir(settings: Settings) -> Path:
     return config.DEFAULT_EXPORT_DIR
 
 
+def published_row(conn: sqlite3.Connection, prescription_id: int) -> sqlite3.Row:
+    """발행할 처방 행. 없거나 지운 처방이면 거절한다."""
+    row = conn.execute("SELECT * FROM prescription WHERE id = ?", (prescription_id,)).fetchone()
+    if row is None:
+        raise PublishRejected("발행할 처방을 찾지 못했습니다.")
+    if row["deleted_at"] is not None:
+        raise PublishRejected("지운 처방입니다 — 되돌리기 화면에서 되살린 뒤 발행해 주세요.")
+    return row
+
+
+def place_values(row: sqlite3.Row) -> tuple[str, str, date]:
+    """발행 위치에 건네는 값 — 처방 행에 저장된 차트번호·이름·처방일(결정 12-1)."""
+    return row["patient_no"], row["patient_name"], date.fromisoformat(row["date"])
+
+
 def _open(path: Path) -> bool:
     try:
         opener.open_path(path)
@@ -115,33 +238,48 @@ def publish(
     settings: Settings,
     *,
     name_format: str,
+    placement: ext.Placement | None = None,
+    expect: tuple[str, str, date] | None = None,
 ) -> Published:
     """저장된 처방 1건을 발행하고 연결 프로그램으로 연다.
 
     발행하는 것은 **저장된 값**이다 — 화면의 편집 상태가 아니다. 지운 처방은 발행하지 않는다.
+
+    ``placement``가 ``None``이면 저장 폴더 바로 아래 ``name_format`` 이름이다. 있으면 확장이 정한
+    하위 폴더·줄기·겹침 범위를 쓰고, ``expect``(확장에 건넨 차트번호·이름·처방일)가 지금 행과
+    다르면 거절한다(결정 12-7).
     """
-    row = conn.execute("SELECT * FROM prescription WHERE id = ?", (prescription_id,)).fetchone()
-    if row is None:
-        raise PublishRejected("발행할 처방을 찾지 못했습니다.")
-    if row["deleted_at"] is not None:
-        raise PublishRejected("지운 처방입니다 — 되돌리기 화면에서 되살린 뒤 발행해 주세요.")
+    row = published_row(conn, prescription_id)
+    if placement is not None and expect != place_values(row):
+        raise PublishRejected("처방이 바뀌었습니다 — 다시 발행해 주세요.")
     items = conn.execute(
         "SELECT herb_name, processing, don, gram FROM prescription_item "
         "WHERE prescription_id = ? ORDER BY item_no, id",
         (prescription_id,),
     ).fetchall()
 
-    folder = export_dir(settings)
     # 서식 파일 변경은 막혀 있다 — 예전에 저장된 ``template_path``가 남아 있어도 기본 서식만 쓴다.
     template = config.BUNDLED_TEMPLATE_PATH
-    stem = file_stem(
-        name_format,
-        pres_date=date.fromisoformat(row["date"]),
-        chart_no=row["patient_no"],
-        name=row["patient_name"],
-    )
+    notes: list[str] = []
+    if placement is None:
+        folder = export_dir(settings)
+        stem = file_stem(
+            name_format,
+            pres_date=date.fromisoformat(row["date"]),
+            chart_no=row["patient_no"],
+            name=row["patient_name"],
+        )
+        numbers = _numbers(2, MAX_SUFFIX)
+    else:
+        # 검사가 폴더 만들기보다 먼저다 — 거절이면 파일·폴더·장부 어느 것도 바뀌지 않는다(결정 12-6).
+        sub_name, stem, first, last = _checked_placement(placement)
+        base = export_dir(settings)
+        if settings.export_dir is None:
+            notes.append(DEFAULT_DIR_WARNING)
+        folder = _subfolder(base, sub_name)
+        numbers = _numbers(first, last)
 
-    for number in range(1, MAX_SUFFIX + 1):
+    for number in numbers:
         target = folder / _candidate(stem, number)
         try:
             result = export.export_prescription(
@@ -175,7 +313,7 @@ def publish(
 
     return Published(
         file_name=target.name,
-        warnings=result.warnings,
+        warnings=[*notes, *result.warnings],
         missing_highlights=result.missing_highlights,
         opened=_open(target),
     )

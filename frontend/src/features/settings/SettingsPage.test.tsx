@@ -79,9 +79,11 @@ function serve(handlers: {
   put?: (body: Record<string, unknown>) => Promise<Response> | Response;
   preview?: (body: { name_format: string }) => Promise<Response> | Response;
   loaded?: Record<string, unknown>;
+  slots?: Record<string, unknown>;
 }) {
   fetchMock.mockImplementation(async (request: Request) => {
     const { pathname } = new URL(request.url);
+    if (pathname === "/api/ext/slots" && handlers.slots) return json(handlers.slots);
     if (pathname === "/api/settings" && request.method === "GET") return json(handlers.loaded ?? settingsOut());
     if (pathname === "/api/settings" && request.method === "PUT") {
       return handlers.put!((await request.json()) as Record<string, unknown>);
@@ -298,5 +300,41 @@ describe("설정 화면", () => {
     expect(screen.getByText("자동")).toBeInTheDocument();
     expect(screen.queryByLabelText("처방 DB 파일")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("포트")).not.toBeInTheDocument();
+  });
+
+  describe("발행 위치 안내(ADR-004 12-4·12-7)", () => {
+    const withPlace = {
+      list: null,
+      actions: [],
+      status: [],
+      formula_source: null,
+      place: { ext_id: "sample", title: "가짜확장" },
+    };
+
+    it("확장이 없으면 발행 위치 안내가 없다", async () => {
+      serve({ loaded: settingsOut({ export_dir: null }) });
+      await renderPage();
+
+      expect(screen.queryByText(/이 형식은 쓰이지 않습니다/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/저장 폴더가 지정되지 않아/)).not.toBeInTheDocument();
+    });
+
+    it("발행 위치가 있으면 형식 칸 밑에 확장 이름으로 안내하고, 저장 폴더가 지정돼 있으면 경고는 없다", async () => {
+      serve({ slots: withPlace });
+      await renderPage();
+
+      expect(
+        await screen.findByText("발행 위치와 이름은 가짜확장이 정합니다 — 이 형식은 쓰이지 않습니다."),
+      ).toBeInTheDocument();
+      expect(screen.getByLabelText("파일 이름 형식")).toHaveValue("{날짜}_{이름}");
+      expect(screen.queryByText(/저장 폴더가 지정되지 않아/)).not.toBeInTheDocument();
+    });
+
+    it("발행 위치가 있고 저장 폴더가 비었으면 지정하라고 경고한다", async () => {
+      serve({ slots: withPlace, loaded: settingsOut({ export_dir: null }) });
+      await renderPage();
+
+      expect(await screen.findByText(/저장 폴더가 지정되지 않아 앱 기본 자리에 놓습니다/)).toBeInTheDocument();
+    });
   });
 });

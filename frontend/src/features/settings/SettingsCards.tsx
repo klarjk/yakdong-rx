@@ -258,6 +258,7 @@ export function PrintCard({
   update,
   defaultExportDir,
   nameExample,
+  placeTitle,
 }: {
   form: SettingsForm;
   errors: Errors;
@@ -265,6 +266,8 @@ export function PrintCard({
   defaultExportDir: string;
   /** 서버가 만든 예시 파일 이름, 또는 형식의 사유. */
   nameExample: { example: string | null; error: string | null };
+  /** 발행 위치를 정하는 확장의 이름(`slots.place.title`). 없으면 `null`(ADR-004 12-4·12-7). */
+  placeTitle: string | null;
 }) {
   const formatError = errors.name_format ?? nameExample.error;
   return (
@@ -294,6 +297,11 @@ export function PrintCard({
           folder
           onChange={(value) => update("export_dir", value)}
         />
+        {placeTitle !== null && form.export_dir === null ? (
+          <p className="m-0 text-small text-danger">
+            발행물 저장 폴더가 지정되지 않아 앱 기본 자리에 놓습니다 — 저장 폴더를 지정해 주세요.
+          </p>
+        ) : null}
         <div className="flex flex-col gap-1.5">
           <TextField
             label="파일 이름 형식"
@@ -305,6 +313,11 @@ export function PrintCard({
           <p className="m-0 text-small text-muted">
             {"{날짜}·{차트번호}·{이름}을 넣을 수 있습니다."}
           </p>
+          {placeTitle !== null ? (
+            <p className="m-0 text-small">
+              발행 위치와 이름은 {placeTitle}이 정합니다 — 이 형식은 쓰이지 않습니다.
+            </p>
+          ) : null}
           {nameExample.example && !formatError ? (
             <p className="m-0 text-small">
               이렇게 저장됩니다 → <span className="font-bold tabular">{nameExample.example}</span>

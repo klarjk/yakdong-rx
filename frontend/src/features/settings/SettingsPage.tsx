@@ -9,6 +9,7 @@ import { useNavigate } from "react-router";
 
 import { api } from "@/api/client";
 import { Button, Notice, type NoticeTone } from "@/components/ui";
+import { useSlots } from "@/features/ext/slots";
 
 import {
   errorsByField,
@@ -77,6 +78,7 @@ function SettingsEditor({ initial }: { initial: SettingsOut }) {
     null,
   );
   const nameExample = useNameExample(form.name_format, saved);
+  const slots = useSlots();
 
   const update = <K extends keyof SettingsForm>(key: K, value: SettingsForm[K]) =>
     setForm((current) => ({ ...current, [key]: value }));
@@ -148,6 +150,7 @@ function SettingsEditor({ initial }: { initial: SettingsOut }) {
             update={update}
             defaultExportDir={saved.default_export_dir}
             nameExample={nameExample}
+            placeTitle={slots.place?.title ?? null}
           />
           <DataCard form={form} errors={errors} update={update} boot={saved.boot} />
           <ImportCard onOpen={() => void navigate("/settings/import")} />
