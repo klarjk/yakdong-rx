@@ -110,6 +110,7 @@ uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — 자료 폴�
 - [001 처방전 코어 이식과 설정 화면](docs/dev/plan/DEV_PLAN-001-core-and-settings.md) — 코어 이식·React 화면·윈도우 설치본 · 완료 · ADR-001·ADR-002
 - [002 엑셀 처방전 가져오기](docs/dev/plan/DEV_PLAN-002-excel-migration.md) — 다른 프로그램의 엑셀 처방전을 읽어 들이는 이전 도우미 · 완료 · ADR-003
 - [003 확장 자리와 제작자 진료실 전환](docs/dev/plan/DEV_PLAN-003-extension-slots-and-switchover.md) — 병원 전용 기능을 본체 밖 확장으로 얹는 틀·맥 상시 구동·윈도우 설치본 자동 확인 · 진행 · ADR-004(예정)
+- [004 확장 자리 둘 추가와 임시 번호 환자군 이전](docs/dev/plan/DEV_PLAN-004-formula-source-and-publish-place.md) — 서식 찾기에 확장 서식을 끼우는 자리·발행 위치를 확장이 정하는 자리·임시 번호 환자군의 과거 처방 이전 · 진행 · ADR-004(개정 예정)
 
 ## 윈도우·맥 분기
 
