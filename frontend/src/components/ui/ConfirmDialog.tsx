@@ -47,10 +47,10 @@ export function ConfirmDialog({
             <Dialog.Title className="m-0 mb-3 text-strong font-extrabold">{title}</Dialog.Title>
             <div className="text-body">{children}</div>
             <div className="mt-6 flex justify-end gap-3">
-              <Button ref={cancelRef} variant="outline" onClick={onCancel} disabled={busy}>
+              <Button ref={cancelRef} variant="outline" dialog onClick={onCancel} disabled={busy}>
                 {cancelLabel}
               </Button>
-              <Button variant="primary" className="h-11.5" onClick={onConfirm} disabled={busy}>
+              <Button variant="primary" dialog onClick={onConfirm} disabled={busy}>
                 {confirmLabel}
               </Button>
             </div>
