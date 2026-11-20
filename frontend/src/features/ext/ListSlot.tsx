@@ -148,7 +148,8 @@ export function ListButton({
       aria-expanded={expanded}
       aria-label={trouble && text ? `${title} — ${text.title}` : undefined}
       className={
-        "flex h-10 shrink-0 items-center gap-2 self-end rounded-pill bg-primary pr-3.5 pl-3 text-small " +
+        // 높이·모서리·글자는 옆의 처방일·처방명 입력칸(TextField)과 같다
+        "flex h-11.5 shrink-0 items-center gap-2 self-end rounded-field bg-primary px-4 text-body " +
         "font-bold text-white disabled:opacity-45"
       }
     >

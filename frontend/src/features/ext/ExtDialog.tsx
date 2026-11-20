@@ -421,10 +421,10 @@ function Body({
           프로그램에서 들어갔는지 확인했나요?
         </p>
         <div data-actions className="mt-4.5 flex justify-end gap-2.5">
-          <Button data-autofocus variant="outline" onClick={onClose} disabled={pending !== null}>
+          <Button data-autofocus variant="outline" dialog onClick={onClose} disabled={pending !== null}>
             닫기
           </Button>
-          <Button variant="primary" className="h-11.5" onClick={onAcknowledge} disabled={pending !== null}>
+          <Button variant="primary" dialog onClick={onAcknowledge} disabled={pending !== null}>
             확인했습니다, 계속
           </Button>
         </div>
@@ -473,17 +473,17 @@ function Body({
         </div>
         {errorLine}
         <div data-actions className="mt-4.5 flex justify-end gap-2.5">
-          <Button variant="round" className="h-11.5" onClick={onCancel}>
+          <Button variant="round" dialog onClick={onCancel}>
             {buttons?.cancel || "그만두기"}
           </Button>
           {buttons?.back ? (
-            <Button variant="outline" onClick={onBack} disabled={pending === "back" || pending === "next"}>
+            <Button variant="outline" dialog onClick={onBack} disabled={pending === "back" || pending === "next"}>
               {buttons.back_label || "이전"}
             </Button>
           ) : null}
           <Button
             variant="primary"
-            className="h-11.5"
+            dialog
             onClick={onNext}
             disabled={pending === "next" || pending === "back"}
           >
@@ -516,10 +516,10 @@ function Body({
         </div>
         {errorLine}
         <div data-actions className="mt-4.5 flex justify-end gap-2.5">
-          <Button data-autofocus variant="outline" onClick={onBack} disabled={running || pending === "back"}>
+          <Button data-autofocus variant="outline" dialog onClick={onBack} disabled={running || pending === "back"}>
             돌아가 고치기
           </Button>
-          <Button variant="primary" className="h-11.5" onClick={onConfirm} disabled={running || pending === "back"}>
+          <Button variant="primary" dialog onClick={onConfirm} disabled={running || pending === "back"}>
             {running ? `${screen.confirm_label}…` : screen.confirm_label}
           </Button>
         </div>
@@ -539,7 +539,8 @@ function Body({
           {lockedLabel ? (
             <Button
               variant="primary"
-              className="h-11.5 opacity-45"
+              dialog
+              className="opacity-45"
               aria-disabled="true"
               tabIndex={-1}
               onClick={() => undefined}
@@ -547,7 +548,7 @@ function Body({
               {lockedLabel}
             </Button>
           ) : null}
-          <Button data-autofocus variant="round" className="h-11.5" onClick={onClose}>
+          <Button data-autofocus variant="round" dialog onClick={onClose}>
             닫기
           </Button>
         </div>
@@ -568,7 +569,7 @@ function Body({
         ) : null}
       </div>
       <div data-actions className="mt-4.5 flex justify-end">
-        <Button data-autofocus variant="primary" className="h-11.5" onClick={onClose}>
+        <Button data-autofocus variant="primary" dialog onClick={onClose}>
           닫기
         </Button>
       </div>

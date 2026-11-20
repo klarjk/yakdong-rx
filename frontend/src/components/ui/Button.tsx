@@ -13,26 +13,40 @@ const base =
   "inline-flex items-center justify-center gap-2 select-none cursor-pointer " +
   "disabled:opacity-45 disabled:cursor-default";
 
-const variants: Record<ButtonVariant, string> = {
-  primary:
-    "h-14 px-6 rounded-cta bg-primary text-white text-data font-extrabold enabled:active:bg-primary-ink",
-  ink: "h-14 px-6 rounded-cta bg-ink text-white text-data font-extrabold enabled:active:bg-primary-ink",
-  outline:
-    "h-11.5 px-5 rounded-field bg-surface text-primary border-2 border-primary text-strong font-bold enabled:active:bg-surface-soft",
-  soft: "h-9 px-4 rounded-pill bg-surface-soft text-primary text-small font-bold enabled:active:bg-line-strong",
-  round:
-    "h-10 px-4 rounded-pill bg-surface text-ink border border-field-border text-small enabled:active:bg-surface-soft",
-  icon: "size-10 rounded-pill text-faint enabled:active:bg-surface-soft",
+// 색·테두리
+const looks: Record<ButtonVariant, string> = {
+  primary: "bg-primary text-white enabled:active:bg-primary-ink",
+  ink: "bg-ink text-white enabled:active:bg-primary-ink",
+  outline: "bg-surface text-primary border-2 border-primary enabled:active:bg-surface-soft",
+  soft: "bg-surface-soft text-primary enabled:active:bg-line-strong",
+  round: "bg-surface text-ink border border-field-border enabled:active:bg-surface-soft",
+  icon: "text-faint enabled:active:bg-surface-soft",
 };
+
+// 크기·모서리·글자
+const sizes: Record<ButtonVariant, string> = {
+  primary: "h-14 px-6 rounded-cta text-data font-extrabold",
+  ink: "h-14 px-6 rounded-cta text-data font-extrabold",
+  outline: "h-11.5 px-5 rounded-field text-strong font-bold",
+  soft: "h-9 px-4 rounded-pill text-small font-bold",
+  round: "h-10 px-4 rounded-pill text-small",
+  icon: "size-10 rounded-pill",
+};
+
+// 대화상자 아래 확인·취소 단추 — 색과 상관없이 크기 한 벌
+const dialogSize = "h-11.5 min-w-30 px-5 rounded-field text-strong font-bold";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
+  /** 대화상자 아래 확인·취소 단추. 색은 variant를 따르고 크기는 모두 같다. */
+  dialog?: boolean;
   children: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 };
 
-export function Button({ variant = "soft", className = "", type = "button", ...rest }: Props) {
-  return <button type={type} className={`${base} ${variants[variant]} ${className}`} {...rest} />;
+export function Button({ variant = "soft", dialog = false, className = "", type = "button", ...rest }: Props) {
+  const size = dialog ? dialogSize : sizes[variant];
+  return <button type={type} className={`${base} ${looks[variant]} ${size} ${className}`} {...rest} />;
 }
 
 /** 순환 단추 — 결제수단. 누를 때마다 다음 값으로 간다. 값의 순서는 호출자가 쥔다. */
