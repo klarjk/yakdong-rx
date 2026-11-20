@@ -18,7 +18,8 @@ export function Nav() {
   return (
     <header className="flex h-18 shrink-0 items-center gap-6 bg-primary px-7 py-3.5">
       <span className="flex shrink-0 items-center gap-2.5 text-brand font-extrabold text-white">
-        <BrandMark />
+        {/* 앱 아이콘(packaging/yakdong-rx-icon.png)에서 흰 선만 남긴 그림 — public에 두어 빌드가 data: 주소로 넣지 않는다(CSP img-src 'self'). */}
+        <img src="/brand-mark.png" alt="" className="size-10" />
         약동
       </span>
       <span aria-hidden="true" className="h-7 w-px shrink-0 bg-white/30" />
@@ -42,29 +43,6 @@ export function Nav() {
         <EditStatusBadge />
       </div>
     </header>
-  );
-}
-
-// 앱 아이콘(packaging/yakdong-rx-icon.png)의 약탕기를 선으로 다시 그린 것 — 초록 띠 위라 색을 뒤집어 흰 타일에 초록 선이다.
-function BrandMark() {
-  return (
-    <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-field bg-white text-primary">
-      <svg
-        viewBox="5 8 56 50"
-        className="size-8"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M21 28a15.5 15.5 0 1 0 22 0" />
-        <path d="M20 25v-8a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4v8" />
-        <path d="M20 25q4 4.5 8 0q4 4.5 8 0q4 4.5 8 0" />
-        <path d="M17.5 34 10.5 30q-2.5-2-2-5" />
-        <path d="M46.5 33 58 26" />
-      </svg>
-    </span>
   );
 }
 
