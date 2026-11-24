@@ -1,4 +1,4 @@
-// 앱 껍데기 E2E — 001-N18. 토큰 다리 · 메뉴 4개와 해시 경로 · CSP · 글꼴.
+// 앱 껍데기 E2E — 001-N18. 토큰 다리 · 메뉴 3개와 해시 경로 · CSP · 글꼴.
 import { expect, test } from "@playwright/test";
 
 import { installLateBridge } from "./support/bridge";
@@ -15,15 +15,14 @@ test("늦게 주입된 다리로 토큰을 받아 첫 API 호출이 성공한다
   await expect(page).toHaveURL(/#\/prescription$/);
 });
 
-test("메뉴 넷이 해시 경로로 화면을 바꾸고 고른 메뉴를 표시한다", async ({ page }) => {
+test("메뉴 셋이 해시 경로로 화면을 바꾸고 고른 메뉴를 표시한다", async ({ page }) => {
   await installLateBridge(page);
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "메뉴" });
 
-  await expect(nav.getByRole("link")).toHaveText(["처방전", "되돌리기", "불러오기", "설정"]);
+  await expect(nav.getByRole("link")).toHaveText(["처방전", "불러오기", "설정"]);
 
   for (const [label, hash, heading] of [
-    ["되돌리기", "#/prescription/deleted", "지운 처방"],
     ["불러오기", "#/patients", "환자"],
     ["설정", "#/settings", "설정"],
   ] as const) {
@@ -55,5 +54,5 @@ test("CSP 위반 없이 뜨고 동봉 글꼴을 쓴다", async ({ page }) => {
 
   expect(response?.headers()["content-security-policy"]).toContain("script-src 'self'");
   expect(violations).toEqual([]);
-  expect(await page.evaluate(() => document.fonts.check('800 19px "Gothic A1"'))).toBe(true);
+  expect(await page.evaluate(() => document.fonts.check('700 17px "Pretendard Variable"'))).toBe(true);
 });

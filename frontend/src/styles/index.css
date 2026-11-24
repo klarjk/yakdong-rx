@@ -3,33 +3,15 @@
 
 /*
  * 글꼴은 설치본에 싣는다 — 앱은 인터넷 없이 돌고 CSP가 자기 출처만 허용한다(사양서 1-2).
- * Gothic A1, SIL Open Font License 1.1 — 라이선스 전문은 public/licenses/GothicA1-OFL.txt
- * (빌드 결과물 web/licenses/에 함께 실려 설치본에 들어간다).
- * 원본 TTF를 woff2로 압축만 했다(글리프를 덜어내지 않았다).
+ * Pretendard 가변판(v1.3.9), SIL Open Font License 1.1 — 라이선스 전문은 public/licenses/Pretendard-OFL.txt
+ * (글꼴과 함께 빌드 결과물 web/에 실려 설치본에 들어간다). 공식 배포 파일 그대로다.
  */
 @font-face {
-  font-family: "Gothic A1";
-  font-weight: 400;
+  font-family: "Pretendard Variable";
+  font-weight: 45 920;
+  font-style: normal;
   font-display: block;
-  src: url("../assets/fonts/GothicA1-Regular.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Gothic A1";
-  font-weight: 500;
-  font-display: block;
-  src: url("../assets/fonts/GothicA1-Medium.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Gothic A1";
-  font-weight: 700;
-  font-display: block;
-  src: url("../assets/fonts/GothicA1-Bold.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Gothic A1";
-  font-weight: 800;
-  font-display: block;
-  src: url("../assets/fonts/GothicA1-ExtraBold.woff2") format("woff2");
+  src: url("/fonts/PretendardVariable.woff2") format("woff2");
 }
 
 @layer base {
@@ -37,6 +19,9 @@
   body,
   #root {
     height: 100%;
+  }
+  html {
+    color-scheme: dark;
   }
   body {
     margin: 0;
@@ -47,7 +32,7 @@
     line-height: var(--text-body--line-height);
     min-width: 1280px;
   }
-  /* 포커스는 키보드에서만 보인다(사양서 2-1). 2px 테두리를 2px 띄워서. */
+  /* 누를 수 있는 것·칸은 모두 초록 2px 테(사양서 1절·console-look 6절). 단추는 키보드에서만, 글자 칸은 늘 보인다. */
   :focus-visible {
     outline: 2px solid var(--color-focus);
     outline-offset: 2px;

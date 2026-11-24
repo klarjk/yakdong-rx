@@ -1,5 +1,5 @@
 // 한 줄 고르기 — 확장 사양서 5-1. role="radiogroup", 줄바꿈 배치.
-// 꺼짐 field-border 1px, 켜짐 primary 2px + primary 글자 700. 값은 서버가 준 문자열 그대로다.
+// 꺼짐 카드 면 + 선 색 테두리, 켜짐 primary 테두리 + primary 글자 700. 값은 서버가 준 문자열 그대로다.
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
 import { useId } from "react";
@@ -36,9 +36,8 @@ export function RadioField({ label, value, options, onChange, error = null, clas
             key={option.value}
             value={option.value}
             className={
-              "flex h-11 cursor-pointer items-center rounded-field border bg-surface px-4 text-body text-ink " +
-              "border-field-border data-checked:border-2 data-checked:border-primary data-checked:font-bold " +
-              "data-checked:text-primary"
+              "flex h-11 cursor-pointer items-center rounded-chip border-2 bg-surface px-4 text-body text-ink " +
+              "border-line-strong data-checked:border-primary data-checked:font-bold data-checked:text-primary"
             }
           >
             {option.label}

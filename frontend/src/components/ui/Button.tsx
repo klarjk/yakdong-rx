@@ -1,40 +1,40 @@
-// 단추 — 사양서 2-2. 모든 누르는 것은 진짜 <button>이다.
+// 단추 — console-look 사양서 5절(큰 단추·글자 단추). 모든 누르는 것은 진짜 <button>이다.
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
 export type ButtonVariant =
   | "primary" // 큰 주 단추 — 저장
-  | "ink" // 큰 먹 단추 — 발행
-  | "outline" // 테두리 단추 — 서식 불러오기
-  | "soft" // 약한 단추 — 약재 추가, 자동으로 되돌리기
-  | "round" // 둥근 흰 단추 — 환자 바꾸기
-  | "icon"; // 아이콘 단추 — 약재 줄 지우기 (aria-label 필수)
+  | "ink" // 큰 보조 단추 — 발행·인쇄
+  | "outline" // 글자 단추(밝은 글씨)
+  | "soft" // 글자 단추(보조 글씨)
+  | "round" // 글자 단추(보조 글씨) — soft와 같은 모양
+  | "icon"; // 아이콘 단추 — 줄 지우기 (aria-label 필수)
 
 const base =
   "inline-flex items-center justify-center gap-2 select-none cursor-pointer " +
-  "disabled:opacity-45 disabled:cursor-default";
+  "disabled:cursor-default disabled:text-faint";
 
 // 색·테두리
 const looks: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-white enabled:active:bg-primary-ink",
-  ink: "bg-ink text-white enabled:active:bg-primary-ink",
-  outline: "bg-surface text-primary border-2 border-primary enabled:active:bg-surface-soft",
-  soft: "bg-surface-soft text-primary enabled:active:bg-line-strong",
-  round: "bg-surface text-ink border border-field-border enabled:active:bg-surface-soft",
-  icon: "text-faint enabled:active:bg-surface-soft",
+  primary: "bg-primary text-on-primary enabled:hover:bg-primary-hover disabled:bg-sunken",
+  ink: "bg-surface-soft text-ink enabled:hover:bg-line-strong disabled:bg-sunken",
+  outline: "bg-surface-soft text-ink enabled:hover:bg-line-strong",
+  soft: "bg-surface-soft text-muted enabled:hover:bg-line-strong",
+  round: "bg-surface-soft text-muted enabled:hover:bg-line-strong",
+  icon: "text-muted enabled:hover:bg-surface-soft",
 };
 
 // 크기·모서리·글자
 const sizes: Record<ButtonVariant, string> = {
-  primary: "h-14 px-6 rounded-cta text-data font-extrabold",
-  ink: "h-14 px-6 rounded-cta text-data font-extrabold",
-  outline: "h-11.5 px-5 rounded-field text-strong font-bold",
-  soft: "h-9 px-4 rounded-pill text-small font-bold",
-  round: "h-10 px-4 rounded-pill text-small",
-  icon: "size-10 rounded-pill",
+  primary: "h-14 min-w-[150px] px-6 rounded-field text-strong font-semibold",
+  ink: "h-14 min-w-[150px] px-6 rounded-field text-strong",
+  outline: "h-9 px-3.5 rounded-chip text-body whitespace-nowrap",
+  soft: "h-9 px-3.5 rounded-chip text-body whitespace-nowrap",
+  round: "h-9 px-3.5 rounded-chip text-body whitespace-nowrap",
+  icon: "size-9 rounded-chip",
 };
 
-// 대화상자 아래 확인·취소 단추 — 색과 상관없이 크기 한 벌
-const dialogSize = "h-11.5 min-w-30 px-5 rounded-field text-strong font-bold";
+// 대화상자 아래 확인·취소 단추 — 색과 상관없이 글자 단추 크기 한 벌(확인만 주 단추 색)
+const dialogSize = "h-9 min-w-24 px-3.5 rounded-chip text-body font-semibold whitespace-nowrap";
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
@@ -58,7 +58,7 @@ export function CycleButton({
   className = "",
 }: {
   label: string;
-  /** 지금 값. 미지정이면 null — placeholder를 muted 400으로 보인다. */
+  /** 지금 값. 미지정이면 null — placeholder를 보조 글씨로 보인다. */
   value: string | null;
   placeholder: string;
   onCycle: () => void;
@@ -71,8 +71,8 @@ export function CycleButton({
       onClick={onCycle}
       aria-label={`${label}: ${shown} (누르면 바뀜)`}
       className={
-        `${base} h-11 px-3 rounded-field bg-surface border-2 border-ink text-body ` +
-        (value === null ? "font-normal text-muted " : "font-extrabold text-ink ") +
+        `${base} h-9 px-3.5 rounded-chip bg-surface-soft text-body ` +
+        (value === null ? "font-normal text-muted " : "font-bold text-ink ") +
         className
       }
     >

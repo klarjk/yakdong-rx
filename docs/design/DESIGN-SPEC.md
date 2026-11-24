@@ -6,7 +6,7 @@ updated: 2026-10-03
 
 # 화면 디자인 사양서
 
-> **2026-11-24 — DEV_PLAN-005 진행 중.** 1절(색·글꼴)과 3-1(처방전 화면)은 `docs/dev/design/console-look/spec.md`가 바꾼다. 005-N5·005-N6이 구현하면서 이 문서의 해당 절을 고쳐 쓴다. 그때까지 두 문서가 어긋나면 그 사양서가 이긴다.
+> **2026-11-24 — DEV_PLAN-005 진행 중.** 1절(색·글꼴)은 005-N5가 `docs/dev/design/console-look/spec.md`대로 고쳐 썼다. 3-1(처방전 화면)은 005-N6이 구현하면서 고쳐 쓴다. 2절(부품)의 색·치수 서술은 옛 화면 기준이라, 부품 모양은 그 사양서 5절과 `frontend/src/components/ui/`를 따른다. 두 문서가 어긋나면 그 사양서가 이긴다.
 
 구현 노드(001-N7~N10·N18)는 시안이 아니라 **이 문서**를 입력으로 받는다. 이 문서에 없는 값이
 필요하면 지어 쓰지 말고 노드 보고에 올린다(ADR-002 2-6 #7 — 토큰 CSS는 001-N18만 쓰고 나머지는 읽기만).
@@ -16,87 +16,92 @@ updated: 2026-10-03
 
 ## 1. 토큰
 
-001-N18이 `frontend/src/styles/tokens.css`의 `@theme`로 옮긴다. 이름은 Tailwind 4 관례(`--color-*`·
-`--font-*`·`--text-*`·`--radius-*`·`--shadow-*`)를 따르고 아래 표의 이름을 그대로 쓴다.
+값의 정본은 `docs/dev/design/console-look/mockup.html`의 CSS이고, 그 사양서(`docs/dev/design/console-look/spec.md`) 2절을
+`frontend/src/styles/tokens.css`의 `@theme`로 옮긴 것이 아래 표다(005-N5). 이름은 Tailwind 4 관례(`--color-*`·`--font-*`·
+`--text-*`·`--radius-*`·`--shadow-*`)를 따른다. 화면 노드는 읽기만 하고, 표에 없는 값이 필요하면 지어 쓰지 말고 보고한다.
+
+**어두운 화면 하나다(밝은 화면 전환 없음).** 카드는 그림자 없이 면 색 차이로만 구분한다. 처방전 지면(종이) 안에는 아래 색을
+끌어오지 않는다 — 흰 바탕·검은 글씨·검은 선이다(3-1).
 
 ### 1-1. 색
 
 | 토큰 | 값 | 쓰는 곳 |
 |---|---|---|
-| `--color-bg` | `#F3F5F1` | 화면 바탕, 카드 안 묶음 바탕 |
-| `--color-surface` | `#FFFFFF` | 카드, 입력칸 |
-| `--color-surface-soft` | `#EEF3EC` | 약한 단추 바탕, 환자 카드 바탕 |
-| `--color-ink` | `#1C241E` | 본문 글자, 켜진 태그 바탕, 발행 단추 |
-| `--color-muted` | `#55605A` | 칸 이름표, 보조 설명, **미리보기 숫자** |
-| `--color-faint` | `#8A958E` | 지우기 아이콘, 갱신 대기 중 미리보기 숫자 |
-| `--color-line` | `#EEF1EC` | 표 줄 구분선 |
-| `--color-line-strong` | `#D0D9CE` | 꺼진 약종·태그 테두리 |
-| `--color-field-border` | `#B9C6B8` | 입력칸 테두리 |
-| `--color-primary` | `#2E5E3E` | 상단 띠, 켜진 약종, 저장 단추, 체크 상자 |
-| `--color-primary-ink` | `#1F4129` | 주 색 위 눌림·링크 눌림 |
-| `--color-on-primary-muted` | `#E4EEE6` | 상단 띠의 선택 안 된 메뉴 글자 |
-| `--color-manual` | `#B4581F` | **사람이 덮어쓴 값**의 칸 테두리 |
-| `--color-manual-soft` | `#FCEBDD` | 「직접 입력 중」 표 바탕 |
-| `--color-manual-ink` | `#8A3F10` | 「직접 입력 중」 표 글자 |
-| `--color-danger` | `#A3261B` | 오류 테두리·오류 문장 |
-| `--color-danger-soft` | `#FBE9E7` | 막는 사유 목록 바탕 |
-| `--color-warn-dot` | `#F2B37A` | 상단 띠 「저장 전」 점 |
-| `--color-focus` | `#2E5E3E` | 포커스 테두리(2px, 바깥 2px 띄움) |
+| `--color-bg` | `#191715` | 화면 바탕 |
+| `--color-sunken` | `#141210` | 가라앉힌 면 — 입력칸, 꺼진 큰 단추, 카드 안 묶음 |
+| `--color-surface` | `#221F1C` | 카드·판·대화상자·목록 상자 |
+| `--color-surface-soft` | `#36302B` | 선 색 면 — 보조 큰 단추, 글자 단추, 목록 줄 올림 |
+| `--color-ink` | `#ECE6E1` | 본문 글씨 |
+| `--color-muted` | `#A99C91` | 보조 글씨 — 칸 이름표, 카드 제목, 고정폭 날짜·번호 |
+| `--color-faint` | `#6B6159` | 꺼진 글씨, 자리 글자(placeholder), 갱신 대기 중 숫자 |
+| `--color-line` | `#36302B` | 선 |
+| `--color-line-strong` | `#4A423B` | 진한 선 — 꺼진 선택 단추·체크 상자 테두리, 펼침 목록 테두리 |
+| `--color-primary` | `#6EBC44` | 주 단추 바탕, 켜진 선택, 체크 상자, 상단 띠 상태 점 |
+| `--color-primary-hover` | `#82C95A` | 주 단추 올림 |
+| `--color-on-primary` | `#0F1A0A` | 주 단추 위 글씨 |
+| `--color-ok` · `--color-ok-soft` | `#9FD67A` · `#1C2A14` | 정상 글씨·바탕 — 결과 줄, 상단 띠 |
+| `--color-warn` · `--color-warn-soft` | `#FED7CA` · `#4A3128` | 주의 글씨·바탕 — 확인이 필요한 결과, 「미발행」·「직접 입력 중」 딱지, 사람이 덮어쓴 칸의 테두리 |
+| `--color-danger` · `--color-danger-soft` | `#FFDAD6` · `#5E1512` | 오류 글씨·바탕 — 막는 사유, 오류 문장 |
+| `--color-danger-dot` | `#FF5449` | 오류 점, 오류 칸 테두리 |
+| `--color-info` · `--color-info-soft` | `#9CC0DD` · `#172430` | 안내 글씨·바탕 — 첫 실행·자료 폴더 알림 띠 |
+| `--color-wood` · `--color-wood-soft` | `#C9A294` · `#3A2F2A` | 딱지(나무색) 글씨·바탕 — 출처·분류 |
+| `--color-focus` | `#6EBC44` | 포커스 테(2px, 바깥 2px 띄움) |
+| `--color-scrim` | `rgba(0,0,0,0.6)` | 대화상자 뒤 |
 
-대비 확인(본문 4.5:1 이상): 글자 `ink`·`muted`는 `surface`·`bg` 위에서, `on-primary-muted`는
-`primary` 위에서, `manual-ink`는 `manual-soft` 위에서 모두 4.5:1을 넘는다. `faint`는 글자 본문에 쓰지
-않는다(아이콘·대기 표시 전용).
+대비 확인(본문 4.5:1 이상): `ink`·`muted`는 `bg`·`sunken`·`surface`·`surface-soft` 위에서, `on-primary`는 `primary` 위에서, 색 쌍
+(`ok`·`warn`·`danger`·`info`·`wood`)은 각자의 `-soft` 바탕 위에서 모두 4.5:1을 넘는다. `faint`는 본문 글씨에 쓰지 않는다
+(꺼짐·자리 글자·대기 표시 전용).
 
-**색만으로 뜻을 싣지 않는다.** 주황(직접 입력)·빨강(오류)은 언제나 글자 표시와 함께 나온다 — 흑백·색약
-환경에서도 읽혀야 한다.
+**색만으로 뜻을 싣지 않는다.** 주의·오류 색은 언제나 글자 표시와 함께 나온다 — 흑백·색약 환경에서도 읽혀야 한다.
 
 ### 1-2. 글꼴
 
-- **Gothic A1** 하나. 굵기 400·500·700·800. 대체 글꼴 `'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif`.
-- **설치본에 글꼴 파일을 싣는다.** 앱은 인터넷 없이 돌고 CSP가 자기 출처만 허용한다(ADR-002 4절) —
-  Google Fonts에서 불러오지 않는다. 001-N18이 woff2 4개를 `frontend/` 안에 두고 `@font-face`로 건다.
-  Gothic A1은 SIL Open Font License라 동봉·재배포가 된다. 라이선스 파일을 함께 싣는다.
-- 숫자 칸(돈수·그램·첩수·용량·포수·총물량·금액)은 `font-variant-numeric: tabular-nums`. 글꼴이 고정폭
-  숫자를 지원하지 않아도 오른쪽 정렬로 자리는 맞는다 — 다른 글꼴을 들이지 않는다.
+- 화면 글꼴은 **Pretendard 가변판** 하나(굵기 400·500·600·700을 쓴다). 대체 글꼴 `'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif`.
+- **설치본에 글꼴 파일을 싣는다.** 앱은 인터넷 없이 돌고 CSP가 자기 출처만 허용한다(ADR-002 4절) — 외부 글꼴 서버에서
+  불러오지 않는다. 공식 배포(v1.3.9)의 가변판 woff2 하나를 `frontend/public/fonts/`에 두고 `@font-face`로 건다.
+  Pretendard는 SIL Open Font License 1.1이라 동봉·재배포가 된다. 고지는 `frontend/public/licenses/Pretendard-OFL.txt`.
+- 차트번호·날짜·시각은 고정폭(`--font-mono`: `"SF Mono", Menlo, Consolas, monospace` — 운영체제 글꼴이라 싣지 않는다).
+- 숫자 칸은 `font-variant-numeric: tabular-nums`(`tabular`)와 오른쪽 정렬.
+- 지면 안 글꼴은 서식 그대로다(3-1) — 화면 글꼴을 쓰지 않는다.
 
 ### 1-3. 글자 크기 단계
 
-| 토큰 | 크기 / 줄 높이 | 굵기 | 쓰는 곳 |
-|---|---|---|---|
-| `--text-caption` | 13px / 18px | 400 | 칸 이름표, 표 머리 |
-| `--text-small` | 14px / 20px | 400·700 | 보조 설명, 태그 글자, 오류 문장 |
-| `--text-body` | 16px / 24px | 400 | 본문, 일반 입력칸 |
-| `--text-strong` | 17px / 24px | 700·800 | 카드 제목, 약종 단추, 큰 단추 |
-| `--text-data` | 18px / 26px | 400·500 | 약재 이름·돈수·그램, 숫자 입력칸 |
-| `--text-title` | 20px / 28px | 800 | 환자 이름, 처방명 입력칸, 총물량 값 |
-| `--text-total` | 22px / 30px | 800 | 약재총량 |
-| `--text-page` | 26px / 34px | 800 | 화면 제목(설정·환자·되돌리기) |
-| `--text-brand` | 19px / 24px | 800 | 상단 띠 앱 이름 |
+| 토큰 | 크기 / 줄 높이 | 쓰는 곳 |
+|---|---|---|
+| `--text-caption` | 12px / 16px | 딱지, 목록 안내 |
+| `--text-small` | 13px / 18px | 카드 제목, 칸 이름표, 오류 문장 |
+| `--text-body` | 15px / 23px | 본문, 글자 단추, 상단 메뉴, 결과 줄의 사유 |
+| `--text-strong` | 17px / 24px | 입력칸, 목록 줄, 큰 단추, 결과 줄 제목, 앱 이름 |
+| `--text-title` | 21px / 28px | 목록 머리 숫자, 사람이 덮어쓴 값 |
+| `--text-page` | 28px / 36px | 환자 이름처럼 화면에서 가장 큰 글씨 |
 
 ### 1-4. 간격·모서리·그림자·높이
 
-- 간격 단위 4px. 쓰는 값: 4·6·8·10·12·14·16·18·20·24·28.
-- 화면 좌우 여백 28px, 카드 사이 14~20px, 카드 안 여백 16~20px(위아래)·20~24px(좌우).
+- 간격 단위 4px. 쓰는 값: 4·6·8·12·16·20·24.
 
 | 토큰 | 값 | 쓰는 곳 |
 |---|---|---|
-| `--radius-field` | 10px | 입력칸, 일반 단추 |
-| `--radius-option` | 12px | 약종 단추 |
-| `--radius-cta` | 14px | 저장·발행 큰 단추 |
-| `--radius-card` | 16px | 카드 |
-| `--radius-pill` | 9999px | 메뉴, 태그, 약한 단추, 표 |
-| `--shadow-card` | `0 1px 3px rgba(28,36,30,0.08)` | 카드 — 그 밖에 그림자를 쓰지 않는다 |
-| `--shadow-dialog` | `0 8px 32px rgba(28,36,30,0.24)` | 대화상자 |
+| `--radius-chip` | 6px | 입력칸, 글자 단추, 딱지, 목록 줄, 상단 메뉴 |
+| `--radius-field` | 8px | 카드·판, 큰 단추, 결과·알림 줄, 펼침 목록 |
+| `--radius-card` | 10px | 대화상자 |
+| `--shadow-dialog` | `0 24px 48px rgba(0,0,0,0.45)` | 대화상자 — 그 밖에 그림자를 쓰지 않는다 |
+
+**알약 모양(반원 모서리)을 쓰지 않는다.** 둥근 점(상태 점)만 예외다.
 
 | 높이 | 값 |
 |---|---|
-| 입력칸 | 44~46px(설정·처방전 상단은 46px) |
-| 약종 단추 | 48px |
-| 저장·발행 큰 단추 | 56px |
-| 일반 단추 | 44~46px |
-| 태그·약한 작은 단추 | 34~36px(누르는 자리는 44px 이상 되게 바깥 여백을 둔다 — 아래 2-5) |
-| 약재 표 한 줄 | 46px |
-| 상단 띠 | 72px(위아래 여백 14px + 메뉴 44px) |
+| 상단 띠 | 48px |
+| 큰 단추(저장·인쇄·발행) | 56px |
+| 입력칸(지면 밖) | 48px |
+| 목록 줄 | 52px |
+| 글자 단추·대화상자 단추 | 36px |
+| 처방전 화면 가운데 열 폭 | 480px |
+
+### 1-5. 옛 이름
+
+001의 화면이 쓰던 이름(`field-border`·`primary-ink`·`on-primary-muted`·`manual*`·`warn-dot`·`white`·`text-data`·
+`radius-option`·`radius-pill`·`shadow-card`)은 화면이 깨지지 않게 새 값에 이어 두었다. **새 코드는 쓰지
+않는다.** 005의 화면 노드가 화면을 옮긴 뒤 쓰임이 없어지면 `tokens.css`에서 걷는다.
 
 ## 2. 부품
 
