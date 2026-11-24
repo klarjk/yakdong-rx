@@ -107,7 +107,7 @@ flowchart TD
 | 005-N12 | 실행 | 메인 | 005-N9·005-N10 | — | — | 완료(판 0.18.0, 윈도우 빌드·인쇄 확인 통과) | nodes/005-N12.md |
 | 005-N13 | 실행 | 사용자 | 005-N11·005-N12·005-N16·005-N17 | — | — | 대기 | — |
 | 005-N15 | 구현 | 서브 | 005-N12 | — | frontend/src/features/prescription/PrescriptionPage.tsx·paper.css, frontend/src/features/ext/ListSlot.tsx, 관련 화면 시험·e2e, docs/dev/design/console-look/spec.md 3-6, docs/design/DESIGN-SPEC.md 좁은 창 항목 | 완료 | nodes/005-N15.md |
-| 005-N16 | 실행 | 메인 | 005-N15 | — | pyproject.toml·uv.lock·src/yakdong_rx/__init__.py | 대기 | — |
+| 005-N16 | 실행 | 메인 | 005-N15 | — | pyproject.toml·uv.lock·src/yakdong_rx/__init__.py | 진행(위임처: 메인) | — |
 | 005-N17 | 구현 | 외부 | 005-N16 | — | — | 대기 | — |
 | 005-N14 | 구현 | 서브 | 005-N3·005-N4 | — | src/yakdong_rx/*(처방전 라우터·prescriptions·herbs·미리보기), tests/*, 생성 타입(커밋 안 함) | 완료 | nodes/005-N14.md |
 
