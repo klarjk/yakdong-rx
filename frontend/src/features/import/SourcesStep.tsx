@@ -4,12 +4,13 @@
 // 가져올 수 있는 파일을 차례로 끝까지 가져온다. 취소는 다음 묶음을 보내지 않는 것이고, 다시 누르면 남은 것부터 잇는다.
 // 결과는 화면에만 보인다 — 파일로 저장하지 않는다(원장님 결정).
 import { useEffect, useRef, useState } from "react";
+import { useBlocker } from "react-router";
 
 import { canChooseImport } from "@/api/bridge";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { useImporting } from "@/app/session";
-import { Button, Card, Notice } from "@/components/ui";
+import { Button, Card, ConfirmDialog, Notice } from "@/components/ui";
 
 import { REASON_LABELS, type SkipReason } from "./fields";
 import { errorMessage, pick, shown, upload } from "./upload";
@@ -57,6 +58,13 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
   const setImporting = useImporting();
   const bridge = canChooseImport();
   const running = (preview && !preview.finished) || (result && !result.finished);
+  // 가져오기를 눌러 묶음 번호(begin)를 기다리는 동안 — 아직 result가 없어도 가져오기 중으로 본다.
+  const [starting, setStarting] = useState(false);
+  const importingNow = starting || Boolean(result && !result.finished);
+  // 미리보기·가져오기가 도는 동안 앱 안에서 다른 화면으로 가려 하면 먼저 묻는다 — 떠나면 남은 묶음을 보내지 않는다.
+  const blocker = useBlocker(Boolean(running) || starting);
+  // 화면을 떠났다 — drive가 처음에 cancel을 되돌려도 남은 묶음을 보내지 않게 따로 둔다.
+  const left = useRef(false);
 
   /** 서버의 목록 요약·누적 건너뜀을 다시 읽는다. 넣은 파일 수를 돌려준다(못 읽으면 -1). */
   const refresh = async (): Promise<number> => {
@@ -117,6 +125,7 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
   useEffect(
     () => () => {
       cancel.current = true;
+      left.current = true;
       setImporting(false);
     },
     [setImporting],
@@ -190,7 +199,7 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
       if (targets.length === 0) break;
       if (run.done + targets.length > run.total) run = { ...run, total: run.done + targets.length };
       for (let start = 0; start < targets.length; start += IMPORT_CHUNK) {
-        if (cancel.current) {
+        if (cancel.current || left.current) {
           run = { ...run, cancelled: run.total - run.done };
           break rounds;
         }
@@ -231,8 +240,10 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
     work(async () => {
       setMessage(null);
       setImporting(true);
+      setStarting(true);
       try {
         const { data, error } = await api.POST("/api/import/begin");
+        setStarting(false);
         if (!data) {
           setMessage(errorMessage(error, "가져오기를 시작하지 못했습니다."));
           return;
@@ -242,6 +253,7 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
       } catch {
         setMessage("서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.");
       } finally {
+        setStarting(false);
         setImporting(false);
       }
     });
@@ -336,6 +348,17 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
         {preview ? <RunView run={preview} /> : null}
         {result ? <RunView run={result} /> : null}
       </div>
+      <ConfirmDialog
+        open={blocker.state === "blocked"}
+        title={`${importingNow ? "가져오기" : "미리보기"}가 진행 중입니다`}
+        cancelLabel="머무르기"
+        confirmLabel="멈추고 이동"
+        onCancel={() => blocker.reset?.()}
+        onConfirm={() => blocker.proceed?.()}
+      >
+        지금 이동하면 남은 파일은 {importingNow ? "가져오지" : "확인하지"} 않고 멈추며, 이 화면의 결과는
+        사라집니다. 다시 와서 누르면 남은 파일부터 이어서 합니다.
+      </ConfirmDialog>
     </Card>
   );
 }

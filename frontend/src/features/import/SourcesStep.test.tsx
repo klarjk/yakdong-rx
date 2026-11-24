@@ -164,11 +164,28 @@ async function renderStep(enabled = true) {
   vi.resetModules();
   const { SourcesStep } = await import("./SourcesStep");
   const { SessionProvider } = await import("@/app/session");
+  // 앱 안 이동 확인(useBlocker)이 데이터 라우터를 요구한다 — 모듈을 새로 읽었으므로 라우터도 같은 판을 쓴다.
+  const { createMemoryRouter, Link, RouterProvider } = await import("react-router");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/settings/import",
+        element: (
+          <>
+            <Link to="/prescription">처방전으로</Link>
+            <SourcesStep enabled={enabled} />
+          </>
+        ),
+      },
+      { path: "/prescription", element: <p>처방전 화면</p> },
+    ],
+    { initialEntries: ["/settings/import"] },
+  );
   render(
     <QueryClientProvider client={client}>
       <SessionProvider>
-        <SourcesStep enabled={enabled} />
+        <RouterProvider router={router} />
       </SessionProvider>
     </QueryClientProvider>,
   );
@@ -644,6 +661,115 @@ describe("창 닫기 확인(set_dirty)", () => {
 
     await screen.findByText("시작하지 않았습니다.");
     await waitFor(() => expect(setDirty).toHaveBeenLastCalledWith(false));
+  });
+});
+
+describe("앱 안 이동 확인", () => {
+  /** 가져오기를 시작해 첫 commit 응답을 붙잡아 둔다. 놓아주는 함수를 돌려준다. */
+  async function holdCommit(user: ReturnType<typeof userEvent.setup>) {
+    serverSources = makeSources(10);
+    await renderStep();
+    await loadByUpload(user, 10);
+    await previewOnce(user);
+    let release: () => void = () => undefined;
+    onCommit = (_batch, ids) =>
+      new Promise<Response>((resolve) => {
+        release = () => resolve(json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "imported")) }));
+      });
+    await user.click(await screen.findByRole("button", { name: "가져오기 (10개)" }));
+    await waitFor(() => expect(callsTo("/api/import/commit")).toHaveLength(1));
+    return () => release();
+  }
+
+  it("가져오는 동안 다른 화면으로 가려 하면 묻고, 머무르면 이동하지 않고 끝까지 가져온다", async () => {
+    const user = userEvent.setup();
+    const release = await holdCommit(user);
+
+    await user.click(screen.getByRole("link", { name: "처방전으로" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "가져오기가 진행 중입니다" });
+    await user.click(within(dialog).getByRole("button", { name: "머무르기" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByText("처방전 화면")).not.toBeInTheDocument();
+    await act(async () => release());
+    await waitFor(() => expect(callsTo("/api/import/commit")).toHaveLength(2));
+    await act(async () => release());
+    expect(await screen.findByText("가져오기를 마쳤습니다.")).toBeInTheDocument();
+    expect(await committedIds()).toEqual(range(1, 10));
+  });
+
+  it("멈추고 이동을 고르면 그 화면으로 가고 남은 묶음을 보내지 않는다", async () => {
+    const user = userEvent.setup();
+    const release = await holdCommit(user);
+
+    await user.click(screen.getByRole("link", { name: "처방전으로" }));
+    const dialog = await screen.findByRole("dialog", { name: "가져오기가 진행 중입니다" });
+    await user.click(within(dialog).getByRole("button", { name: "멈추고 이동" }));
+
+    expect(await screen.findByText("처방전 화면")).toBeInTheDocument();
+    await act(async () => release());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(callsTo("/api/import/commit")).toHaveLength(1);
+  });
+
+  it("가져오기를 눌러 시작(begin)을 기다리는 동안에도 묻고, 멈추고 이동하면 commit을 보내지 않는다", async () => {
+    const user = userEvent.setup();
+    serverSources = makeSources(2);
+    await renderStep();
+    await loadByUpload(user, 2);
+    await previewOnce(user);
+    let releaseBegin: () => void = () => undefined;
+    const original = onBegin;
+    onBegin = () =>
+      new Promise<Response>((resolve) => {
+        releaseBegin = () => void original().then(resolve);
+      });
+    await user.click(screen.getByRole("button", { name: "가져오기 (2개)" }));
+    await waitFor(() => expect(callsTo("/api/import/begin")).toHaveLength(1));
+
+    await user.click(screen.getByRole("link", { name: "처방전으로" }));
+    const dialog = await screen.findByRole("dialog", { name: "가져오기가 진행 중입니다" });
+    await user.click(within(dialog).getByRole("button", { name: "멈추고 이동" }));
+
+    expect(await screen.findByText("처방전 화면")).toBeInTheDocument();
+    await act(async () => releaseBegin());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(callsTo("/api/import/commit")).toHaveLength(0);
+  });
+
+  it("미리보기가 도는 동안 이동하려 하면 미리보기 문구로 묻는다", async () => {
+    const user = userEvent.setup();
+    serverSources = makeSources(2);
+    await renderStep();
+    await loadByUpload(user, 2);
+    let release: () => void = () => undefined;
+    onCheck = (ids) =>
+      new Promise<Response>((resolve) => {
+        release = () => resolve(json({ results: ids.map((id) => resultFor(serverSources[id - 1]!, "ok")) }));
+      });
+    await user.click(screen.getByRole("button", { name: "미리보기" }));
+    await waitFor(() => expect(callsTo("/api/import/check")).toHaveLength(1));
+
+    await user.click(screen.getByRole("link", { name: "처방전으로" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "미리보기가 진행 중입니다" });
+    expect(dialog).toHaveTextContent("확인하지 않고 멈추며");
+    await user.click(within(dialog).getByRole("button", { name: "머무르기" }));
+    await act(async () => release());
+    expect(await screen.findByText("미리보기를 마쳤습니다.")).toBeInTheDocument();
+  });
+
+  it("도는 일이 없으면 묻지 않고 바로 이동한다", async () => {
+    const user = userEvent.setup();
+    serverSources = makeSources(2);
+    await renderStep();
+    await loadByUpload(user, 2);
+    await previewOnce(user);
+
+    await user.click(screen.getByRole("link", { name: "처방전으로" }));
+
+    expect(await screen.findByText("처방전 화면")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
 
