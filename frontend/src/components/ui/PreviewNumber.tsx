@@ -29,10 +29,10 @@ export function PreviewNumber({ value, unit, pending = false, emphasis = "normal
 
   const size =
     emphasis === "total"
-      ? "text-total font-extrabold"
+      ? "text-title font-bold"
       : emphasis === "title"
-        ? "text-title font-extrabold"
-        : "text-data";
+        ? "text-title font-bold"
+        : "text-strong";
   if (value === null) {
     return <span className={`tabular text-faint ${size} ${className}`}>—</span>;
   }

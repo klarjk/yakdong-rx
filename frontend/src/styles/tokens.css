@@ -1,7 +1,8 @@
 /*
- * 디자인 토큰 — docs/design/DESIGN-SPEC.md 1절을 1:1로 옮긴 것이다(001-N18 소유, ADR-002 2-6 #7).
+ * 디자인 토큰 — docs/design/DESIGN-SPEC.md 1절을 1:1로 옮긴 것이다(값의 정본은 docs/dev/design/console-look/mockup.html).
  * 화면 노드는 읽기만 한다. 사양서 밖 값이 필요하면 보고한다.
  * Tailwind 기본 팔레트·크기·모서리·그림자를 지운다(`initial`) — 사양서에 없는 값은 클래스 자체가 없다.
+ * 어두운 화면 하나다(전환 없음). 지면(처방전 종이) 안에는 이 색을 끌어오지 않는다.
  */
 @theme {
   --color-*: initial;
@@ -11,62 +12,77 @@
   --shadow-*: initial;
 
   /* 1-1. 색 */
-  --color-bg: #f3f5f1;
-  --color-surface: #ffffff;
-  --color-surface-soft: #eef3ec;
-  --color-ink: #1c241e;
-  --color-muted: #55605a;
-  --color-faint: #8a958e;
-  --color-line: #eef1ec;
-  --color-line-strong: #d0d9ce;
-  --color-field-border: #b9c6b8;
-  --color-primary: #2e5e3e;
-  --color-primary-ink: #1f4129;
-  --color-on-primary-muted: #e4eee6;
-  --color-manual: #b4581f;
-  --color-manual-soft: #fcebdd;
-  --color-manual-ink: #8a3f10;
-  --color-danger: #a3261b;
-  --color-danger-soft: #fbe9e7;
-  --color-warn-dot: #f2b37a;
-  --color-focus: #2e5e3e;
-  --color-white: #ffffff;
-  --color-scrim: rgba(28, 36, 30, 0.4);
+  --color-bg: #191715;
+  --color-sunken: #141210;
+  --color-surface: #221f1c;
+  --color-surface-soft: #36302b;
+  --color-ink: #ece6e1;
+  --color-muted: #a99c91;
+  --color-faint: #6b6159;
+  --color-line: #36302b;
+  --color-line-strong: #4a423b;
+  --color-primary: #6ebc44;
+  --color-primary-hover: #82c95a;
+  --color-on-primary: #0f1a0a;
+  --color-ok: #9fd67a;
+  --color-ok-soft: #1c2a14;
+  --color-warn: #fed7ca;
+  --color-warn-soft: #4a3128;
+  --color-danger: #ffdad6;
+  --color-danger-soft: #5e1512;
+  --color-danger-dot: #ff5449;
+  --color-info: #9cc0dd;
+  --color-info-soft: #172430;
+  --color-wood: #c9a294;
+  --color-wood-soft: #3a2f2a;
+  --color-focus: #6ebc44;
+  --color-scrim: rgba(0, 0, 0, 0.6);
 
   /* 1-2. 글꼴 */
-  --font-sans: "Gothic A1", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --font-sans: "Pretendard Variable", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --font-mono: "SF Mono", Menlo, Consolas, monospace;
 
   /* 1-3. 글자 크기 단계 (크기 / 줄 높이) */
-  --text-caption: 13px;
-  --text-caption--line-height: 18px;
-  --text-small: 14px;
-  --text-small--line-height: 20px;
-  --text-body: 16px;
-  --text-body--line-height: 24px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+  --text-body: 15px;
+  --text-body--line-height: 23px;
   --text-strong: 17px;
   --text-strong--line-height: 24px;
-  --text-data: 18px;
-  --text-data--line-height: 26px;
-  --text-title: 20px;
+  --text-title: 21px;
   --text-title--line-height: 28px;
-  --text-total: 22px;
-  --text-total--line-height: 30px;
-  --text-page: 26px;
-  --text-page--line-height: 34px;
-  --text-brand: 19px;
-  --text-brand--line-height: 24px;
+  --text-page: 28px;
+  --text-page--line-height: 36px;
 
-  /* 1-4. 간격 단위 4px — p-1 = 4px, p-1.5 = 6px … p-7 = 28px */
+  /* 1-4. 간격 단위 4px — p-1 = 4px, p-1.5 = 6px … p-6 = 24px */
   --spacing: 4px;
 
-  /* 모서리 */
-  --radius-field: 10px;
-  --radius-option: 12px;
-  --radius-cta: 14px;
-  --radius-card: 16px;
-  --radius-pill: 9999px;
+  /* 모서리 — 알약 모양(반원 모서리)은 없다 */
+  --radius-chip: 6px;
+  --radius-field: 8px;
+  --radius-card: 10px;
 
-  /* 그림자 — 카드와 대화상자 밖에는 쓰지 않는다 */
-  --shadow-card: 0 1px 3px rgba(28, 36, 30, 0.08);
-  --shadow-dialog: 0 8px 32px rgba(28, 36, 30, 0.24);
+  /* 그림자 — 대화상자 밖에는 쓰지 않는다 */
+  --shadow-dialog: 0 24px 48px rgba(0, 0, 0, 0.45);
+
+  /*
+   * 옛 이름 — 001의 화면(features/*)이 아직 쓴다. 새 코드는 쓰지 않는다. 값은 새 모양에 이어 둔 것이다
+   * (pill은 알약이 아니라 6px, 카드 그림자는 없음).
+   * 005-N6·N7·N9가 화면을 옮긴 뒤 남은 쓰임이 없으면 이 묶음을 걷는다(docs/dev/plan/nodes/005-N5.md).
+   */
+  --color-field-border: #4a423b;
+  --color-primary-ink: #82c95a;
+  --color-on-primary-muted: #a99c91;
+  --color-manual: #fed7ca;
+  --color-manual-soft: #4a3128;
+  --color-manual-ink: #fed7ca;
+  --color-warn-dot: #fed7ca;
+  --color-white: #ffffff;
+  --text-data: 17px;
+  --text-data--line-height: 24px;
+  --radius-option: 8px;
+  --radius-pill: 6px;
+  --shadow-card: 0 0 #0000;
 }

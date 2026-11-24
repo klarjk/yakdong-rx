@@ -39,7 +39,6 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
   // 미리보기는 서버가 계산한다(3.75돈 × 4g × 2첩 = 30g)
   await expect(page.getByText("≈ 30 g").first()).toBeVisible();
 
-  const menu = page.getByRole("navigation", { name: "메뉴" });
   await expect(page.getByRole("banner").getByText("저장 전")).toBeVisible();
   await page.getByRole("button", { name: "저장", exact: true }).click();
   await expect(page.getByRole("dialog").getByText("확인해 주세요")).toBeVisible();
@@ -60,7 +59,10 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
   await page.getByRole("dialog").getByRole("button", { name: "지우기" }).click();
   await expect(page.getByText("지웠습니다.")).toBeVisible();
 
-  await menu.getByRole("link", { name: "되돌리기" }).click();
+  // 되돌리기는 상단 메뉴에 없다(console-look 사양서 3-1) — 경로로 바로 간다.
+  await page.evaluate(() => {
+    window.location.hash = "#/prescription/deleted";
+  });
   const row = page.getByRole("row", { name: /홍길동/ });
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: /되살리기/ }).click();

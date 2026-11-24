@@ -52,11 +52,11 @@ function renderNav(status?: EditStatus) {
 }
 
 describe("Nav", () => {
-  it("메뉴 링크 네 개가 정해진 순서로 보인다", () => {
+  it("메뉴 링크 세 개가 정해진 순서로 보이고 되돌리기는 메뉴에 없다", () => {
     renderNav();
 
     const labels = screen.getAllByRole("link").map((a) => a.textContent);
-    expect(labels).toEqual(["처방전", "되돌리기", "불러오기", "설정"]);
+    expect(labels).toEqual(["처방전", "불러오기", "설정"]);
   });
 
   it("편집 상태가 none이면 저장 표시가 없고 set_dirty(false)가 불린다", async () => {

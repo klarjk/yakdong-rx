@@ -20,8 +20,8 @@ export function Textarea({ label, value, onChange, error = null, className = "",
         onValueChange={(next) => onChange(String(next))}
         aria-invalid={error ? true : undefined}
         className={
-          "block max-h-50 min-h-18 w-full resize-y rounded-field bg-surface px-3.5 py-2.5 text-body text-ink " +
-          (error ? "border-2 border-danger" : "border border-field-border")
+          "block max-h-50 min-h-18 w-full resize-y rounded-chip bg-sunken px-4 py-2.5 text-body text-ink placeholder:text-faint " +
+          (error ? "border-2 border-danger-dot" : "border-0")
         }
       />
       {error ? (

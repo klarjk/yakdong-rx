@@ -58,7 +58,7 @@ export function SuggestField({
             composingRef.current = false;
           }}
           className={
-            "h-11.5 rounded-field border border-field-border bg-surface px-3 text-data text-ink " +
+            "h-12 rounded-chip border-0 bg-sunken px-4 text-strong text-ink placeholder:text-faint " +
             inputClassName
           }
         />
@@ -67,7 +67,7 @@ export function SuggestField({
         <Autocomplete.Positioner sideOffset={4}>
           <Autocomplete.Popup
             className={
-              "w-(--anchor-width) rounded-field bg-surface py-1 shadow-dialog " + (showEmpty ? "" : "data-empty:hidden")
+              "w-(--anchor-width) rounded-field border border-line-strong bg-surface py-1 " + (showEmpty ? "" : "data-empty:hidden")
             }
           >
             {showEmpty ? (
@@ -79,7 +79,7 @@ export function SuggestField({
                   key={item}
                   value={item}
                   onPointerDown={finishComposition}
-                  className="cursor-pointer px-3 py-2 text-data data-highlighted:bg-surface-soft"
+                  className="cursor-pointer px-3 py-2 text-strong data-highlighted:bg-surface-soft"
                 >
                   {item}
                 </Autocomplete.Item>

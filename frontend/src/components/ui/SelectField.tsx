@@ -1,4 +1,4 @@
-// 고르기 칸 — 확장 사양서 5-1. Base UI Select. 닫힌 모습은 입력칸(높이 46) + 오른쪽 꺾쇠.
+// 고르기 칸 — 확장 사양서 5-1. Base UI Select. 닫힌 모습은 입력칸(높이 48) + 오른쪽 꺾쇠.
 // 값과 선택지는 서버가 준 문자열 그대로다.
 import { Field } from "@base-ui/react/field";
 import { Select } from "@base-ui/react/select";
@@ -29,12 +29,12 @@ export function SelectField({ label, value, options, onChange, error = null, cla
           {...rest}
           aria-invalid={error ? true : undefined}
           className={
-            "flex h-11.5 w-full items-center justify-between gap-2 rounded-field bg-surface px-3 text-left text-body text-ink " +
-            (error ? "border-2 border-danger" : "border border-field-border")
+            "flex h-12 w-full items-center justify-between gap-2 rounded-chip bg-sunken px-4 text-left text-strong text-ink " +
+            (error ? "border-2 border-danger-dot" : "border-0")
           }
         >
           <Select.Value className="truncate data-placeholder:text-faint" placeholder="고르세요" />
-          <Select.Icon className="text-faint">
+          <Select.Icon className="text-muted">
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -42,7 +42,7 @@ export function SelectField({ label, value, options, onChange, error = null, cla
         </Select.Trigger>
         <Select.Portal>
           <Select.Positioner sideOffset={4} alignItemWithTrigger={false} className="z-50">
-            <Select.Popup className="min-w-(--anchor-width) rounded-option bg-surface py-1 shadow-dialog outline-none">
+            <Select.Popup className="min-w-(--anchor-width) rounded-field border border-line-strong bg-surface py-1 outline-none">
               <Select.List className="max-h-[min(var(--available-height),320px)] overflow-y-auto">
                 {options.map((option) => (
                   <Select.Item

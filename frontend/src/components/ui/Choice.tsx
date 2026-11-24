@@ -35,11 +35,11 @@ export function OptionGroup({
           key={option.value}
           value={option.value}
           title={option.label}
-          // 아래 입력칸(흰 바탕·테두리)과 갈리게 색을 채운 알약 모양으로 둔다.
+          // 꺼짐은 카드 면 + 선 색 테두리, 켜짐은 주 단추 색.
           className={
-            "flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-pill border-2 px-2 " +
-            "border-transparent bg-surface-soft font-bold text-primary " +
-            "data-checked:border-primary data-checked:bg-primary data-checked:text-white"
+            "flex h-12 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-chip border px-2 " +
+            "border-line-strong bg-surface text-ink " +
+            "data-checked:border-primary data-checked:bg-primary data-checked:font-bold data-checked:text-on-primary"
           }
         >
           {/* 긴 이름은 자르지 않고 글씨를 줄여 두 줄까지 보인다. 그보다 길면 두 줄 끝에서 줄인다. */}
@@ -75,9 +75,9 @@ export function TagToggle({
       pressed={pressed}
       onPressedChange={(next) => onChange(next)}
       className={
-        "h-8.5 cursor-pointer rounded-pill border-2 px-3.5 text-small " +
+        "h-8.5 cursor-pointer rounded-chip border px-3.5 text-small " +
         "border-line-strong bg-surface font-normal text-muted " +
-        "data-pressed:border-ink data-pressed:bg-ink data-pressed:font-bold data-pressed:text-white"
+        "data-pressed:border-primary data-pressed:bg-ok-soft data-pressed:font-bold data-pressed:text-ok"
       }
     >
       {children}
@@ -108,11 +108,11 @@ export function CheckboxField({
         checked={checked}
         onCheckedChange={(next) => onChange(next)}
         className={
-          "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-field border-2 " +
-          "border-field-border bg-surface data-checked:border-primary data-checked:bg-primary"
+          "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-chip border-2 " +
+          "border-line-strong bg-sunken data-checked:border-primary data-checked:bg-primary"
         }
       >
-        <Checkbox.Indicator className="text-white">
+        <Checkbox.Indicator className="text-on-primary">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2.25" />
           </svg>

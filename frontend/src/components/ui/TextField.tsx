@@ -1,4 +1,5 @@
 // 입력칸 — 사양서 2-3·2-1(오류). 이름표는 칸 위, 오류 문장은 칸 아래.
+// 모양은 console-look 사양서 5절 — 가라앉힌 면, 테두리 없음, 포커스 때 초록 2px 테(styles/index.css).
 // **화면은 입력값을 다듬지 않는다**(ADR-002 3-5) — onChange는 사용자가 친 문자열 그대로다.
 import { Field } from "@base-ui/react/field";
 import { useRef, type InputHTMLAttributes } from "react";
@@ -12,9 +13,9 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | 
   onChange: (value: string) => void;
   /** 숫자 칸 — 오른쪽 정렬, 고정폭 숫자, inputMode="decimal". 값은 여전히 문자열이다. */
   numeric?: boolean;
-  /** 사람이 덮어쓴 값(직접 입력 중인 총물량) — 주황 2px 테두리(사양서 2-8). */
+  /** 사람이 덮어쓴 값(직접 입력 중인 총물량) — 주의색 2px 테두리(사양서 2-8). */
   manual?: boolean;
-  /** 서버가 준 칸별 사유. 있으면 빨간 테두리와 문장(사양서 2-1). */
+  /** 서버가 준 칸별 사유. 있으면 오류색 테두리와 문장(사양서 2-1). */
   error?: string | null;
   /** 이름표를 눈에 보이지 않게 둔다(표 안의 칸). 읽기 프로그램에는 남는다. */
   hideLabel?: boolean;
@@ -38,10 +39,10 @@ export function TextField({
 }: Props) {
   const picker = useRef<HTMLInputElement>(null);
   const border = error
-    ? "border-2 border-danger"
+    ? "border-2 border-danger-dot"
     : manual
-      ? "border-2 border-manual text-title font-bold"
-      : "border border-field-border";
+      ? "border-2 border-warn text-title font-bold"
+      : "border-0";
   return (
     <Field.Root invalid={Boolean(error)} className={`flex flex-col gap-1.5 ${className}`}>
       <Field.Label className={hideLabel ? "sr-only" : "text-caption text-muted"}>{label}</Field.Label>
@@ -54,8 +55,8 @@ export function TextField({
           // Field가 붙이는 aria-labelledby(보이는 이름표)가 aria-label보다 앞서므로, aria-label을 주면 끊는다
           aria-labelledby={rest["aria-label"] ? undefined : rest["aria-labelledby"]}
           className={
-            `block h-11.5 w-full px-3 rounded-field bg-surface text-ink ${border} ` +
-            (numeric ? "text-right tabular text-data " : "text-body ") +
+            `block h-12 w-full px-4 rounded-chip bg-sunken text-ink placeholder:text-faint ${border} ` +
+            (numeric ? "text-right tabular text-strong " : "text-strong ") +
             (calendar ? "pr-11 " : "") +
             inputClassName
           }
@@ -69,7 +70,7 @@ export function TextField({
               aria-label={`${label} 달력에서 고르기`}
               disabled={rest.disabled}
               onClick={() => picker.current?.showPicker?.()}
-              className="flex h-8 w-8 items-center justify-center rounded-field text-primary hover:bg-surface-soft disabled:opacity-40"
+              className="flex h-8 w-8 items-center justify-center rounded-chip text-muted hover:bg-surface-soft disabled:opacity-40"
             >
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                 <rect x="3" y="5" width="18" height="16" rx="2" />
