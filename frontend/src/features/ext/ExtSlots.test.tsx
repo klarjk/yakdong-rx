@@ -1,7 +1,7 @@
-// 확장 자리 — 처방전 화면의 목록 판·등록 전 상태·빈 자리 장식, 상단 커스텀 단추의 막힘.
+// 확장 자리 — 처방전 화면 3열의 목록 자리·등록 전 상태·빈 자리 장식, needs로 정한 단추 자리와 막힘(ADR-004 결정 16).
 // 글자는 전부 가짜 서술이다(성공 조건 2: 확장 고유 글자를 시험에 적지 않는다).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,7 +66,10 @@ beforeEach(() => {
     if (path === "/api/ext/ext-a/list") {
       return json({
         state: "ok",
-        rows: [{ ref: "r1", title: "줄A", subtitle: "", badges: [], group: "" }],
+        rows: [
+          { ref: "r1", title: "줄A", subtitle: "", badges: ["딱지A"], group: "" },
+          { ref: "r2", title: "줄B", subtitle: "", badges: [], group: "", disabled_reason: "사유A" },
+        ],
         more: false,
         message: "",
       });
@@ -115,13 +118,11 @@ afterEach(() => {
 async function renderPage() {
   vi.resetModules();
   const { default: PrescriptionPage } = await import("@/features/prescription/PrescriptionPage");
-  const { ExtActions } = await import("./ExtActions");
   const { SessionProvider } = await import("@/app/session");
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <SessionProvider>
         <MemoryRouter initialEntries={["/prescription"]}>
-          <ExtActions divider={false} />
           <PrescriptionPage />
         </MemoryRouter>
       </SessionProvider>
@@ -137,7 +138,7 @@ describe("확장이 없을 때", () => {
     expect(screen.getByTestId("herb-filler")).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByText("목록A")).toBeNull();
     expect(screen.queryByRole("button", { name: "단추A" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "누구의 처방을 쓸까요?" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "목록A" })).toBeNull();
   });
 });
 
@@ -147,17 +148,17 @@ describe("확장이 있을 때", () => {
     const user = userEvent.setup();
     await renderPage();
 
-    // 환자 없는 새 처방 — 목록 판이 보이고 장식은 없다
-    expect(await screen.findByRole("heading", { name: "누구의 처방을 쓸까요?" })).toBeInTheDocument();
+    // 환자 없는 새 처방 — 목록 자리가 보이고 장식은 없다
+    expect(await screen.findByRole("heading", { name: "목록A" })).toBeInTheDocument();
     expect(screen.queryByTestId("herb-filler")).toBeNull();
 
-    await user.click(await screen.findByRole("button", { name: "줄A" }));
+    await user.click(await screen.findByRole("button", { name: "딱지A, 줄A" }));
 
     // 목록 판은 늘 보이는 목록이라 줄을 골라도 닫히지 않는다. 등록 전 띠가 뜨고,
     // 차트번호는 입력칸이 아니라 글자, 이름만 입력칸이다.
     const band = (await screen.findAllByText(/등록 전/)).map((node) => node.closest('[role="status"]')).find(Boolean);
     expect(band).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "누구의 처방을 쓸까요?" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "목록A" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "차트번호" })).toBeNull();
     expect(screen.getAllByText("0001").length).toBeGreaterThan(0);
     expect(screen.getByRole("textbox", { name: "이름" })).toHaveValue("홍길동");
@@ -177,6 +178,84 @@ describe("확장이 있을 때", () => {
     const button = await screen.findByRole("button", { name: "단추A" });
 
     expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("환자를 고른 뒤 쓸 수 있습니다")).toBeInTheDocument();
+    expect(button).toHaveAccessibleDescription("환자를 고른 뒤 쓸 수 있습니다");
+  });
+
+  it("처방이 필요한 단추는 [발행] 옆에 있고, 막힌 채 누르면 까닭이 결과 자리 한 줄로 뜨며 대화상자는 열리지 않는다", async () => {
+    slotsReply = WITH_EXT;
+    const user = userEvent.setup();
+    await renderPage();
+
+    const button = await screen.findByRole("button", { name: "단추A" });
+    expect(button.parentElement?.parentElement).toContainElement(screen.getByRole("button", { name: "발행" }));
+    expect(screen.queryByRole("banner")).toBeNull();
+
+    await user.click(button);
+
+    expect(await screen.findByTestId("result-area")).toHaveTextContent("환자를 고른 뒤 쓸 수 있습니다");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fetchMock.mock.calls.some(([request]) => new URL(request.url).pathname.includes("/actions/"))).toBe(false);
+  });
+
+  it("환자가 필요한 단추와 필요 없는 단추가 모두 환자 카드에 붙고, 환자가 없으면 필요한 쪽만 막힌다", async () => {
+    slotsReply = {
+      ...WITH_EXT,
+      actions: [
+        { ext_id: "ext-a", action_id: "act-p", label: "단추P", needs: "patient" },
+        { ext_id: "ext-a", action_id: "act-n", label: "단추N", needs: "none" },
+      ],
+    };
+    await renderPage();
+
+    const card = await screen.findByRole("region", { name: "환자" });
+    // 환자 미지정 카드 — [찾기] 줄 끝에 둘 다 있고, 환자가 필요한 단추는 보이되 막힌다(ADR-004 4-3)
+    expect(within(card).getByRole("button", { name: "단추N" })).not.toHaveAttribute("aria-disabled");
+    expect(within(card).getByRole("button", { name: "단추P" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("고를 수 없는 줄은 누를 수 없고 사유 딱지가 붙으며, 지목 요청을 보내지 않는다", async () => {
+    slotsReply = WITH_EXT;
+    const user = userEvent.setup();
+    await renderPage();
+
+    const row = await screen.findByRole("button", { name: "줄B, 사유A" });
+    expect(row).toBeDisabled();
+    await user.click(row);
+    expect(fetchMock.mock.calls.some(([request]) => new URL(request.url).pathname.endsWith("/list/pick"))).toBe(false);
+  });
+});
+
+describe("좁은 창의 목록 자리", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        matches: false,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+  });
+
+  it("환자를 정하면 머리 한 줄로 접히고, 머리를 누르면 다시 펼친다", async () => {
+    slotsReply = WITH_EXT;
+    const user = userEvent.setup();
+    await renderPage();
+
+    // 환자 미지정이면 펼쳐져 있고 접는 머리 단추가 없다
+    const row = await screen.findByRole("button", { name: "딱지A, 줄A" });
+    expect(screen.queryByRole("button", { expanded: false })).toBeNull();
+
+    await user.click(row);
+
+    const head = await screen.findByRole("button", { expanded: false });
+    expect(head).toHaveTextContent("목록A");
+    expect(screen.queryByRole("button", { name: "딱지A, 줄A" })).toBeNull();
+
+    await user.click(head);
+
+    expect(screen.getByRole("button", { expanded: true })).toHaveTextContent("목록A");
+    expect(screen.getByRole("button", { name: "딱지A, 줄A" })).toBeInTheDocument();
   });
 });

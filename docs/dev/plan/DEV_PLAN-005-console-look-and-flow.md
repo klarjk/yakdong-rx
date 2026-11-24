@@ -95,7 +95,7 @@ flowchart TD
 | 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*(DeletedPage.tsx 제외), frontend/src/features/formula/*, docs/design/DESIGN-SPEC.md 3-1 | 완료 | nodes/005-N6.md |
 | 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 완료 | nodes/005-N7.md |
 | 005-N8 | 실행 | 메인 | 005-N6·005-N7 | — | — | 완료 | nodes/005-N8.md |
-| 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | src/yakdong_rx/extension.py·확장 중개 라우트, frontend/src/features/ext/*, frontend/src/app/*, frontend/src/features/prescription/PrescriptionPage.tsx·PatientCard.tsx(확장 단추·목록 자리만, ADR-004 16), 흉내 확장 시험 | 진행(위임처: 메인) | — |
+| 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | src/yakdong_rx/extension.py·확장 중개 라우트, frontend/src/features/ext/*, frontend/src/app/*, frontend/src/features/prescription/PrescriptionPage.tsx·PatientCard.tsx(확장 단추·목록 자리만, ADR-004 16), 흉내 확장 시험 | 완료 | nodes/005-N9.md |
 | 005-N10 | 구현 | 서브 | 005-N2·005-N8·005-N9 | 인쇄 작업이 작다 | frontend/src/features/prescription/*(인쇄 단추·인쇄 전용 CSS), 발행 뒤 열기 경로, frontend/installed/*(설치본 확인 여정에 인쇄 확인) | 대기 | — |
 | 005-N11 | 구현 | 외부 | 005-N9 | — | — | 대기 | — |
 | 005-N12 | 실행 | 메인 | 005-N9·005-N10 | — | — | 대기 | — |
@@ -108,10 +108,6 @@ flowchart TD
 - 005-N10이 건너뜀이면 005-N12의 선행에서 빠진 것으로 본다
 
 ## 대기 노드 실행 지시
-
-**005-N9** (005-N5·005-N7 인계) — app/AppLayout.tsx 「앱을 다시 시작하세요.」가 아직 28px 아주 굵은 글씨다(사양서 제목 크기로). ListSlot의 `bg-primary text-white`(152·160행 부근)는 `text-on-primary`로, `bg-danger` 점은 `bg-danger-dot`으로 바꾼다.
-
-**005-N9** — 구현 범위는 ADR-004 결정 14·15·16과 19-4 구속 대상이다. 착수 전에 P1(날짜를 바꿔도 갱신되지 않음)을 재현해 원인을 확정한다. 코드상 끊긴 곳이 없어 원인은 미확인이고, 본체 날짜 칸(글자 칸 + 달력 단추)이 유력하다. 재현 절차는 비공개 확장 저장소 `docs/research/console-parity-ext.md`에 있다. 원인이 본체면 이 노드가 고치고 005-N11에는 그 항목을 넘기지 않는다.
 
 **005-N9·005-N10 순서** (2026-11-24 무인 회차 판단) — 두 노드가 같은 2열 맨 아래 단추 줄([발행] 옆 확장 단추·인쇄 단추)과 PrescriptionPage.tsx를 고치므로 병렬로 돌리지 않고 005-N9 → 005-N10 순으로 돈다. 합류 노드는 두지 않는다.
 

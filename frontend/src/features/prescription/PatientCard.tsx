@@ -3,7 +3,7 @@
 // 확정: 「지금 작성 중」 · 이름 · 차트번호 · 처방일 · 이력 건수와 최근 날짜 · [환자 바꾸기].
 // 미지정: 찾기 칸 하나와 [찾기] — 한 명이면 바로 확정하고, 여럿·없음은 환자 찾기 대화상자가 받는다(부르는 쪽).
 // 이력 건수·최근 날짜는 서버가 준 값 그대로다(ADR-004 결정 17-5). 확장 단추 자리는 [환자 바꾸기] 옆이다(005-N9).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button, TextField } from "@/components/ui";
 
@@ -21,6 +21,8 @@ export function PatientCard({
   findError,
   onFind,
   onChange,
+  patientActions,
+  endActions,
 }: {
   patient: PatientRef | null;
   pending: PendingPatient | null;
@@ -33,6 +35,10 @@ export function PatientCard({
   findError: string | null;
   onFind: (term: string) => void;
   onChange: () => void;
+  /** 환자가 필요한 확장 단추 — [환자 바꾸기] 옆(ADR-004 결정 16-2). */
+  patientActions?: ReactNode;
+  /** 환자가 필요 없는 확장 단추 — 단추 줄 끝. 환자 미지정 카드에서는 [찾기] 줄 끝. */
+  endActions?: ReactNode;
 }) {
   const [term, setTerm] = useState("");
   if (patient === null && pending === null) {
@@ -58,6 +64,8 @@ export function PatientCard({
           <Button type="submit" variant="primary" dialog className="h-12!" disabled={disabled || finding}>
             찾기
           </Button>
+          {patientActions}
+          {endActions}
         </form>
         {findError ? (
           <p role="alert" className="m-0 text-small font-bold text-danger">
@@ -97,6 +105,8 @@ export function PatientCard({
         <Button variant="soft" disabled={disabled} onClick={onChange}>
           환자 바꾸기
         </Button>
+        {patientActions}
+        {endActions}
       </div>
     </section>
   );

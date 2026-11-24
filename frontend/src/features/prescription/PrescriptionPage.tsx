@@ -19,7 +19,8 @@ import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { useBoot, useEditStatus, useExtTarget } from "@/app/session";
 import { Button, ConfirmDialog, Notice } from "@/components/ui";
-import { ListButton, ListPanel, useListRows, type PanelNotice } from "@/features/ext/ListSlot";
+import { ExtActions } from "@/features/ext/ExtActions";
+import { ListPanel, useListRows, type PanelNotice } from "@/features/ext/ListSlot";
 import { useSlots, type ExtRow } from "@/features/ext/slots";
 import FormulaPanel, { type PanelResult } from "@/features/formula/FormulaPanel";
 
@@ -104,6 +105,8 @@ function Editor({ options }: { options: Options }) {
 
   /** 결과 자리(단추 위)의 줄글 — 저장·발행·삭제·서식 저장의 확인과 결과. */
   const [result, setResult] = useState<PanelResult | null>(null);
+  /** 막힌 확장 단추를 누르려 할 때 — 까닭을 결과 자리 한 줄로(사양서 3-5). */
+  const blockedExt = useCallback((reason: string) => setResult({ tone: "info", title: reason }), []);
   const [liquidNotice, setLiquidNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<"save" | "export" | "delete" | null>(null);
   const busyRef = useRef(busy);
@@ -137,7 +140,6 @@ function Editor({ options }: { options: Options }) {
   const slots = useSlots();
   const listSlot = slots.list;
   const listView = useListRows(listSlot?.ext_id ?? null, listSlot?.poll_seconds ?? 5);
-  const [listShown, setListShown] = useState(true);
   const [listNotice, setListNotice] = useState<PanelNotice | null>(null);
   const [pickingRef, setPickingRef] = useState<string | null>(null);
   const [preset, setPreset] = useState<PatientPreset | null>(null);
@@ -729,6 +731,7 @@ function Editor({ options }: { options: Options }) {
                 >
                   {busy === "export" ? "발행 중…" : "발행"}
                 </Button>
+                <ExtActions needs="prescription" big onBlocked={blockedExt} />
               </div>
             </div>
           </div>
@@ -749,33 +752,25 @@ function Editor({ options }: { options: Options }) {
                 findError={findError}
                 onFind={(term) => void findPatient(term)}
                 onChange={() => setPatientOpen(true)}
+                patientActions={<ExtActions needs="patient" onBlocked={blockedExt} />}
+                endActions={<ExtActions needs="none" onBlocked={blockedExt} />}
               />
             </div>
             {/* 목록 자리 — 목록 확장이 없으면 장식만 그린다(좁은 창에서는 자리를 내준다) */}
-            <div className={`order-2 min-h-0 flex-1 flex-col gap-2 ${listSlot ? "flex" : "hidden min-[1650px]:flex"}`}>
-              {listSlot ? (
-                <div className="flex flex-none">
-                  <ListButton
-                    title={listSlot.title}
-                    view={listView}
-                    expanded={listShown}
-                    disabled={busy !== null}
-                    onClick={() => setListShown(!listShown)}
-                  />
-                </div>
-              ) : null}
-              {listSlot && listShown ? (
-                <div className="relative min-h-0 flex-1">
-                  <ListPanel
-                    view={listView}
-                    notice={listNotice}
-                    pendingRef={pickingRef}
-                    onPick={(row) => guard(() => void pickRow(row))}
-                    onClose={() => setListShown(false)}
-                  />
-                </div>
-              ) : (
-                // 빈 자리 장식 — 요소 하나의 배경. 글자·단추 모양이 없고 포인터를 받지 않는다.
+            {listSlot ? (
+              <ListPanel
+                className="order-2"
+                title={listSlot.title}
+                view={listView}
+                notice={listNotice}
+                pendingRef={pickingRef}
+                hasPatient={!noPatient}
+                disabled={busy !== null}
+                onPick={(row) => guard(() => void pickRow(row))}
+              />
+            ) : (
+              <div className="order-2 hidden min-h-0 flex-1 flex-col min-[1650px]:flex">
+                {/* 빈 자리 장식 — 요소 하나의 배경. 글자·단추 모양이 없고 포인터를 받지 않는다. */}
                 <div
                   aria-hidden="true"
                   data-testid="herb-filler"
@@ -786,8 +781,8 @@ function Editor({ options }: { options: Options }) {
                     maskImage: "linear-gradient(to bottom, #000, transparent 92%)",
                   }}
                 />
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -33,7 +33,7 @@ export function AppLayout() {
       <main className="min-h-0 flex-1 overflow-auto">
         {authFailed ? (
           <div role="alert" className="flex h-full flex-col items-center justify-center gap-2">
-            <p className="m-0 text-page font-extrabold">앱을 다시 시작하세요.</p>
+            <p className="m-0 text-title font-bold">앱을 다시 시작하세요.</p>
             <p className="m-0 text-body text-muted">창을 닫고 바탕화면 아이콘으로 다시 여세요.</p>
           </div>
         ) : (

@@ -13,13 +13,14 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import re
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Annotated, Callable, Literal, Mapping, Sequence, Union
 
-from pydantic import BaseModel, ConfigDict, Field as PField
+from pydantic import BaseModel, ConfigDict, Field as PField, model_validator
 
 # 확장이 자기 자료의 찾기 열쇠를 본체와 같은 정규화로 만들도록 그대로 다시 내보낸다(결정 11-1).
 from yakdong_rx.formulary import normalize_query
@@ -38,6 +39,11 @@ MAX_TEXT = 2_000
 MAX_FIELDS = 40
 MAX_OPTIONS = 200
 MAX_REF = 64
+#: 표 칸(결정 14-3).
+MAX_TABLE_COLUMNS = 6
+MAX_TABLE_ROWS = 30
+#: 고를 수 없는 줄의 사유 딱지(결정 14-4) — 딱지와 같은 길이.
+MAX_BADGE = 20
 
 Needs = Literal["none", "patient", "prescription"]
 Intent = Literal["start", "next", "back", "change", "lookup", "confirm"]
@@ -57,8 +63,10 @@ class Row(_Strict):
     ref: str = PField(min_length=1, max_length=MAX_REF)
     title: str = PField(max_length=MAX_TITLE)
     subtitle: str = PField(default="", max_length=MAX_TITLE)
-    badges: tuple[Annotated[str, PField(max_length=20)], ...] = PField(default=(), max_length=10)
+    badges: tuple[Annotated[str, PField(max_length=MAX_BADGE)], ...] = PField(default=(), max_length=10)
     group: str = PField(default="", max_length=MAX_EXT_TITLE)
+    #: 비지 않으면 화면이 그 줄을 누를 수 없게 그리고 이 글자를 사유 딱지로 붙인다. 뜻은 확장이 정한다(결정 14-4).
+    disabled_reason: str = PField(default="", max_length=MAX_BADGE)
 
 
 class Rows(_Strict):
@@ -158,14 +166,31 @@ class Option(_Strict):
     label: str = PField(max_length=MAX_TITLE)
 
 
+class TableColumn(_Strict):
+    """표 칸의 열 하나(결정 14-3)."""
+
+    name: str = PField(pattern=ID_PATTERN.pattern)
+    label: str = PField(max_length=MAX_TITLE)
+    readonly: bool = False
+
+
+class TableRow(_Strict):
+    """표 칸의 줄 하나. ``key``는 확장이 정한 불투명 문자열이고, ``cells``는 열 순서대로다."""
+
+    key: str = PField(min_length=1, max_length=MAX_REF)
+    cells: tuple[Annotated[str, PField(max_length=MAX_TEXT)], ...] = PField(max_length=MAX_TABLE_COLUMNS)
+    removed: bool = False
+
+
 class Field(_Strict):
     """폼의 칸 하나. 값은 전부 문자열이다 — 검증은 확장이 하고 화면은 하지 않는다.
 
-    ``checkbox``는 켜짐 ``"true"``·꺼짐 ``""``이다.
+    ``checkbox``는 켜짐 ``"true"``·꺼짐 ``""``이다. ``button``은 확인 한 번 뒤 ``change``(``field`` = 단추
+    이름)를 보내고 값을 싣지 않는다. ``table``의 값은 ``inputs``가 아니라 ``Step.tables``로 온다(결정 14-2·14-3).
     """
 
     name: str = PField(pattern=ID_PATTERN.pattern)
-    kind: Literal["text", "textarea", "date", "select", "radio", "checkbox", "readonly"]
+    kind: Literal["text", "textarea", "date", "select", "radio", "checkbox", "readonly", "button", "table"]
     label: str = PField(max_length=MAX_TITLE)
     value: str = PField(default="", max_length=MAX_TEXT)
     options: tuple[Option, ...] = PField(default=(), max_length=MAX_OPTIONS)
@@ -176,6 +201,27 @@ class Field(_Strict):
     help: str = PField(default="", max_length=MAX_TEXT)
     error: str = PField(default="", max_length=MAX_TEXT)
     width: Literal["full", "half"] = "full"
+    #: ``date`` 칸 옆에 「오늘」 단추. 오늘 값은 본체 서버가 단계 응답에 싣는다(결정 14-1).
+    today: bool = False
+    #: ``button`` 칸의 확인 문구. 비면 본체 기본 문구(결정 14-2).
+    confirm_text: str = PField(default="", max_length=MAX_TEXT)
+    #: ``table`` 칸의 열·줄(결정 14-3).
+    columns: tuple[TableColumn, ...] = PField(default=(), max_length=MAX_TABLE_COLUMNS)
+    rows: tuple[TableRow, ...] = PField(default=(), max_length=MAX_TABLE_ROWS)
+
+    @model_validator(mode="after")
+    def _table_shape(self) -> "Field":
+        if self.kind == "table":
+            if not self.columns:
+                raise ValueError("표 칸에는 열이 하나 이상 있어야 합니다")
+            if len({column.name for column in self.columns}) != len(self.columns):
+                raise ValueError("표 열 이름이 겹칩니다")
+            if len({row.key for row in self.rows}) != len(self.rows):
+                raise ValueError("표 줄 열쇠가 겹칩니다")
+            for row in self.rows:
+                if len(row.cells) != len(self.columns):
+                    raise ValueError("표 줄의 칸 수가 열 수와 다릅니다")
+        return self
 
 
 class Buttons(_Strict):
@@ -222,6 +268,18 @@ class Result(_Strict):
 Screen = Annotated[Union[Form, Confirm, Result], PField(discriminator="kind")]
 
 
+@dataclass(frozen=True)
+class TableValue:
+    """화면이 돌려준 표 줄 하나. ``cells``는 열 이름 → 문자열이다(결정 14-3).
+
+    본체는 직전 폼의 표·열과 맞춰 거르지 않는다 — ``inputs``와 같이 확장이 다시 검증한다.
+    """
+
+    key: str
+    cells: Mapping[str, str]
+    removed: bool = False
+
+
 @dataclass
 class Step:
     """단계 요청 하나. ``state``는 그 세션 동안 확장이 쓰는 자기 상태 그릇이다(본체는 읽지 않는다).
@@ -235,6 +293,8 @@ class Step:
     state: dict
     field: str | None = None
     query: str | None = None
+    #: 표 칸 이름 → 줄 값. 표가 없는 폼이면 빈 사전이다(결정 14-3).
+    tables: Mapping[str, tuple[TableValue, ...]] = dataclasses.field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -682,6 +742,9 @@ __all__ = [
     "SourceHerb",
     "SourceHit",
     "Step",
+    "TableColumn",
+    "TableRow",
+    "TableValue",
     "UnverifiedCandidate",
     "data_dir",
     "formulas",

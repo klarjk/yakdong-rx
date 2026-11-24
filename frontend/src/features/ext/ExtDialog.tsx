@@ -6,7 +6,7 @@
 // - `confirm`은 화면이 다시 보내지 않는다. 결과를 모르면(unknown·요청 실패·60초) 확인 단추를 잠근 채 남긴다.
 // - 제목·칸 이름·단추 글자는 전부 서술에서 온다. 본체가 쥔 글자는 틀의 문구뿐이다.
 import { Dialog } from "@base-ui/react/dialog";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
@@ -29,6 +29,14 @@ type Confirm = components["schemas"]["Confirm"];
 type Result = components["schemas"]["Result"];
 type FormField = components["schemas"]["Field"];
 type Intent = StepIn["intent"];
+type Today = components["schemas"]["TodayOut"];
+type TableValue = components["schemas"]["TableValueIn"];
+type Tables = Record<string, TableValue[]>;
+
+/** 날짜 칸이 받는 값(ADR-004 결정 14-1). 다른 모양은 칸을 빈 채로 그리고 값은 건드리지 않는다. */
+const DATE_VALUE = /^\d{4}-\d{2}-\d{2}$/;
+/** 폼 안 단추의 기본 확인 문구(ADR-004 결정 14-2). */
+const PRESS_CONFIRM = "이 단추는 여러 칸의 내용을 바꿉니다. 계속할까요?";
 
 /** 늦춤 — 한글 조합이 끝나기를 기다리는 짧은 간격(ADR-004 §4-3). */
 const DEFER_MS = 250;
@@ -62,11 +70,37 @@ function valuesOf(form: Form): Record<string, string> {
   return out;
 }
 
+/** 값을 싣지 않는 칸 — 읽기 전용·단추·표(표 값은 `tables`로 간다). */
+const NO_INPUT = new Set<FormField["kind"]>(["readonly", "button", "table"]);
+
 function inputsOf(form: Form | null, values: Record<string, string>): Record<string, string> {
   if (form === null) return {};
   const out: Record<string, string> = {};
   for (const field of form.fields ?? []) {
-    if (field.kind !== "readonly") out[field.name] = values[field.name] ?? "";
+    if (!NO_INPUT.has(field.kind)) out[field.name] = values[field.name] ?? "";
+  }
+  return out;
+}
+
+function tablesInit(form: Form): Tables {
+  const out: Tables = {};
+  for (const field of form.fields ?? []) {
+    if (field.kind !== "table") continue;
+    const columns = field.columns ?? [];
+    out[field.name] = (field.rows ?? []).map((row) => ({
+      key: row.key,
+      cells: Object.fromEntries(columns.map((column, index) => [column.name, row.cells[index] ?? ""])),
+      removed: row.removed ?? false,
+    }));
+  }
+  return out;
+}
+
+function tablesOf(form: Form | null, tables: Tables): Tables {
+  if (form === null) return {};
+  const out: Tables = {};
+  for (const field of form.fields ?? []) {
+    if (field.kind === "table") out[field.name] = tables[field.name] ?? [];
   }
   return out;
 }
@@ -85,6 +119,11 @@ export function ExtDialog({
   const [view, setView] = useState<View>({ kind: "loading" });
   const [subject, setSubject] = useState<{ name: string; chart_no: string } | null>(null);
   const [values, setValues] = useState<Record<string, string>>({});
+  const [tables, setTables] = useState<Tables>({});
+  const [today, setToday] = useState<Today | null>(null);
+  /** 확인을 기다리는 폼 안 단추, 요청이 떠 있는 폼 안 단추. */
+  const [askPress, setAskPress] = useState<FormField | null>(null);
+  const [pressing, setPressing] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
   const [suggestions, setSuggestions] = useState<Record<string, string[]>>({});
   const [pending, setPending] = useState<Intent | null>(null);
@@ -106,6 +145,8 @@ export function ExtDialog({
   const closed = useRef(false);
   const valuesRef = useRef(values);
   valuesRef.current = values;
+  const tablesRef = useRef(tables);
+  tablesRef.current = tables;
 
   const base = useCallback(
     (): Pick<StepIn, "patient_id" | "pick_id" | "prescription_id"> => ({
@@ -119,6 +160,7 @@ export function ExtDialog({
   const show = useCallback((out: StepOut, keepField: string | null = null) => {
     session.current = out.session;
     if (out.subject) setSubject(out.subject);
+    if (out.today) setToday(out.today);
     revision.current += 1;
     setRequestError(null);
     if (out.prior) {
@@ -126,6 +168,9 @@ export function ExtDialog({
     } else if (out.screen?.kind === "form") {
       lastForm.current = out.screen;
       setValues(valuesOf(out.screen));
+      const nextTables = tablesInit(out.screen);
+      setTables(nextTables);
+      tablesRef.current = nextTables;
       setSuggestions({});
       setSawForm(true);
       setView({ kind: "form", screen: out.screen });
@@ -199,7 +244,11 @@ export function ExtDialog({
     clearTimeout(deferred.current);
     setPending(intent);
     try {
-      const out = await post({ intent, inputs: inputsOf(lastForm.current, valuesRef.current) });
+      const out = await post({
+        intent,
+        inputs: inputsOf(lastForm.current, valuesRef.current),
+        tables: tablesOf(lastForm.current, tablesRef.current),
+      });
       if (closed.current) return;
       if (out) show(out);
       else setRequestError(NO_REACH);
@@ -259,6 +308,7 @@ export function ExtDialog({
             field: field.name,
             query,
             inputs: inputsOf(lastForm.current, valuesRef.current),
+            tables: tablesOf(lastForm.current, tablesRef.current),
           });
           if (closed.current || out === null || out.revision !== revision.current || sent !== revision.current) return;
           if (intent === "lookup") {
@@ -289,9 +339,43 @@ export function ExtDialog({
     else if (field.live) sendLive("change", field, null);
   };
 
+  const setTable = (field: FormField, next: TableValue[]) => {
+    revision.current += 1;
+    setTouched(true);
+    setTables((prev) => ({ ...prev, [field.name]: next }));
+    tablesRef.current = { ...tablesRef.current, [field.name]: next };
+    if (field.live) sendLive("change", field, null);
+  };
+
+  /** 폼 안 단추 — 확인을 거친 뒤 `change`(field = 단추 이름). 요청이 떠 있는 동안 칸을 막는다(ADR-004 결정 14-2). */
+  const press = async (field: FormField) => {
+    clearTimeout(deferred.current);
+    revision.current += 1; // 떠 있던 change 응답이 단추 응답 사이에 끼지 않게
+    setPending("change");
+    setPressing(field.name);
+    try {
+      const out = await post({
+        intent: "change",
+        field: field.name,
+        inputs: inputsOf(lastForm.current, valuesRef.current),
+        tables: tablesOf(lastForm.current, tablesRef.current),
+      });
+      if (closed.current) return;
+      if (out) show(out, field.name);
+      else setRequestError(NO_REACH);
+    } catch {
+      if (!closed.current) setRequestError(NO_REACH);
+    } finally {
+      if (!closed.current) {
+        setPending(null);
+        setPressing(null);
+      }
+    }
+  };
+
   /** Esc·바깥 누름·「그만두기」. */
   const dismiss = () => {
-    if (pending === "confirm") return; // 실행 중에는 닫을 수 없다
+    if (pending === "confirm" || pending === "change") return; // 실행 중·단추 요청 중에는 닫지 않는다
     if (view.kind === "confirm") {
       void move("back"); // Esc는 「돌아가 고치기」
       return;
@@ -342,11 +426,16 @@ export function ExtDialog({
             <Body
               view={view}
               values={values}
+              tables={tables}
+              today={today}
+              pressing={pressing}
               suggestions={suggestions}
               pending={pending}
               requestError={requestError}
               composing={composing}
               onValue={setValue}
+              onTable={setTable}
+              onPress={setAskPress}
               onNext={() => void move("next")}
               onBack={() => void move("back")}
               onCancel={dismiss}
@@ -370,6 +459,20 @@ export function ExtDialog({
       >
         {null}
       </ConfirmDialog>
+      <ConfirmDialog
+        open={askPress !== null}
+        title={askPress?.confirm_text || PRESS_CONFIRM}
+        cancelLabel="그만두기"
+        confirmLabel="계속"
+        onCancel={() => setAskPress(null)}
+        onConfirm={() => {
+          const field = askPress;
+          setAskPress(null);
+          if (field) void press(field);
+        }}
+      >
+        {null}
+      </ConfirmDialog>
     </Dialog.Root>
   );
 }
@@ -377,11 +480,16 @@ export function ExtDialog({
 function Body({
   view,
   values,
+  tables,
+  today,
+  pressing,
   suggestions,
   pending,
   requestError,
   composing,
   onValue,
+  onTable,
+  onPress,
   onNext,
   onBack,
   onCancel,
@@ -391,11 +499,16 @@ function Body({
 }: {
   view: View;
   values: Record<string, string>;
+  tables: Tables;
+  today: Today | null;
+  pressing: string | null;
   suggestions: Record<string, string[]>;
   pending: Intent | null;
   requestError: string | null;
   composing: React.RefObject<boolean>;
   onValue: (field: FormField, value: string) => void;
+  onTable: (field: FormField, rows: TableValue[]) => void;
+  onPress: (field: FormField) => void;
   onNext: () => void;
   onBack: () => void;
   onCancel: () => void;
@@ -451,25 +564,33 @@ function Body({
               <p className="m-0 font-bold text-danger">아직 진행할 수 없습니다</p>
               <ul className="m-0 mt-1 pl-5 text-small">
                 {(screen.blocking ?? []).map((reason, index) => (
-                  <li key={index}>{reason}</li>
+                  <li key={index} className="whitespace-pre-wrap">
+                    {reason}
+                  </li>
                 ))}
               </ul>
             </div>
           ) : null}
-          {screen.intro ? <p className="m-0 mb-3 text-small text-muted">{screen.intro}</p> : null}
-          <div className="grid grid-cols-2 gap-3">
+          {screen.intro ? <p className="m-0 mb-3 text-small whitespace-pre-wrap text-muted">{screen.intro}</p> : null}
+          {/* 폼 안 단추 요청이 떠 있는 동안 칸을 막는다 — 그 사이 친 글자가 판 번호를 올려 응답이 버려진다(결정 14-2) */}
+          <fieldset disabled={pressing !== null} className="m-0 grid min-w-0 grid-cols-2 gap-3 border-0 p-0">
             {(screen.fields ?? []).map((field) => (
               <div key={field.name} data-field={field.name} className={field.width === "half" ? "" : "col-span-2"}>
                 <FieldControl
                   field={field}
                   value={values[field.name] ?? ""}
+                  rows={tables[field.name] ?? []}
+                  today={today}
+                  pressing={pressing === field.name}
                   suggestions={suggestions[field.name]}
                   onChange={(next) => onValue(field, next)}
+                  onRows={(next) => onTable(field, next)}
+                  onPress={() => onPress(field)}
                 />
-                {field.help ? <p className="m-0 mt-1 text-caption text-muted">{field.help}</p> : null}
+                {field.help ? <p className="m-0 mt-1 text-caption whitespace-pre-wrap text-muted">{field.help}</p> : null}
               </div>
             ))}
-          </div>
+          </fieldset>
         </div>
         {errorLine}
         <div data-actions className="mt-4.5 flex justify-end gap-2.5">
@@ -477,7 +598,12 @@ function Body({
             {buttons?.cancel || "그만두기"}
           </Button>
           {buttons?.back ? (
-            <Button variant="outline" dialog onClick={onBack} disabled={pending === "back" || pending === "next"}>
+            <Button
+              variant="outline"
+              dialog
+              onClick={onBack}
+              disabled={pending === "back" || pending === "next" || pending === "change"}
+            >
               {buttons.back_label || "이전"}
             </Button>
           ) : null}
@@ -485,7 +611,7 @@ function Body({
             variant="primary"
             dialog
             onClick={onNext}
-            disabled={pending === "next" || pending === "back"}
+            disabled={pending === "next" || pending === "back" || pending === "change"}
           >
             {buttons?.next || "다음"}
           </Button>
@@ -505,13 +631,15 @@ function Body({
               {(screen.summary ?? []).map((pair, index) => (
                 <div key={index} className="contents">
                   <dt className="text-small text-muted">{pair.name}</dt>
-                  <dd className="m-0 text-body font-bold break-words">{pair.value}</dd>
+                  <dd className="m-0 text-body font-bold break-words whitespace-pre-wrap">{pair.value}</dd>
                 </div>
               ))}
             </dl>
           ) : null}
           {screen.warning ? (
-            <p className="m-0 mt-4 rounded-field bg-manual-soft px-4 py-3 font-bold text-manual-ink">{screen.warning}</p>
+            <p className="m-0 mt-4 rounded-field bg-manual-soft px-4 py-3 font-bold whitespace-pre-wrap text-manual-ink">
+              {screen.warning}
+            </p>
           ) : null}
         </div>
         {errorLine}
@@ -533,7 +661,7 @@ function Body({
       <>
         <div role="alert" className="rounded-field bg-manual-soft px-4 py-3 text-manual-ink">
           <p className="m-0 text-strong font-bold">{screen.title || UNKNOWN.title}</p>
-          <p className="m-0 mt-1 text-small">{screen.message || UNKNOWN.message}</p>
+          <p className="m-0 mt-1 text-small whitespace-pre-wrap">{screen.message || UNKNOWN.message}</p>
         </div>
         <div data-actions className="mt-4.5 flex justify-end gap-2.5">
           {lockedLabel ? (
@@ -563,7 +691,9 @@ function Body({
           <p className={`m-0 font-bold ${ok ? "text-primary" : "text-danger"}`}>{screen.title}</p>
         ) : null}
         {screen.message ? (
-          <p className={`m-0 text-small ${screen.title ? "mt-1" : `font-bold ${ok ? "text-primary" : "text-danger"}`}`}>
+          <p
+            className={`m-0 text-small whitespace-pre-wrap ${screen.title ? "mt-1" : `font-bold ${ok ? "text-primary" : "text-danger"}`}`}
+          >
             {screen.message}
           </p>
         ) : null}
@@ -580,21 +710,41 @@ function Body({
 function FieldControl({
   field,
   value,
+  rows,
+  today,
+  pressing,
   suggestions,
   onChange,
+  onRows,
+  onPress,
 }: {
   field: FormField;
   value: string;
+  rows: TableValue[];
+  today: Today | null;
+  pressing: boolean;
   suggestions: string[] | undefined;
   onChange: (value: string) => void;
+  onRows: (rows: TableValue[]) => void;
+  onPress: () => void;
 }) {
   const error = field.error || null;
   const options = field.options ?? [];
   switch (field.kind) {
     case "textarea":
-      return <Textarea label={field.label} value={value} onChange={onChange} error={error} />;
+      return <Textarea label={field.label} value={value} onChange={onChange} error={error} rows={12} />;
     case "date":
-      return <TextField label={field.label} value={value} onChange={onChange} error={error} calendar />;
+      return <DateControl field={field} value={value} today={today} onChange={onChange} />;
+    case "button":
+      return (
+        <div className="flex min-h-11 items-center">
+          <Button variant="outline" onClick={onPress} disabled={pressing}>
+            {pressing ? "불러오는 중…" : field.label}
+          </Button>
+        </div>
+      );
+    case "table":
+      return <TableControl field={field} rows={rows} onRows={onRows} />;
     case "select":
       return field.lookup ? (
         <SuggestField
@@ -629,4 +779,117 @@ function FieldControl({
     default:
       return <TextField label={field.label} value={value} onChange={onChange} error={error} />;
   }
+}
+
+/** 날짜 칸 — 브라우저 날짜 칸이라 완성된 yyyy-mm-dd만 나간다(P1). 「오늘」 값·글자는 서버가 준다(결정 14-1). */
+function DateControl({
+  field,
+  value,
+  today,
+  onChange,
+}: {
+  field: FormField;
+  value: string;
+  today: Today | null;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const error = field.error || null;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-caption text-muted">
+        {field.label}
+      </label>
+      <div className="flex items-center gap-2">
+        <input
+          id={id}
+          type="date"
+          value={DATE_VALUE.test(value) ? value : ""}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={error ? true : undefined}
+          className={
+            "block h-12 min-w-0 flex-1 rounded-chip bg-sunken px-4 text-strong text-ink " +
+            (error ? "border-2 border-danger-dot" : "border-0")
+          }
+        />
+        {field.today && today ? (
+          <Button variant="round" onClick={() => onChange(today.value)}>
+            {today.label}
+          </Button>
+        ) : null}
+      </div>
+      {error ? <p className="m-0 text-small font-bold text-danger">{error}</p> : null}
+    </div>
+  );
+}
+
+/** 표 칸 — 열마다 글자 칸(읽기 전용 열은 글자만) + 줄 끝 「빼기」. 줄은 확장이 낸다(결정 14-3). */
+function TableControl({
+  field,
+  rows,
+  onRows,
+}: {
+  field: FormField;
+  rows: TableValue[];
+  onRows: (rows: TableValue[]) => void;
+}) {
+  const labelId = useId();
+  const columns = field.columns ?? [];
+  const update = (index: number, next: TableValue) => onRows(rows.map((row, i) => (i === index ? next : row)));
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span id={labelId} className="text-caption text-muted">
+        {field.label}
+      </span>
+      {rows.length === 0 ? (
+        <p className="m-0 text-small text-muted">줄이 없습니다</p>
+      ) : (
+        <table aria-labelledby={labelId} className="w-full border-collapse text-body">
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th key={column.name} scope="col" className="px-1 pb-1 text-left text-caption font-normal text-muted">
+                  {column.label}
+                </th>
+              ))}
+              <th scope="col" className="w-12 px-1 pb-1 text-center text-caption font-normal text-muted">
+                빼기
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row, index) => (
+              <tr key={row.key} className={row.removed ? "opacity-45" : ""}>
+                {columns.map((column) => (
+                  <td key={column.name} className="px-1 py-0.5">
+                    {column.readonly ? (
+                      <span className="break-words whitespace-pre-wrap">{row.cells?.[column.name] ?? ""}</span>
+                    ) : (
+                      <input
+                        aria-label={column.label + " " + (index + 1)}
+                        value={row.cells?.[column.name] ?? ""}
+                        onChange={(event) =>
+                          update(index, { ...row, cells: { ...row.cells, [column.name]: event.target.value } })
+                        }
+                        className="block h-10 w-full rounded-chip border-0 bg-sunken px-3 text-body text-ink"
+                      />
+                    )}
+                  </td>
+                ))}
+                <td className="px-1 py-0.5 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label={index + 1 + "번째 줄 빼기"}
+                    checked={row.removed ?? false}
+                    onChange={(event) => update(index, { ...row, removed: event.target.checked })}
+                    className="size-5 accent-primary"
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
 }

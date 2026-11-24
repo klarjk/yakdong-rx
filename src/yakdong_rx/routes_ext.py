@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Path, Request
@@ -396,6 +397,29 @@ CONFIRM_TIMEOUT = 60.0
 _InputKey = Annotated[str, PField(pattern=ext.ID_PATTERN.pattern)]
 _InputValue = Annotated[str, PField(max_length=ext.MAX_TEXT)]
 
+#: 「오늘」 단추 글자의 요일(결정 14-1).
+_WEEKDAYS = "월화수목금토일"
+
+
+class TableValueIn(BaseModel):
+    """표 줄 하나의 값. 줄은 확장이 준 ``key``로 가리킨다(결정 14-3)."""
+
+    key: str = PField(min_length=1, max_length=ext.MAX_REF)
+    cells: dict[_InputKey, _InputValue] = PField(default_factory=dict, max_length=ext.MAX_TABLE_COLUMNS)
+    removed: bool = False
+
+
+class TodayOut(BaseModel):
+    """서버 날짜. ``value``는 날짜 칸이 받는 ``yyyy-mm-dd``, ``label``은 단추 글자 ``오늘 M/D(요일)``."""
+
+    value: str
+    label: str
+
+
+def _today() -> TodayOut:
+    day = date.today()
+    return TodayOut(value=day.isoformat(), label=f"오늘 {day.month}/{day.day}({_WEEKDAYS[day.weekday()]})")
+
 
 class StepIn(BaseModel):
     """단계 요청. 환자는 번호로만 보낸다 — 본체가 등록부(또는 지목 기록)에서 다시 읽는다."""
@@ -403,6 +427,10 @@ class StepIn(BaseModel):
     session: str = PField(default="", max_length=64)
     intent: ext.Intent
     inputs: dict[_InputKey, _InputValue] = PField(default_factory=dict, max_length=ext.MAX_FIELDS)
+    #: 표 칸 이름 → 줄 값(결정 14-3).
+    tables: dict[_InputKey, Annotated[list[TableValueIn], PField(max_length=ext.MAX_TABLE_ROWS)]] = PField(
+        default_factory=dict, max_length=ext.MAX_FIELDS
+    )
     revision: int = PField(default=0, ge=0, le=2**31)
     field: _InputKey | None = None
     query: str | None = PField(default=None, max_length=ext.MAX_TITLE)
@@ -430,6 +458,8 @@ class StepOut(BaseModel):
     screen: ext.Screen | None
     prior: exthost.Prior | None = None
     subject: SubjectOut | None = None
+    #: 날짜 칸 「오늘」 단추가 쓰는 서버 날짜. 본체가 응답마다 싣는다(결정 14-1).
+    today: TodayOut
 
 
 _UNKNOWN = ext.Result(
@@ -528,6 +558,7 @@ async def step(ext_id: ExtId, action_id: ExtId, body: StepIn, request: Request) 
             revision=body.revision,
             screen=screen,
             subject=_subject(session) if session is not None else None,
+            today=_today(),
         )
 
     # ── 세션 정하기 ──
@@ -544,6 +575,7 @@ async def step(ext_id: ExtId, action_id: ExtId, body: StepIn, request: Request) 
                 screen=None,
                 prior=prior,
                 subject=SubjectOut(name=subject[0], chart_no=subject[1]) if subject else None,
+                today=_today(),
             )
         book.mark(key, None)
         session = exthost.Session(ext_id, action_id, context, key, subject)
@@ -562,6 +594,10 @@ async def step(ext_id: ExtId, action_id: ExtId, body: StepIn, request: Request) 
         state=session.state,
         field=body.field,
         query=body.query,
+        tables={
+            name: tuple(ext.TableValue(key=row.key, cells=dict(row.cells), removed=row.removed) for row in rows)
+            for name, rows in body.tables.items()
+        },
     )
 
     # ── 같은 세션의 앞 호출이 끝나기를 기다린다 ──
