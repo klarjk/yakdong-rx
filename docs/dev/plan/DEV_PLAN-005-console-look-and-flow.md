@@ -106,7 +106,7 @@ flowchart TD
 | 005-N11 | 구현 | 외부 | 005-N9 | — | — | 완료 | nodes/005-N11.md |
 | 005-N12 | 실행 | 메인 | 005-N9·005-N10 | — | — | 완료(판 0.18.0, 윈도우 빌드·인쇄 확인 통과) | nodes/005-N12.md |
 | 005-N13 | 실행 | 사용자 | 005-N11·005-N12·005-N16·005-N17 | — | — | 대기 | — |
-| 005-N15 | 구현 | 서브 | 005-N12 | — | frontend/src/features/prescription/PrescriptionPage.tsx·paper.css, frontend/src/features/ext/ListSlot.tsx, 관련 화면 시험·e2e, docs/dev/design/console-look/spec.md 3-6, docs/design/DESIGN-SPEC.md 좁은 창 항목 | 진행(위임처: 메인, 워크트리 없음) | — |
+| 005-N15 | 구현 | 서브 | 005-N12 | — | frontend/src/features/prescription/PrescriptionPage.tsx·paper.css, frontend/src/features/ext/ListSlot.tsx, 관련 화면 시험·e2e, docs/dev/design/console-look/spec.md 3-6, docs/design/DESIGN-SPEC.md 좁은 창 항목 | 완료 | nodes/005-N15.md |
 | 005-N16 | 실행 | 메인 | 005-N15 | — | pyproject.toml·uv.lock·src/yakdong_rx/__init__.py | 대기 | — |
 | 005-N17 | 구현 | 외부 | 005-N16 | — | — | 대기 | — |
 | 005-N14 | 구현 | 서브 | 005-N3·005-N4 | — | src/yakdong_rx/*(처방전 라우터·prescriptions·herbs·미리보기), tests/*, 생성 타입(커밋 안 함) | 완료 | nodes/005-N14.md |
@@ -120,7 +120,6 @@ flowchart TD
 
 **005-N9·005-N10 순서** (2026-11-24 무인 회차 판단) — 두 노드가 같은 2열 맨 아래 단추 줄([발행] 옆 확장 단추·인쇄 단추)과 PrescriptionPage.tsx를 고치므로 병렬로 돌리지 않고 005-N9 → 005-N10 순으로 돈다. 합류 노드는 두지 않는다.
 
-**005-N15** — 전제 17. 1650px 분기(2·3열 합치기, 좁은 창 목록 자리 접힘)를 걷고 1280×800부터 언제나 3열로 그린다. 지면 배율 식은 3열 기준 하나로 정리한다. 완료 기준: 화면 시험·e2e 통과, 맥 크롬 개발 실행(시험 자료 폴더)으로 1280×800·1512×900·1680×1050·1920×1080에서 3열 배치·지면 전체 보임·단추 줄 화면 안을 캡처로 확인. 사양서 3-6과 DESIGN-SPEC 좁은 창 항목을 같은 뜻으로 고쳐 쓴다.
 
 **005-N16** — 판 0.18.1(patch, CLAUDE.md 판 올림 순서). 태그 푸시·윈도우 빌드는 DECISIONS-005 #5로 승인됨. 005-N12 절차를 따른다.
 
@@ -134,6 +133,7 @@ flowchart TD
 - [ ] 공용 부품에 링크 모양 단추가 없다 — 「처방전으로」·「삭제한 처방」이 글자 단추 클래스를 직접 적는다. 공용 부품으로 올릴지 정한다 (005-N7 발견)
 - [ ] 밝은 면 위 어두운 글씨 색 이름이 없어 가져오기 샘플 표가 on-primary를 빌려 쓴다 (005-N7 발견)
 - [ ] 쓰임 0건이 된 공용 부품 PreviewNumber·OptionGroup·CycleButton·TagToggle·TagGroup·ManualBadge — 지울지 정한다 (005-N6 발견)
+- [ ] ADR-004 결정 16-3(좁은 창 — 1650px 미만 한 열 합치기·목록 접기)이 전제 17로 낡았다 — 개정 자리에 "언제나 3열, 접지 않음"으로 고쳐 적는다 (005-N15 발견)
 - [ ] frontend/public/brand-mark.png 쓰임 0건 — 지울지 정한다 (005-N5 발견)
 - [ ] 지면 굵은 글자 일부(「약재명」의 명, 「처 방」의 방, 이름 칸 마지막 글자)가 크로미엄에서 옅게 찍힌다 — 동봉 글꼴의 글자 빠짐·대체 여부를 확인한다. 윈도우 웹뷰에서도 같으면 인쇄물에도 나온다 (005-N8 발견, 대조 항목 9)
 

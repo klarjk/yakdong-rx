@@ -225,37 +225,18 @@ describe("확장이 있을 때", () => {
   });
 });
 
-describe("좁은 창의 목록 자리", () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      "matchMedia",
-      vi.fn((query: string) => ({
-        matches: false,
-        media: query,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
-    );
-  });
-
-  it("환자를 정하면 머리 한 줄로 접히고, 머리를 누르면 다시 펼친다", async () => {
+describe("목록 자리는 언제나 3열에 펼쳐져 있다", () => {
+  it("환자를 정해도 목록이 접히지 않고 접는 머리 단추가 없다", async () => {
     slotsReply = WITH_EXT;
     const user = userEvent.setup();
     await renderPage();
 
-    // 환자 미지정이면 펼쳐져 있고 접는 머리 단추가 없다
     const row = await screen.findByRole("button", { name: "딱지A, 줄A" });
-    expect(screen.queryByRole("button", { expanded: false })).toBeNull();
-
     await user.click(row);
 
-    const head = await screen.findByRole("button", { expanded: false });
-    expect(head).toHaveTextContent("목록A");
-    expect(screen.queryByRole("button", { name: "딱지A, 줄A" })).toBeNull();
-
-    await user.click(head);
-
-    expect(screen.getByRole("button", { expanded: true })).toHaveTextContent("목록A");
-    expect(screen.getByRole("button", { name: "딱지A, 줄A" })).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "목록A" });
+    expect(await screen.findByRole("button", { name: "딱지A, 줄A" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { expanded: false })).toBeNull();
+    expect(screen.queryByRole("button", { expanded: true })).toBeNull();
   });
 });

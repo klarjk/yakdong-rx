@@ -120,24 +120,6 @@ function stateText(view: ListView): { title: string; detail: string } | null {
   }
 }
 
-/** 2·3열을 나란히 두는 폭(사양서 3-6). 이보다 좁으면 한 열로 합친다. */
-const WIDE = "(min-width: 1650px)";
-
-function useWide(): boolean {
-  const [wide, setWide] = useState(() =>
-    typeof window.matchMedia === "function" ? window.matchMedia(WIDE).matches : true,
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const media = window.matchMedia(WIDE);
-    const onChange = () => setWide(media.matches);
-    media.addEventListener("change", onChange);
-    onChange();
-    return () => media.removeEventListener("change", onChange);
-  }, []);
-  return wide;
-}
-
 function Freshness({ view }: { view: ListView }) {
   const [dot, text] =
     view.state === "ok"
@@ -176,16 +158,14 @@ export type PanelNotice = { tone: NoticeTone; title: string; action?: ReactNode 
 /**
  * 목록 자리(결정 16-1). 머리 = 목록 이름 · 줄 수 · 갱신 시각/상태, 줄 = 첫 딱지 + 이름 한 줄. 남는 높이를 다 쓰고
  * 안에서 스크롤한다 — 줄은 ref로 그대로 남아 갱신 때 스크롤 위치가 지켜진다. 고를 수 없는 줄은 누를 수 없고 사유 딱지가
- * 붙는다(결정 14-4). 좁은 창에서 환자를 정하면 머리 한 줄로 접힌다(결정 16-3).
+ * 붙는다(결정 14-4). 처방전 화면은 언제나 3열이라 접지 않는다(계획서 005 전제 17).
  */
 export function ListPanel({
   title,
   view,
   notice,
   pendingRef,
-  hasPatient,
   disabled,
-  className = "",
   onPick,
 }: {
   title: string;
@@ -193,18 +173,10 @@ export function ListPanel({
   notice: PanelNotice | null;
   /** 판정 요청 중인 줄 — 그 줄만 막는다. */
   pendingRef: string | null;
-  /** 환자가 정해졌다 — 좁은 창이면 접는다. */
-  hasPatient: boolean;
   /** 저장·발행 등이 도는 중 — 줄을 고르지 못하게 한다. */
   disabled: boolean;
-  className?: string;
   onPick: (row: ExtRow) => void;
 }) {
-  const wide = useWide();
-  const [expanded, setExpanded] = useState(false);
-  useEffect(() => setExpanded(false), [hasPatient]);
-  const foldable = !wide && hasPatient;
-  const folded = foldable && !expanded;
   const text = stateText(view);
   const sections = groups(view.rows);
   const head = (
@@ -221,82 +193,67 @@ export function ListPanel({
   return (
     <section
       aria-labelledby="ext-list-title"
-      className={`flex flex-col rounded-field bg-surface px-5 py-4 ${folded ? "flex-none" : "min-h-0 flex-1"} ${className}`}
+      className="flex min-h-0 flex-1 flex-col rounded-field bg-surface px-5 py-4"
     >
-      {foldable ? (
-        <button
-          type="button"
-          aria-expanded={!folded}
-          onClick={() => setExpanded(!expanded)}
-          className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left text-ink"
-        >
-          {head}
-        </button>
-      ) : (
-        <div className="flex items-center gap-3">{head}</div>
-      )}
-      {folded ? null : (
-        <>
-          {notice ? (
-            <div className="mt-3">
-              <Notice tone={notice.tone} title={notice.title} action={notice.action} />
-            </div>
-          ) : null}
-          <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
-            {text ? (
-              <div className="flex flex-col gap-1 py-4">
-                <p className="m-0 text-body font-bold text-ink">{text.title}</p>
-                {text.detail ? <p className="m-0 text-small text-muted">{text.detail}</p> : null}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {sections.map((section) => (
-                  <div key={section.name} className="flex flex-col">
-                    {section.name ? (
-                      <p className="m-0 mb-1 text-caption">
-                        <span className="font-bold text-ink">{section.name}</span>{" "}
-                        <span className="text-muted">{section.rows.length}</span>
-                      </p>
-                    ) : null}
-                    {section.rows.map((row) => {
-                      const reason = row.disabled_reason ?? "";
-                      const badge = (row.badges ?? [])[0] ?? "";
-                      return (
-                        <button
-                          key={row.ref}
-                          type="button"
-                          disabled={reason !== "" || disabled || pendingRef === row.ref}
-                          onClick={() => onPick(row)}
-                          aria-label={[badge, row.title, reason].filter(Boolean).join(", ")}
-                          className={
-                            "flex min-h-12 items-center gap-3 border-0 border-b border-solid border-line bg-transparent px-2 text-left " +
-                            (reason
-                              ? "cursor-default text-faint"
-                              : "cursor-pointer text-ink hover:bg-surface-soft active:bg-surface-soft disabled:cursor-default disabled:opacity-45")
-                          }
-                        >
-                          {badge ? (
-                            <span className="flex h-6 shrink-0 items-center rounded-pill bg-bg px-2 text-caption text-muted">
-                              {badge}
-                            </span>
-                          ) : null}
-                          <span className="min-w-0 flex-1 truncate text-strong">{row.title}</span>
-                          {reason ? (
-                            <span className="flex h-6 shrink-0 items-center rounded-pill border border-solid border-warn px-2 text-caption text-warn">
-                              {reason}
-                            </span>
-                          ) : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-                {view.more ? <p className="m-0 text-small text-muted">더 있습니다.</p> : null}
-              </div>
-            )}
+      <div className="flex items-center gap-3">{head}</div>
+      {notice ? (
+        <div className="mt-3">
+          <Notice tone={notice.tone} title={notice.title} action={notice.action} />
+        </div>
+      ) : null}
+      <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
+        {text ? (
+          <div className="flex flex-col gap-1 py-4">
+            <p className="m-0 text-body font-bold text-ink">{text.title}</p>
+            {text.detail ? <p className="m-0 text-small text-muted">{text.detail}</p> : null}
           </div>
-        </>
-      )}
+        ) : (
+          <div className="flex flex-col gap-2">
+            {sections.map((section) => (
+              <div key={section.name} className="flex flex-col">
+                {section.name ? (
+                  <p className="m-0 mb-1 text-caption">
+                    <span className="font-bold text-ink">{section.name}</span>{" "}
+                    <span className="text-muted">{section.rows.length}</span>
+                  </p>
+                ) : null}
+                {section.rows.map((row) => {
+                  const reason = row.disabled_reason ?? "";
+                  const badge = (row.badges ?? [])[0] ?? "";
+                  return (
+                    <button
+                      key={row.ref}
+                      type="button"
+                      disabled={reason !== "" || disabled || pendingRef === row.ref}
+                      onClick={() => onPick(row)}
+                      aria-label={[badge, row.title, reason].filter(Boolean).join(", ")}
+                      className={
+                        "flex min-h-12 items-center gap-3 border-0 border-b border-solid border-line bg-transparent px-2 text-left " +
+                        (reason
+                          ? "cursor-default text-faint"
+                          : "cursor-pointer text-ink hover:bg-surface-soft active:bg-surface-soft disabled:cursor-default disabled:opacity-45")
+                      }
+                    >
+                      {badge ? (
+                        <span className="flex h-6 shrink-0 items-center rounded-pill bg-bg px-2 text-caption text-muted">
+                          {badge}
+                        </span>
+                      ) : null}
+                      <span className="min-w-0 flex-1 truncate text-strong">{row.title}</span>
+                      {reason ? (
+                        <span className="flex h-6 shrink-0 items-center rounded-pill border border-solid border-warn px-2 text-caption text-warn">
+                          {reason}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+            {view.more ? <p className="m-0 text-small text-muted">더 있습니다.</p> : null}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

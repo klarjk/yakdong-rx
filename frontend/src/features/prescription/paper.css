@@ -4,11 +4,15 @@
  * 맨 끝의 `@media print`가 앱 안 인쇄(005-N10, 사양서 7절)다 — 지면만 A4 한 장에 찍는다. 값의 근거는 nodes/005-N2.md.
  */
 .rx-main {
-  /* 2·3열이 남는 높이·폭을 재는 기준. 지면 배율이 이 상자의 크기를 따른다. */
+  /*
+   * 2·3열이 남는 높이·폭을 재는 기준. 지면 배율이 이 상자의 크기를 따른다.
+   * 언제나 3열이다(계획서 전제 17) — 좁은 창은 배치를 바꾸지 않고 2열 폭·3열 최소 폭과 지면 배율을 줄인다.
+   * 두 폭은 이 상자 안의 열이 쓸 때 풀리므로 cqw가 이 상자의 폭을 가리킨다.
+   */
   container-type: size;
   --rx-gap: 12px;
-  --rx-mid: 480px;
-  --rx-right: 448px;
+  --rx-mid: clamp(360px, 26cqw, 480px);
+  --rx-right: clamp(300px, 23cqw, 448px);
 
   --border-hair: 1px dotted #000;
   --border-thin: 1px solid #000;
@@ -44,17 +48,10 @@
 
   /*
    * 지면 배율 — 높이와 남는 폭 중 작은 쪽(사양서 3-6). 길이 ÷ 길이를 단위 없는 수로 얻으려고 tan(atan2())를 쓴다.
-   * 폭 1650px 미만에서는 2·3열이 한 열로 합쳐지므로 남는 폭의 식이 다르다.
+   * 남는 폭 = 상자 폭 − 열 사이 둘 − 2열 폭 − 3열 최소 폭. 하한을 두지 않는다 — 지면이 언제나 다 보이는 쪽을 고른다.
    */
-  --pf-scale-w: tan(atan2(calc(100cqw - var(--rx-gap) - var(--rx-mid)), var(--table-w)));
-  --pf-scale: max(0.72, min(tan(atan2(100cqh, var(--paper-content-h))), var(--pf-scale-w)));
-}
-@media (min-width: 1650px) {
-  .rx-main {
-    --pf-scale-w: tan(
-      atan2(calc(100cqw - 2 * var(--rx-gap) - var(--rx-mid) - var(--rx-right)), var(--table-w))
-    );
-  }
+  --pf-scale-w: tan(atan2(calc(100cqw - 2 * var(--rx-gap) - var(--rx-mid) - var(--rx-right)), var(--table-w)));
+  --pf-scale: min(tan(atan2(100cqh, var(--paper-content-h))), var(--pf-scale-w));
 }
 
 .rx-paper-col {

@@ -1,7 +1,7 @@
 // 처방전 화면(`#/prescription`) — 진입 파일. 파일 이름·기본 내보내기를 바꾸지 않는다.
 //
 // console-look 사양서 3절의 3열 배치: ① 지면(엑셀 서식 그대로) ② 서식 찾기·과거 처방·결과 자리·단추 ③ 환자 카드·목록 자리.
-// 폭 1650px 미만이면 2·3열을 한 열로 합친다(3-6). 화면은 계산하지 않는다 — 숫자는 사람이 친 문자열이거나
+// 창 폭과 무관하게 언제나 3열이다(3-6). 화면은 계산하지 않는다 — 숫자는 사람이 친 문자열이거나
 // 서버가 준 문자열이다(ADR-002 3). 저장·발행·지우기는 서버 응답이 오기 전에 결과를 보이지 않는다(3-7).
 //
 // - 저장·발행·삭제·서식 저장의 확인과 결과는 대화상자가 아니라 단추 **위** 결과 자리에 줄글로 낸다. 단추는 열 맨 아래에
@@ -680,18 +680,18 @@ function Editor({ options }: { options: Options }) {
           />
         </div>
 
-        {/* 2·3열 — 폭 1650px 미만에서는 한 열로 합친다: 환자 카드 → 목록 자리 → 서식 찾기 → 과거 처방 → 결과 자리 → 단추 */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 min-[1650px]:flex-row">
+        {/* 2·3열 — 창 폭과 무관하게 나란히 둔다. 2열 폭·3열 최소 폭은 paper.css의 --rx-mid·--rx-right */}
+        <div className="flex min-h-0 min-w-0 flex-1 gap-3">
           {/* 2열 */}
-          <div className="contents min-[1650px]:flex min-[1650px]:min-h-0 min-[1650px]:w-120 min-[1650px]:flex-none min-[1650px]:flex-col min-[1650px]:gap-2">
-            <div className="order-3 flex-none">
+          <div className="flex min-h-0 w-(--rx-mid) flex-none flex-col gap-2">
+            <div className="flex-none">
               <FormulaPanel
                 draft={draft}
                 onApply={(formula, memo) => dispatch({ type: "apply", formula, memo })}
                 onResult={setResult}
               />
             </div>
-            <div className="order-4 flex min-h-0 flex-1 flex-col">
+            <div className="flex min-h-0 flex-1 flex-col">
               <HistoryPanel
                 hasPatient={!noPatient}
                 list={historyList}
@@ -704,7 +704,7 @@ function Editor({ options }: { options: Options }) {
             {/* 결과 자리 — 평소에는 자리를 차지하지 않고, 나타나면 그만큼 과거 처방 목록이 줄어든다 */}
             <div
               data-testid="result-area"
-              className="order-5 flex max-h-[45%] flex-none flex-col gap-2 overflow-y-auto empty:hidden"
+              className="flex max-h-[45%] flex-none flex-col gap-2 overflow-y-auto empty:hidden"
             >
               {state.deleted ? (
                 <Notice tone="info" title="지운 처방입니다. 「삭제한 처방」에서 되살린 뒤 고칠 수 있습니다." />
@@ -733,7 +733,7 @@ function Editor({ options }: { options: Options }) {
               ) : null}
             </div>
             {/* 단추 — 열 맨 아래. 첫 줄 [저장][인쇄], 둘째 줄 [발행](처방이 필요한 확장 단추는 그 옆, 005-N9) */}
-            <div className="order-6 flex flex-none flex-col gap-2.5">
+            <div className="flex flex-none flex-col gap-2.5">
               <div className="flex gap-2.5">
                 <Button
                   variant="primary"
@@ -762,8 +762,8 @@ function Editor({ options }: { options: Options }) {
           </div>
 
           {/* 3열 */}
-          <div className="contents min-[1650px]:flex min-[1650px]:min-h-0 min-[1650px]:min-w-0 min-[1650px]:flex-1 min-[1650px]:flex-col min-[1650px]:gap-3">
-            <div className="order-1 flex-none">
+          <div className="flex min-h-0 min-w-(--rx-right) flex-1 flex-col gap-3">
+            <div className="flex-none">
               <PatientCard
                 patient={state.patient}
                 pending={state.pending}
@@ -781,20 +781,18 @@ function Editor({ options }: { options: Options }) {
                 endActions={<ExtActions needs="none" onBlocked={blockedExt} />}
               />
             </div>
-            {/* 목록 자리 — 목록 확장이 없으면 장식만 그린다(좁은 창에서는 자리를 내준다) */}
+            {/* 목록 자리 — 목록 확장이 없으면 장식만 그린다 */}
             {listSlot ? (
               <ListPanel
-                className="order-2"
                 title={listSlot.title}
                 view={listView}
                 notice={listNotice}
                 pendingRef={pickingRef}
-                hasPatient={!noPatient}
                 disabled={busy !== null}
                 onPick={(row) => guard(() => void pickRow(row))}
               />
             ) : (
-              <div className="order-2 hidden min-h-0 flex-1 flex-col min-[1650px]:flex">
+              <div className="flex min-h-0 flex-1 flex-col">
                 {/* 빈 자리 장식 — 요소 하나의 배경. 글자·단추 모양이 없고 포인터를 받지 않는다. */}
                 <div
                   aria-hidden="true"
