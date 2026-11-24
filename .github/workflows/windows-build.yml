@@ -176,4 +176,4 @@ jobs:
           name: yakdong-rx-installed-check
           path: ${{ runner.temp }}/installed-check
           if-no-files-found: error
-          retention-days: 7 # 공개 저장소의 결과물은 누구나 받는다 — 확인용이라 오래 둘 까닭이 없다
+          retention-days: 7 # 공개되면 결과물은 누구나 받는다 — 확인용이라 오래 둘 까닭이 없다
