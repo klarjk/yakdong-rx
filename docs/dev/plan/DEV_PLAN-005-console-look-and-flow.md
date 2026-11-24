@@ -87,7 +87,7 @@ flowchart TD
 | ID | 종류 | 주체 | 선행 | 조건 | 담당 파일 | 상태 | 산출 |
 |----|------|------|------|------|----------|------|------|
 | 005-N1 | 조사 | 서브 | — | — | — | 완료 | nodes/005-N1.md · docs/dev/research/console-parity.md |
-| 005-N2 | 연구 | 서브 | — | — | — | 진행(서브에이전트) | — |
+| 005-N2 | 연구 | 서브 | — | — | — | 완료(결론: 작다 → 005-N10 조건 충족) | nodes/005-N2.md |
 | 005-N3 | 디자인 | 메인 | 005-N1 | — | — | 완료 | docs/dev/design/console-look/spec.md · nodes/005-N3.md |
 | 005-N4 | 설계 | 메인 | 005-N1 | — | — | 완료 | docs/adr/ADR-004-extension-frame-mcp-mac.md(개정 회차 2) · nodes/005-N4.md |
 | 005-N5 | 구현 | 서브 | 005-N3 | — | frontend/src/styles/*, frontend/src/components/ui/*, frontend/src/app/Nav.tsx, frontend/public/(글꼴·licenses), docs/design/DESIGN-SPEC.md 1절 | 진행(tmux dev-yakdong-rx-005n5 · /Users/klar/Projects/yakdong-rx-nodes/005-n5) | node/005-n5 |
@@ -95,7 +95,7 @@ flowchart TD
 | 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 대기 | — |
 | 005-N8 | 실행 | 메인 | 005-N6·005-N7 | — | — | 대기 | — |
 | 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | src/yakdong_rx/extension.py·확장 중개 라우트, frontend/src/features/ext/*, frontend/src/app/*, 흉내 확장 시험 | 대기 | — |
-| 005-N10 | 구현 | 서브 | 005-N2·005-N8 | 인쇄 작업이 작다 | frontend/src/features/prescription/*(인쇄 단추·인쇄 전용 CSS), 발행 뒤 열기 경로 | 대기 | — |
+| 005-N10 | 구현 | 서브 | 005-N2·005-N8 | 인쇄 작업이 작다 | frontend/src/features/prescription/*(인쇄 단추·인쇄 전용 CSS), 발행 뒤 열기 경로, frontend/installed/*(설치본 확인 여정에 인쇄 확인) | 대기 | — |
 | 005-N11 | 구현 | 외부 | 005-N9 | — | — | 대기 | — |
 | 005-N12 | 실행 | 메인 | 005-N9·005-N10 | — | — | 대기 | — |
 | 005-N13 | 실행 | 사용자 | 005-N11·005-N12 | — | — | 대기 | — |
@@ -107,11 +107,6 @@ flowchart TD
 - 005-N10이 건너뜀이면 005-N12의 선행에서 빠진 것으로 본다
 
 ## 대기 노드 실행 지시
-
-**005-N2** — pywebview 창에서 인쇄가 되는지 잰다: 윈도우 WebView2의 `window.print()`와 인쇄 미리보기, 맥 WKWebView의 같은
-경로, 서식 지면의 선 굵기·한 장 맞춤. 원본 콘솔은 화면 브라우저 엔진에 따라 선 굵기가 갈려 크로미움 고정으로 바꾼 전례가
-있다(원본 `printing.py`). 윈도우 실측은 이 기계에서 못 하므로 공식 문서 조사 + 윈도우 빌드 산출물로 확인할 방법을 함께
-낸다. 결론은 "작다(창 안 인쇄로 끝남) / 크다(별도 인쇄 경로 필요)" 하나와 근거.
 
 **005-N14** — 계약은 ADR-004 결정 17(17-6 시험 포함)이 정본이다. 005-N1이 "서버 칸이 필요하다"고 적은 항목(console-parity.md P9·P10·P18·P24·P28·P31) 가운데 005-N3·005-N4가 "맞춤"으로 처분한 것만 만든다: 과거 처방을 복사한 새 초안을 내는 길, 미발행 표시, 처방일·금액의 정리 문자열, 얹은 뒤 낯선 약재 안내, 환자 카드의 이력 건수·최근 날짜. 화면이 계산·정규화하지 않는다는 규칙대로 전부 서버가 문자열로 낸다. 005-N5와 파일이 겹치지 않으면(서버·생성 타입만) 005-N5와 함께 돌 수 있다.
 
@@ -127,7 +122,11 @@ flowchart TD
 
 **005-N9** — 구현 범위는 ADR-004 결정 14·15·16과 19-4 구속 대상이다. 착수 전에 P1(날짜를 바꿔도 갱신되지 않음)을 재현해 원인을 확정한다. 코드상 끊긴 곳이 없어 원인은 미확인이고, 본체 날짜 칸(글자 칸 + 달력 단추)이 유력하다. 재현 절차는 비공개 확장 저장소 `docs/research/console-parity-ext.md`에 있다. 원인이 본체면 이 노드가 고치고 005-N11에는 그 항목을 넘기지 않는다.
 
+**005-N10** — 구현 요령(인쇄 CSS 값, 296mm 한 장 맞춤, 맥은 `afterprint`에 후속 작업, 미리보기 갱신 중 인쇄 막기, 글꼴 적재 뒤 인쇄)은 nodes/005-N2.md가 정본이다.
+
 **005-N11** — 비공개 확장 저장소의 계획서로 넘긴다. 이 계획서에는 완료만 적는다.
+
+**005-N13** — 확인 항목에 "윈도우·맥 각각 실제 프린터로 한 장 — 1쪽·선·글자 자리 대조"를 넣는다(005-N2 제안).
 
 **005-N12** — 판 올림 절차는 CLAUDE.md 「명령」을 따른다. 태그를 원격(지금 비공개)에 푸시하는 것은 사전 승인됐다(DECISIONS-005 #2) — 앞 노드가 모두 통과했으면 무인으로 푸시한다.
 
