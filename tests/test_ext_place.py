@@ -424,7 +424,7 @@ def test_placement_after_swallowed_folder_list_failure_is_refused(make_client, d
 
 
 def test_file_with_same_name_blocks_subfolder_creation(make_client, db_path, store, opened):
-    (store / "0001 홍길동").write_text("파일")
+    (store / "0001 홍길동").write_text("파일", encoding="utf-8")
     client, rid = _setup(make_client, db_path, store, _fixed())
 
     res = _export(client, rid)
