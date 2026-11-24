@@ -87,7 +87,7 @@ flowchart TD
 | 005-N1 | 조사 | 서브 | — | — | — | 완료 | nodes/005-N1.md · docs/dev/research/console-parity.md |
 | 005-N2 | 연구 | 서브 | — | — | — | 대기 | — |
 | 005-N3 | 디자인 | 메인 | 005-N1 | — | — | 완료 | docs/dev/design/console-look/spec.md · nodes/005-N3.md |
-| 005-N4 | 설계 | 메인 | 005-N1 | — | — | 대기 | — |
+| 005-N4 | 설계 | 메인(위임처: 메인) | 005-N1 | — | — | 진행 | — |
 | 005-N5 | 구현 | 서브 | 005-N3 | — | — | 대기 | — |
 | 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*, frontend/src/features/formula/* | 대기 | — |
 | 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/* | 대기 | — |
