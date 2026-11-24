@@ -87,10 +87,10 @@ flowchart TD
 | ID | 종류 | 주체 | 선행 | 조건 | 담당 파일 | 상태 | 산출 |
 |----|------|------|------|------|----------|------|------|
 | 005-N1 | 조사 | 서브 | — | — | — | 완료 | nodes/005-N1.md · docs/dev/research/console-parity.md |
-| 005-N2 | 연구 | 서브 | — | — | — | 대기 | — |
+| 005-N2 | 연구 | 서브 | — | — | — | 진행(서브에이전트) | — |
 | 005-N3 | 디자인 | 메인 | 005-N1 | — | — | 완료 | docs/dev/design/console-look/spec.md · nodes/005-N3.md |
 | 005-N4 | 설계 | 메인 | 005-N1 | — | — | 완료 | docs/adr/ADR-004-extension-frame-mcp-mac.md(개정 회차 2) · nodes/005-N4.md |
-| 005-N5 | 구현 | 서브 | 005-N3 | — | frontend/src/styles/*, frontend/src/components/ui/*, frontend/src/app/Nav.tsx, frontend/public/(글꼴·licenses), docs/design/DESIGN-SPEC.md 1절 | 대기 | — |
+| 005-N5 | 구현 | 서브 | 005-N3 | — | frontend/src/styles/*, frontend/src/components/ui/*, frontend/src/app/Nav.tsx, frontend/public/(글꼴·licenses), docs/design/DESIGN-SPEC.md 1절 | 진행(tmux dev-yakdong-rx-005n5 · /Users/klar/Projects/yakdong-rx-nodes/005-n5) | node/005-n5 |
 | 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*(DeletedPage.tsx 제외), frontend/src/features/formula/*, docs/design/DESIGN-SPEC.md 3-1 | 대기 | — |
 | 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 대기 | — |
 | 005-N8 | 실행 | 메인 | 005-N6·005-N7 | — | — | 대기 | — |
@@ -99,7 +99,7 @@ flowchart TD
 | 005-N11 | 구현 | 외부 | 005-N9 | — | — | 대기 | — |
 | 005-N12 | 실행 | 메인 | 005-N9·005-N10 | — | — | 대기 | — |
 | 005-N13 | 실행 | 사용자 | 005-N11·005-N12 | — | — | 대기 | — |
-| 005-N14 | 구현 | 서브 | 005-N3·005-N4 | — | src/yakdong_rx/*(처방전 라우터·prescriptions·herbs·미리보기), tests/*, 생성 타입(커밋 안 함) | 대기 | — |
+| 005-N14 | 구현 | 서브 | 005-N3·005-N4 | — | src/yakdong_rx/*(처방전 라우터·prescriptions·herbs·미리보기), tests/*, 생성 타입(커밋 안 함) | 진행(tmux dev-yakdong-rx-005n14 · /Users/klar/Projects/yakdong-rx-nodes/005-n14) | node/005-n14 |
 
 - 사양서: docs/dev/design/console-look/spec.md — 005-N5(2·3-1·5절)·005-N6(3·4·6절)·005-N7(5절)·005-N9(3-4·3-5·4절의 확장 대화상자)·005-N10(7절)·005-N14(4절의 서버 칸)
 - 상태: 대기 / 진행 / 완료 / 실패 / 건너뜀
