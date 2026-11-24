@@ -26,13 +26,14 @@ type Step =
 
 /**
  * 미리 채워 여는 길. 확장 목록에서 온 `ambiguous`는 번호를 채워 찾기부터, `mismatch`는 불일치 단계로 연다.
- * 환자 카드 찾기에서 온 `choose`는 후보 단계로, `none`은 못 찾았다는 안내와 함께 연다.
+ * 환자 카드 찾기에서 온 `choose`는 후보 단계로, `none`은 못 찾았다는 안내와 함께 연다. `none`의 `term`은 카드에 친
+ * 검색어다 — 숫자만이면 차트번호 칸에, 아니면 이름 칸에 채워 다시 치지 않게 한다(고쳐 넣지 않고 그대로 옮긴다).
  */
 export type PatientPreset =
   | { kind: "ambiguous"; chartNo: string; registered: PatientRef | null }
   | { kind: "mismatch"; waitingName: string; registered: PatientRef }
   | { kind: "choose"; patients: PatientRef[]; more: boolean }
-  | { kind: "none" };
+  | { kind: "none"; term: string };
 
 export const NOT_FOUND = "찾지 못했습니다. 새 환자면 차트번호와 이름을 넣어 주세요.";
 
@@ -82,7 +83,9 @@ export function PatientDialog({
       setChartNo("");
       setStep({ kind: "choose", patients: preset.patients, more: preset.more });
     } else if (preset.kind === "none") {
-      setChartNo("");
+      const chartLike = /^\d+$/.test(preset.term);
+      setChartNo(chartLike ? preset.term : "");
+      setName(chartLike ? "" : preset.term);
       setStep({ kind: "ask" });
       setMessage(NOT_FOUND);
     } else {

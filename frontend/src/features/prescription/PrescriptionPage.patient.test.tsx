@@ -66,7 +66,7 @@ beforeEach(() => {
       return json({ list: null, actions: [], status: [], formula_source: null, place: null });
     }
     if (path === "/api/prescription/options") {
-      return json({ new_draft: NEW_DRAFT, kinds: [], caution_items: [], reference_items: [], liquid2_enabled: true });
+      return json({ new_draft: NEW_DRAFT, kinds: [], caution_items: [], reference_items: [], liquid2_enabled: true, payment_print: true, mono_print: false });
     }
     if (path === "/api/prescription/preview") {
       return json({
@@ -192,6 +192,16 @@ describe("환자 카드 — 찾기", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("찾지 못했습니다. 새 환자면 차트번호와 이름을 넣어 주세요.")).toBeInTheDocument();
     expect(screen.getByText("환자 미지정")).toBeInTheDocument();
+  });
+
+  it("못 찾은 이름은 대화상자 이름 칸으로, 못 찾은 번호는 차트번호 칸으로 옮겨 간다", async () => {
+    await renderPage();
+
+    await find("없는사람");
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText("이름")).toHaveValue("없는사람");
+    expect(within(dialog).getByLabelText("차트번호")).toHaveValue("");
   });
 
   it("한 명이어도 더 있다고 하면 자동 확정하지 않고 대화상자를 연다", async () => {

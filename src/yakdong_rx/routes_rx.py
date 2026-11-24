@@ -152,13 +152,16 @@ class TagOption(BaseModel):
 
 class Options(BaseModel):
     """처방전 화면이 처음 읽는 것 — 새 처방의 처음 상태 · 이름이 있는 약종 · 태그 12개 문구 ·
-    총물량 둘째 식 사용 여부(끄면 화면이 둘째 줄을 숨긴다)."""
+    총물량 둘째 식 사용 여부(끄면 화면이 둘째 줄을 숨긴다) · 앱 안 인쇄가 발행과 같이 따르는 결제 정보
+    인쇄·흑백 인쇄 설정."""
 
     new_draft: DraftOut
     kinds: list[KindOption]
     caution_items: list[TagOption]
     reference_items: list[TagOption]
     liquid2_enabled: bool
+    payment_print: bool
+    mono_print: bool
 
 
 class TidyOut(BaseModel):
@@ -393,6 +396,8 @@ def options(snapshot: SettingsSnapshot) -> Options:
         caution_items=[TagOption(key=k, label=v) for k, v in sheetmap.CAUTION_ITEMS],
         reference_items=[TagOption(key=k, label=v) for k, v in sheetmap.REFERENCE_ITEMS],
         liquid2_enabled=snapshot.liquid2_enabled,
+        payment_print=snapshot.payment_print,
+        mono_print=snapshot.mono_print,
     )
 
 

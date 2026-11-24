@@ -73,6 +73,8 @@ function props(over: Partial<Props> = {}): Props {
     cautionItems: [],
     referenceItems: [],
     liquid2Enabled: true,
+    paymentPrint: true,
+    monoPrint: false,
     switching: false,
     hint: null,
     unexported: false,
@@ -165,6 +167,51 @@ describe("약종 고르기", () => {
     expect(screen.getByLabelText("첩수")).toHaveValue("15");
     expect(screen.getByLabelText("용량 cc")).toHaveValue("90");
     expect(screen.getByLabelText("포수")).toHaveValue("4");
+  });
+
+  it("지운 약종으로 저장된 처방은 빈 선택이 아니라 지운 약종으로 보이고 고르지 않음으로 비울 수 있다", async () => {
+    const user = userEvent.setup();
+    renderHost({ ...DRAFT, medicine_kind_slot: 3 });
+    const select = screen.getByLabelText("약종") as HTMLSelectElement;
+
+    expect(select).toHaveValue("3");
+    expect(select.selectedOptions[0]).toHaveTextContent("지운 약종");
+    expect(select.selectedOptions[0]).toBeDisabled();
+
+    await user.selectOptions(select, "고르지 않음");
+
+    expect(select).toHaveValue("");
+    expect(within(select).queryByText(/지운 약종/)).toBeNull();
+  });
+});
+
+describe("앱 안 인쇄 설정", () => {
+  const PAID = { ...DRAFT, payment_date: "2026-10-04", payment_method: "card" as const };
+
+  it("결제 정보 인쇄를 끄면 종이용 결제일은 빈 틀이고 결제수단은 고르지 않은 모양이다", () => {
+    const { container } = renderPaper({ draft: PAID, paymentPrint: false });
+    const sheet = container.querySelector(".pf-sheet")!;
+
+    expect(sheet).toHaveAttribute("data-print-payment", "off");
+    // 화면에는 고른 값이 그대로 보인다 — 인쇄에서만 빈 틀로 바뀐다(paper.css @media print).
+    expect(container.querySelector(".pf-paydate-text")).toHaveTextContent("10월 4일");
+    expect(container.querySelector(".pf-paydate-blank")).toHaveTextContent(/^월\s+일$/);
+  });
+
+  it("결제 정보 인쇄가 켜져 있으면 종이용 빈 틀을 두지 않는다", () => {
+    const { container } = renderPaper({ draft: PAID, paymentPrint: true });
+
+    expect(container.querySelector(".pf-sheet")).not.toHaveAttribute("data-print-payment");
+    expect(container.querySelector(".pf-paydate-blank")).toBeNull();
+  });
+
+  it("흑백 인쇄를 켜면 지면에 흑백 표시가 붙고 끄면 없다", () => {
+    const on = renderPaper({ monoPrint: true });
+    expect(on.container.querySelector(".pf-sheet")).toHaveAttribute("data-print-mono");
+    on.unmount();
+
+    const off = renderPaper({ monoPrint: false });
+    expect(off.container.querySelector(".pf-sheet")).not.toHaveAttribute("data-print-mono");
   });
 });
 

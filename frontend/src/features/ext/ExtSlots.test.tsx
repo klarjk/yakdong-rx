@@ -84,6 +84,8 @@ beforeEach(() => {
         caution_items: [],
         reference_items: [],
         liquid2_enabled: true,
+        payment_print: true,
+        mono_print: false,
       });
     }
     if (path === "/api/prescription/preview") {

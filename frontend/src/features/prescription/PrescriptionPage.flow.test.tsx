@@ -79,7 +79,7 @@ beforeEach(() => {
     "GET /api/common/boot": () => json({ notices: [] }),
     "GET /api/ext/slots": () => json(EMPTY_SLOTS),
     "GET /api/prescription/options": () =>
-      json({ new_draft: NEW_DRAFT, kinds: [], caution_items: [], reference_items: [], liquid2_enabled: true }),
+      json({ new_draft: NEW_DRAFT, kinds: [], caution_items: [], reference_items: [], liquid2_enabled: true, payment_print: true, mono_print: false }),
     "POST /api/prescription/preview": () =>
       json({
         grams: [],

@@ -107,3 +107,28 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
   await expect(page.getByText("되살렸습니다")).toBeVisible();
   await expect(page.getByText("지운 처방이 없습니다.")).toBeVisible();
 });
+
+test("앱 안 인쇄가 결제 정보 인쇄·흑백 인쇄 설정을 발행과 같이 따른다", async ({ page }) => {
+  // 설정 두 값만 바꿔 준다 — 결제 정보 인쇄 끔, 흑백 인쇄 켬(설정 저장 경로는 pytest가 덮는다)
+  await page.route("**/api/prescription/options", async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, payment_print: false, mono_print: true } });
+  });
+  await installLateBridge(page);
+  await page.goto("/");
+
+  await page.getByLabel("결제일").fill("2026-10-04");
+  await page.locator(".pf-tag").first().click();
+  const picked = page.locator(".pf-tag input:checked + span").first();
+  // 화면은 그대로다 — 고른 날짜가 보이고 고른 항목은 빨강이다
+  await expect(page.locator(".pf-paydate-text")).toHaveText(/10월\s+4일/);
+  await expect(picked).toHaveCSS("color", "rgb(255, 0, 0)");
+
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".pf-paydate-text")).toBeHidden();
+  await expect(page.locator(".pf-paydate-blank")).toBeVisible();
+  await expect(picked).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(picked).toHaveCSS("text-decoration-line", "underline");
+  await page.emulateMedia({ media: "screen" });
+});

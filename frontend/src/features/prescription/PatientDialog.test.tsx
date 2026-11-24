@@ -144,10 +144,22 @@ describe("환자 찾기 대화상자", () => {
 
   it("못 찾았다는 뜻으로 열면 안내가 보이고 새 등록 단계가 아니다", async () => {
     const { NOT_FOUND } = await import("./PatientDialog");
-    await renderPreset({ kind: "none" });
+    await renderPreset({ kind: "none", term: "" });
 
     expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "새로 등록" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "찾기" })).toBeInTheDocument();
+  });
+
+  it("못 찾은 검색어가 숫자면 차트번호 칸에, 아니면 이름 칸에 채워 연다", async () => {
+    await renderPreset({ kind: "none", term: "0009" });
+    expect(await screen.findByLabelText("차트번호")).toHaveValue("0009");
+    expect(screen.getByLabelText("이름")).toHaveValue("");
+  });
+
+  it("못 찾은 검색어가 이름이면 이름 칸에 채워 연다", async () => {
+    await renderPreset({ kind: "none", term: "홍길순" });
+    expect(await screen.findByLabelText("이름")).toHaveValue("홍길순");
+    expect(screen.getByLabelText("차트번호")).toHaveValue("");
   });
 });

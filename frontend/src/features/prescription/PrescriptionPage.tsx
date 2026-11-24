@@ -575,7 +575,7 @@ function Editor({ options }: { options: Options }) {
       } else {
         setPreset(
           data.patients.length === 0
-            ? { kind: "none" }
+            ? { kind: "none", term }
             : { kind: "choose", patients: data.patients.map((row) => row.patient), more: data.more },
         );
         setPatientOpen(true);
@@ -671,6 +671,8 @@ function Editor({ options }: { options: Options }) {
             cautionItems={options.caution_items}
             referenceItems={options.reference_items}
             liquid2Enabled={options.liquid2_enabled}
+            paymentPrint={options.payment_print}
+            monoPrint={options.mono_print}
             switching={switching}
             hint={liquidNotice}
             unexported={state.prescriptionId !== null && state.unexported && !state.deleted}

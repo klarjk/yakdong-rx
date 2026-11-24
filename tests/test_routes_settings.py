@@ -141,6 +141,20 @@ def test_options_follow_liquid2_enabled_setting(client):
     assert after["liquid2_enabled"] is False
 
 
+def test_options_follow_print_settings(client):
+    # Arrange — 앱 안 인쇄도 발행과 같은 두 설정을 따른다(결제 정보 인쇄·흑백 인쇄)
+    before = get(client, "/api/prescription/options").json()
+
+    # Act
+    response = put(client, put_body(client, payment_print=not before["payment_print"], mono_print=not before["mono_print"]))
+    after = get(client, "/api/prescription/options").json()
+
+    # Assert
+    assert response.status_code == 200, response.text
+    assert after["payment_print"] is (not before["payment_print"])
+    assert after["mono_print"] is (not before["mono_print"])
+
+
 def test_payment_print_false_persists(client):
     # Arrange
     assert get(client, "/api/settings").json()["payment_print"] is True

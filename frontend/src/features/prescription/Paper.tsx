@@ -227,6 +227,8 @@ export function Paper({
   cautionItems,
   referenceItems,
   liquid2Enabled,
+  paymentPrint,
+  monoPrint,
   switching,
   hint,
   unexported,
@@ -246,6 +248,10 @@ export function Paper({
   referenceItems: ReadonlyArray<TagOption>;
   /** 설정의 둘째 식 사용. 끄면 둘째 총물량 칸을 값·단위째 비운다(값은 편집 상태에 그대로 둔다). */
   liquid2Enabled: boolean;
+  /** 설정의 결제 정보 인쇄. 끄면 앱 안 인쇄에서 결제일·결제수단이 서식의 빈 틀로 나간다(발행과 같다). 화면은 그대로다. */
+  paymentPrint: boolean;
+  /** 설정의 흑백 인쇄. 켜면 앱 안 인쇄에서 고른 복용주의·참고가 빨강 대신 검정 밑줄로 나간다(발행과 같다). */
+  monoPrint: boolean;
   /** 자동 → 직접 입력 전환이 도는 중. */
   switching: boolean;
   /** 지면 아래 안내 줄(직접 입력으로 바꿨는데 빈 칸이 된 사유 등). */
@@ -326,7 +332,12 @@ export function Paper({
 
   return (
     <form className="pf-form" aria-label="처방전 지면" onSubmit={(event) => event.preventDefault()} onKeyDown={onPaperKeyDown}>
-      <div className="pf-sheet" data-pending={previewPending || undefined}>
+      <div
+        className="pf-sheet"
+        data-pending={previewPending || undefined}
+        data-print-payment={paymentPrint ? undefined : "off"}
+        data-print-mono={monoPrint || undefined}
+      >
         {/* 종이 머리 제목 — 인쇄에서만 보인다(시안 `.pf-title`) */}
         <div className="pf-title" aria-hidden="true">
           처방전
@@ -544,9 +555,15 @@ export function Paper({
           </div>
           <label className="pf-label pf-label-lg pf-align-right pf-paydate" style={at("35 / 2 / 36 / 4")}>
             {/* 날짜 칸의 값(yyyy-mm-dd)에서 월·일 글자만 잘라 보인다. 종이의 표기는 발행이 만든다 */}
-            <span aria-hidden="true">
+            <span aria-hidden="true" className="pf-paydate-text">
               {payDate ? `${payDate.slice(5, 7).replace(/^0/, "")}월  ${payDate.slice(8, 10).replace(/^0/, "")}일` : "월        일"}
             </span>
+            {/* 결제 정보 인쇄를 끈 동안 종이에 나갈 서식의 빈 틀 — 화면에서는 숨고 인쇄에서 위 글자와 자리를 바꾼다 */}
+            {paymentPrint ? null : (
+              <span aria-hidden="true" className="pf-paydate-blank">
+                {"월        일"}
+              </span>
+            )}
             <input
               type="date"
               aria-label="결제일"
@@ -598,6 +615,12 @@ export function Paper({
           }
         >
           <option value="">고르지 않음</option>
+          {/* 설정에서 지운 약종으로 저장된 처방 — 목록에 없는 번호라 빈 선택처럼 보이지 않게 자리를 둔다. 다시 고를 수는 없다. */}
+          {draft.medicine_kind_slot !== null && !kinds.some((kind) => kind.slot === draft.medicine_kind_slot) ? (
+            <option value={String(draft.medicine_kind_slot)} disabled>
+              지운 약종 — 다시 고르세요
+            </option>
+          ) : null}
           {kinds.map((kind) => (
             <option key={kind.slot} value={String(kind.slot)}>
               {kind.name}

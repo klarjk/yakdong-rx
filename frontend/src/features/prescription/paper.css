@@ -360,6 +360,10 @@
   outline: 1px solid #4a90d9;
   outline-offset: -1px;
 }
+/* 결제 정보 인쇄를 끈 동안 종이에 나갈 빈 틀 — 화면에서는 숨는다(인쇄 규칙은 아래 @media print). */
+.pf-paydate-blank {
+  display: none;
+}
 /* 35행 결제수단 — 누를 때마다 없음 → 현금 → 카드. 고른 쪽만 진하게. */
 .pf-method {
   border: 0;
@@ -583,5 +587,24 @@
   .pf-paydate input,
   .herb-suggest-list {
     display: none !important;
+  }
+  /*
+   * 설정의 결제 정보 인쇄·흑백 인쇄를 발행(export.py)과 같게 따른다.
+   * - 결제 정보 인쇄를 끄면 결제일은 서식의 빈 틀 「월  일」, 결제수단은 고르지 않은 「현금 / 카드」로 찍는다. 금액은 그대로다.
+   * - 흑백 인쇄를 켜면 고른 복용주의·참고가 빨강 대신 검정 굵은 글씨에 밑줄로 찍힌다.
+   */
+  .pf-sheet[data-print-payment="off"] .pf-paydate-text {
+    display: none !important;
+  }
+  .pf-sheet[data-print-payment="off"] .pf-paydate-blank {
+    display: inline !important;
+  }
+  .pf-sheet[data-print-payment="off"] .pf-method > span {
+    color: #000 !important;
+    font-weight: bold !important;
+  }
+  .pf-sheet[data-print-mono] .pf-tag input:checked + span {
+    color: #000 !important;
+    text-decoration: underline;
   }
 }
