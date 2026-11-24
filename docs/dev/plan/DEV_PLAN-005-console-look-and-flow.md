@@ -90,7 +90,7 @@ flowchart TD
 | 005-N2 | 연구 | 서브 | — | — | — | 완료(결론: 작다 → 005-N10 조건 충족) | nodes/005-N2.md |
 | 005-N3 | 디자인 | 메인 | 005-N1 | — | — | 완료 | docs/dev/design/console-look/spec.md · nodes/005-N3.md |
 | 005-N4 | 설계 | 메인 | 005-N1 | — | — | 완료 | docs/adr/ADR-004-extension-frame-mcp-mac.md(개정 회차 2) · nodes/005-N4.md |
-| 005-N5 | 구현 | 서브 | 005-N3 | — | frontend/src/styles/*, frontend/src/components/ui/*, frontend/src/app/Nav.tsx, frontend/public/(글꼴·licenses), docs/design/DESIGN-SPEC.md 1절 | 진행(tmux dev-yakdong-rx-005n5 · /Users/klar/Projects/yakdong-rx-nodes/005-n5) | node/005-n5 |
+| 005-N5 | 구현 | 서브 | 005-N3 | — | frontend/src/styles/*, frontend/src/components/ui/*, frontend/src/app/Nav.tsx, frontend/public/(글꼴·licenses), docs/design/DESIGN-SPEC.md 1절 | 완료 | nodes/005-N5.md |
 | 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*(DeletedPage.tsx 제외), frontend/src/features/formula/*, docs/design/DESIGN-SPEC.md 3-1 | 대기 | — |
 | 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 대기 | — |
 | 005-N8 | 실행 | 메인 | 005-N6·005-N7 | — | — | 대기 | — |
@@ -108,9 +108,11 @@ flowchart TD
 
 ## 대기 노드 실행 지시
 
-**005-N5** — 3-1 상단 띠는 이 노드 몫이다: 띠 모양, 메뉴를 처방전·불러오기·설정 셋으로(되돌리기 항목 제거 — 화면 경로는 남긴다), 편집 상태 딱지. **띠의 확장 단추(ExtActions)는 그대로 둔다** — 새 자리로 옮기는 것은 005-N9다. 글꼴은 Pretendard 공식 배포(GitHub `orioncactus/pretendard` 최신 릴리스의 가변판 woff2와 OFL 고지)에서 받아 `public`에 동봉하고, Gothic A1 파일·고지·참조(CSS·index.html)를 걷는다.
-
 **005-N6** — 005-N14가 낸 칸은 모두 응답 필수 칸이고, 복사 길(`GET /api/prescription/{id}/copy`)은 `patient_id` 질의 칸이 필수다(nodes/005-N14.md). 3열 뼈대를 짓되 `features/ext/*`는 고치지 않는다: 3열 목록 자리에는 지금의 목록 부품(ListSlot)을 고치지 않고 가져다 놓기만 하고, 확장 단추 자리(환자 카드 단추 줄·[발행] 옆)는 빈 자리로 둔다 — 목록의 늘 보이는 모양·고를 수 없는 줄·단추 옮기기는 005-N9(ADR-004 결정 16)다. 과거 처방 머리의 「삭제한 처방」 링크는 이 노드, 되돌리기 화면 자체(모양·처방전으로 돌아오는 링크)는 005-N7이다. ADR-004 17-1·17-2·17-3의 화면 쪽이 이 노드 몫이다(19-4 구속 대상, 칸 벗어나기와 저장이 겹쳐도 「바뀐 내용 있음」이 뜨지 않는 시험 1건). CLAUDE.md 「설계 규칙」에 19-4 두 줄이 반영돼 있다(2026-11-24).
+
+**005-N6** (005-N5 인계) — 되돌리기 화면으로 가는 화면상 길이 이 노드의 「삭제한 처방」 링크 전까지 없다. 처방전 화면의 되돌리기 안내 문구(PrescriptionPage 634·723행 부근)를 링크에 맞추고, `bg-primary text-white`(PrescriptionPage 493 부근)는 `text-on-primary`로 바꾼다. 상세 인계는 nodes/005-N5.md.
+
+**005-N9** (005-N5 인계) — ListSlot의 `bg-primary text-white`(152·160행 부근)는 `text-on-primary`로, `bg-danger` 점은 `bg-danger-dot`으로 바꾼다.
 
 **005-N6·005-N7 약속** — 둘 다 005-N5가 낸 공용 부품(`frontend/src/components/ui/*`)과 색 값(`frontend/src/styles/*`)을 읽기만
 한다. 공용 부품에 모자란 것이 있으면 고치지 않고 보고한다(메인이 메인 브랜치에 더하고 각 워크트리가 다시 받는다).
@@ -127,6 +129,11 @@ flowchart TD
 **005-N13** — 확인 항목에 "윈도우·맥 각각 실제 프린터로 한 장 — 1쪽·선·글자 자리 대조"를 넣는다(005-N2 제안).
 
 **005-N12** — 판 올림 절차는 CLAUDE.md 「명령」을 따른다. 태그를 원격(지금 비공개)에 푸시하는 것은 사전 승인됐다(DECISIONS-005 #2) — 앞 노드가 모두 통과했으면 무인으로 푸시한다.
+
+## 후속 작업
+
+- [ ] docs/design/DESIGN-SPEC.md 2절·2-7·2-9가 옛 화면 기준이다 — 새 사양서(console-look/spec.md)에 맞춰 고쳐 쓴다 (005-N5 발견)
+- [ ] frontend/public/brand-mark.png 쓰임 0건 — 지울지 정한다 (005-N5 발견)
 
 ## 유보 작업
 
