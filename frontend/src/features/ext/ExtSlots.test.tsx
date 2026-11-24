@@ -197,7 +197,7 @@ describe("확장이 있을 때", () => {
     expect(fetchMock.mock.calls.some(([request]) => new URL(request.url).pathname.includes("/actions/"))).toBe(false);
   });
 
-  it("환자가 필요한 단추와 필요 없는 단추가 모두 환자 카드에 붙고, 환자가 없으면 필요한 쪽만 막힌다", async () => {
+  it("환자 미지정 카드에는 환자가 필요 없는 단추만 붙고, 환자가 필요한 단추는 없다", async () => {
     slotsReply = {
       ...WITH_EXT,
       actions: [
@@ -208,9 +208,9 @@ describe("확장이 있을 때", () => {
     await renderPage();
 
     const card = await screen.findByRole("region", { name: "환자" });
-    // 환자 미지정 카드 — [찾기] 줄 끝에 둘 다 있고, 환자가 필요한 단추는 보이되 막힌다(ADR-004 4-3)
+    // 환자 미지정 카드 — [찾기] 줄 끝에 필요 없는 단추만 있다. 환자가 필요한 단추는 누를 수 없으니 그리지 않는다(2026-11-24 원장님)
     expect(within(card).getByRole("button", { name: "단추N" })).not.toHaveAttribute("aria-disabled");
-    expect(within(card).getByRole("button", { name: "단추P" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(card).queryByRole("button", { name: "단추P" })).toBeNull();
   });
 
   it("고를 수 없는 줄은 누를 수 없고 사유 딱지가 붙으며, 지목 요청을 보내지 않는다", async () => {

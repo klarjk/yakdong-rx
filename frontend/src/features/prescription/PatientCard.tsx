@@ -2,6 +2,7 @@
 //
 // 확정: 「지금 작성 중」 · 이름 · 차트번호 · 처방일 · 이력 건수와 최근 날짜 · [환자 바꾸기].
 // 미지정: 찾기 칸 하나와 [찾기] — 한 명이면 바로 확정하고, 여럿·없음은 환자 찾기 대화상자가 받는다(부르는 쪽).
+// 미지정 카드에는 환자가 필요한 확장 단추를 두지 않는다 — 누를 수 없고 환자를 정하면 자리가 옮겨 가므로(2026-11-24 원장님, ADR-004 16-2).
 // 이력 건수·최근 날짜는 서버가 준 값 그대로다(ADR-004 결정 17-5). 확장 단추 자리는 [환자 바꾸기] 옆이다(005-N9).
 import { useState, type ReactNode } from "react";
 
@@ -35,7 +36,7 @@ export function PatientCard({
   findError: string | null;
   onFind: (term: string) => void;
   onChange: () => void;
-  /** 환자가 필요한 확장 단추 — [환자 바꾸기] 옆(ADR-004 결정 16-2). */
+  /** 환자가 필요한 확장 단추 — [환자 바꾸기] 옆(ADR-004 결정 16-2). 미지정 카드에서는 그리지 않는다. */
   patientActions?: ReactNode;
   /** 환자가 필요 없는 확장 단추 — 단추 줄 끝. 환자 미지정 카드에서는 [찾기] 줄 끝. */
   endActions?: ReactNode;
@@ -64,7 +65,6 @@ export function PatientCard({
           <Button type="submit" variant="primary" dialog className="h-12!" disabled={disabled || finding}>
             찾기
           </Button>
-          {patientActions}
           {endActions}
         </form>
         {findError ? (
