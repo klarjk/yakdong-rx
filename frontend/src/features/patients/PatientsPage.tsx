@@ -59,12 +59,11 @@ export default function PatientsPage() {
   return (
     <section aria-labelledby="patients-title" className="flex flex-col gap-4 px-7 py-6">
       <header className="flex items-center justify-between gap-4">
-        <h1 id="patients-title" className="m-0 text-page font-extrabold">
+        <h1 id="patients-title" className="m-0 text-title font-bold">
           환자
         </h1>
         <Button
           variant="primary"
-          className="h-13"
           onClick={() => {
             setNotice(null);
             setDialog({ kind: "register" });
@@ -82,7 +81,7 @@ export default function PatientsPage() {
           value={typed}
           placeholder="이름 또는 차트번호"
           autoComplete="off"
-          inputClassName="h-13 pl-11 text-data"
+          inputClassName="pl-11"
           onChange={setTyped}
         />
         <svg
@@ -90,7 +89,7 @@ export default function PatientsPage() {
           width="18"
           height="18"
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[17px] left-4 text-muted"
+          className="pointer-events-none absolute bottom-[15px] left-4 text-muted"
         >
           <circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.75" />
           <path d="M10.5 10.5 14 14" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
@@ -114,10 +113,10 @@ export default function PatientsPage() {
               {query.trim() ? "찾는 환자가 없습니다." : "등록된 환자가 없습니다."}
             </p>
           ) : (
-            <table className="w-full border-collapse text-data">
+            <table className="w-full border-separate border-spacing-0 text-strong">
               <thead>
                 <tr className="text-left text-caption text-muted">
-                  <th className="py-2 font-normal">차트번호</th>
+                  <th className="py-2 pl-3.5 font-normal">차트번호</th>
                   <th className="py-2 font-normal">이름</th>
                   <th className="py-2 font-normal">마지막 처방일</th>
                   <th className="py-2">
@@ -127,11 +126,11 @@ export default function PatientsPage() {
               </thead>
               <tbody>
                 {data.patients.map(({ patient, last_date }) => (
-                  <tr key={patient.id} className="h-13 border-t border-line">
-                    <td className="tabular">{patient.chart_no}</td>
+                  <tr key={patient.id} className="h-13 hover:bg-surface-soft">
+                    <td className="rounded-l-chip pl-3.5 font-mono text-muted">{patient.chart_no}</td>
                     <td>{patient.name}</td>
-                    <td className="tabular">{last_date ?? <span className="text-muted">—</span>}</td>
-                    <td>
+                    <td className="font-mono text-muted">{last_date ?? "—"}</td>
+                    <td className="rounded-r-chip pr-2">
                       <div className="flex justify-end gap-2">
                         <Button
                           variant="soft"
@@ -209,7 +208,7 @@ function ConflictBand({ onEdit }: { onEdit: (patient: PatientRef) => void }) {
   });
   if (!data || data.groups.length === 0) return null;
   return (
-    <div role="alert" className="flex flex-col gap-2 rounded-field bg-manual-soft px-4 py-3 text-manual-ink">
+    <div role="alert" className="flex flex-col gap-2 rounded-field bg-warn-soft px-4 py-3 text-warn">
       <span className="text-body font-bold">
         앞의 0을 정리하다 같은 번호가 된 환자 {data.groups.length}묶음 — 합치지 않았습니다. 한쪽 차트번호를 고쳐 주세요.
       </span>
@@ -223,7 +222,7 @@ function ConflictBand({ onEdit }: { onEdit: (patient: PatientRef) => void }) {
                 aria-label={`차트번호 정리 — ${patient.chart_no} ${patient.name} 고치기`}
                 onClick={() => onEdit(patient)}
               >
-                <span className="tabular">{patient.chart_no}</span> {patient.name} · 고치기
+                <span className="font-mono">{patient.chart_no}</span> {patient.name} · 고치기
               </Button>
             ))}
           </li>

@@ -55,7 +55,7 @@ function Title({ action }: { action?: ReactNode }) {
   return (
     <header className="mb-4 flex items-start justify-between gap-4">
       <div>
-        <h1 id="settings-title" className="m-0 text-page font-extrabold">
+        <h1 id="settings-title" className="m-0 text-title font-bold">
           설정
         </h1>
         <p className="m-0 mt-1 text-body text-muted">
@@ -126,7 +126,7 @@ function SettingsEditor({ initial }: { initial: SettingsOut }) {
     <>
       <Title
         action={
-          <Button variant="primary" className="h-13" disabled={saving} onClick={() => void save()}>
+          <Button variant="primary" disabled={saving} onClick={() => void save()}>
             {saving ? "저장 중…" : "설정 저장"}
           </Button>
         }

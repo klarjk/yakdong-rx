@@ -187,7 +187,7 @@ export function SampleStep({ onSaved }: { onSaved: (template: TemplateOut) => vo
                 </p>
                 <ul className="m-0 flex list-none flex-wrap gap-2 p-0 text-small">
                   {labels.map((label) => (
-                    <li key={`${label.for}-${label.cell}`} className="rounded-pill bg-surface-soft px-3 py-1">
+                    <li key={`${label.for}-${label.cell}`} className="rounded-chip bg-surface-soft px-3 py-1">
                       {label.cell} 「{label.text}」
                     </li>
                   ))}
@@ -315,23 +315,23 @@ function Row({
         disabled={disabled}
         onClick={onSelect}
         className={
-          "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-option border-2 px-2 py-1 text-left " +
+          "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-chip border-2 px-2 py-1 text-left " +
           "disabled:cursor-default disabled:opacity-45 " +
           (selected ? "border-primary bg-surface-soft" : "border-transparent")
         }
       >
-        <span aria-hidden="true" className="size-4 shrink-0 rounded-sm border border-line-strong" style={{ background: color }} />
+        <span aria-hidden="true" className="size-4 shrink-0 rounded-[3px] border border-line-strong" style={{ background: color }} />
         <span className="w-28 shrink-0 text-small font-bold">{label}</span>
         <span className="flex min-w-0 flex-col text-small">
           {cell ? (
             <>
               <span className="truncate">
-                <span className="text-muted tabular">{cell}</span> {text}
+                <span className="font-mono text-muted">{cell}</span> {text}
               </span>
               {problem ? (
                 <span className="text-danger">{problem}</span>
               ) : value !== null && value !== text ? (
-                <span className="text-primary">→ {value}</span>
+                <span className="text-ok">→ {value}</span>
               ) : null}
             </>
           ) : (

@@ -64,7 +64,7 @@ export function KindsCard({
                       value={kind[column.key]}
                       onChange={(value) => onChange(kind.slot, { [column.key]: value })}
                       className="w-21 shrink-0"
-                      inputClassName={invalid ? "border-2! border-danger!" : ""}
+                      inputClassName={invalid ? "border-2! border-danger-dot!" : ""}
                     />
                   );
                 })}
@@ -74,7 +74,7 @@ export function KindsCard({
                   <span className="text-caption" aria-hidden="true">
                     &nbsp;
                   </span>
-                  <div className="flex h-11.5 items-center">
+                  <div className="flex h-12 items-center">
                     <Button
                       variant="icon"
                       aria-label={`약종 ${kind.slot} 지우기`}
@@ -233,13 +233,13 @@ function PathField({
           className="min-w-0 flex-1"
         />
         {folder && canChooseFolder() ? (
-          <Button variant="round" className="mt-7.5 h-11.5" aria-label={`${label} 찾아보기`} onClick={browse}>
+          <Button variant="round" className="mt-7" aria-label={`${label} 찾아보기`} onClick={browse}>
             찾아보기
           </Button>
         ) : null}
         <Button
           variant="soft"
-          className="mt-7.5 h-11.5"
+          className="mt-7"
           disabled={value === null}
           aria-label={`${label} 앱 기본값으로`}
           onClick={() => onChange(null)}
@@ -395,7 +395,7 @@ function ReadOnly({ label, value, note }: { label: string; value: string; note?:
   return (
     <div className="flex flex-col gap-1">
       <span className="text-caption text-muted">{label}</span>
-      <span className="break-all text-body tabular">{value}</span>
+      <span className="break-all font-mono text-body">{value}</span>
       {note ? <span className="text-small text-muted">{note}</span> : null}
     </div>
   );

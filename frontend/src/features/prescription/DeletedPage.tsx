@@ -4,6 +4,7 @@
 // 없앤다(ADR-002 3-7).
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { api } from "@/api/client";
 import { Button, Card, Notice, type NoticeTone } from "@/components/ui";
@@ -49,13 +50,22 @@ export default function DeletedPage() {
 
   return (
     <section aria-labelledby="deleted-title" className="flex flex-col gap-4 px-7 py-6">
-      <header>
-        <h1 id="deleted-title" className="m-0 text-page font-extrabold">
-          지운 처방
-        </h1>
-        <p className="m-0 mt-1 text-body text-muted">
-          되살리면 처방 목록으로 돌아옵니다. 영영 지우는 기능은 없습니다.
-        </p>
+      <header className="flex items-start justify-between gap-4">
+        <div>
+          <h1 id="deleted-title" className="m-0 text-title font-bold">
+            지운 처방
+          </h1>
+          <p className="m-0 mt-1 text-body text-muted">
+            되살리면 처방 목록으로 돌아옵니다. 영영 지우는 기능은 없습니다.
+          </p>
+        </div>
+        {/* 이 화면은 메뉴에 없다 — 처방전 화면의 「삭제한 처방」 링크로 오고 이 링크로 돌아간다. 모양은 글자 단추. */}
+        <Link
+          to="/prescription"
+          className="inline-flex h-9 shrink-0 items-center rounded-chip bg-surface-soft px-3.5 text-body whitespace-nowrap text-muted no-underline hover:bg-line-strong"
+        >
+          처방전으로
+        </Link>
       </header>
       {notice ? <Notice tone={notice.tone} title={notice.title} items={notice.items} /> : null}
       {isError ? <Notice tone="error" title="지운 처방 목록을 읽지 못했습니다." /> : null}
@@ -64,10 +74,10 @@ export default function DeletedPage() {
           {data.entries.length === 0 ? (
             <p className="m-0 py-10 text-center text-body text-muted">지운 처방이 없습니다.</p>
           ) : (
-            <table className="w-full border-collapse text-data">
+            <table className="w-full border-separate border-spacing-0 text-strong">
               <thead>
                 <tr className="text-left text-caption text-muted">
-                  <th className="py-2 font-normal">지운 날짜</th>
+                  <th className="py-2 pl-3.5 font-normal">지운 날짜</th>
                   <th className="py-2 font-normal">처방일</th>
                   <th className="py-2 font-normal">차트번호</th>
                   <th className="py-2 font-normal">이름</th>
@@ -79,13 +89,13 @@ export default function DeletedPage() {
               </thead>
               <tbody>
                 {data.entries.map((entry) => (
-                  <tr key={entry.id} className="h-13 border-t border-line">
-                    <td className="tabular">{entry.deleted_at.replace("T", " ").slice(0, 16)}</td>
-                    <td className="tabular">{entry.date}</td>
-                    <td className="tabular">{entry.patient_no}</td>
+                  <tr key={entry.id} className="h-13 hover:bg-surface-soft">
+                    <td className="rounded-l-chip pl-3.5 font-mono text-muted">{entry.deleted_at.replace("T", " ").slice(0, 16)}</td>
+                    <td className="font-mono text-muted">{entry.date}</td>
+                    <td className="font-mono text-muted">{entry.patient_no}</td>
                     <td>{entry.patient_name}</td>
                     <td>{entry.formula_name}</td>
-                    <td className="text-right">
+                    <td className="rounded-r-chip pr-2 text-right">
                       <Button
                         variant="soft"
                         disabled={busyId !== null}
