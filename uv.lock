@@ -779,7 +779,7 @@ wheels = [
 
 [[package]]
 name = "yakdong-rx"
-version = "0.18.3"
+version = "0.18.4"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
