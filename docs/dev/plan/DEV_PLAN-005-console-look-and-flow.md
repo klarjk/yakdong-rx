@@ -90,18 +90,18 @@ flowchart TD
 | 005-N2 | 연구 | 서브 | — | — | — | 대기 | — |
 | 005-N3 | 디자인 | 메인 | 005-N1 | — | — | 완료 | docs/dev/design/console-look/spec.md · nodes/005-N3.md |
 | 005-N4 | 설계 | 메인 | 005-N1 | — | — | 완료 | docs/adr/ADR-004-extension-frame-mcp-mac.md(개정 회차 2) · nodes/005-N4.md |
-| 005-N5 | 구현 | 서브 | 005-N3 | — | — | 대기 | — |
-| 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*, frontend/src/features/formula/* | 대기 | — |
-| 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/* | 대기 | — |
+| 005-N5 | 구현 | 서브 | 005-N3 | — | frontend/src/styles/*, frontend/src/components/ui/*, frontend/src/app/Nav.tsx, frontend/public/(글꼴·licenses), docs/design/DESIGN-SPEC.md 1절 | 대기 | — |
+| 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*(DeletedPage.tsx 제외), frontend/src/features/formula/*, docs/design/DESIGN-SPEC.md 3-1 | 대기 | — |
+| 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 대기 | — |
 | 005-N8 | 실행 | 메인 | 005-N6·005-N7 | — | — | 대기 | — |
-| 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | — | 대기 | — |
-| 005-N10 | 구현 | 서브 | 005-N2·005-N8 | 인쇄 작업이 작다 | — | 대기 | — |
+| 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | src/yakdong_rx/extension.py·확장 중개 라우트, frontend/src/features/ext/*, frontend/src/app/*, 흉내 확장 시험 | 대기 | — |
+| 005-N10 | 구현 | 서브 | 005-N2·005-N8 | 인쇄 작업이 작다 | frontend/src/features/prescription/*(인쇄 단추·인쇄 전용 CSS), 발행 뒤 열기 경로 | 대기 | — |
 | 005-N11 | 구현 | 외부 | 005-N9 | — | — | 대기 | — |
 | 005-N12 | 실행 | 메인 | 005-N9·005-N10 | — | — | 대기 | — |
 | 005-N13 | 실행 | 사용자 | 005-N11·005-N12 | — | — | 대기 | — |
-| 005-N14 | 구현 | 서브 | 005-N3·005-N4 | — | — | 대기 | — |
+| 005-N14 | 구현 | 서브 | 005-N3·005-N4 | — | src/yakdong_rx/*(처방전 라우터·prescriptions·herbs·미리보기), tests/*, 생성 타입(커밋 안 함) | 대기 | — |
 
-- 사양서: docs/dev/design/console-look/spec.md — 005-N5(2·5절)·005-N6(3·4·6절)·005-N7(5절)·005-N9(3-4·3-5·4절의 확장 대화상자)·005-N10(7절)·005-N14(4절의 서버 칸)
+- 사양서: docs/dev/design/console-look/spec.md — 005-N5(2·3-1·5절)·005-N6(3·4·6절)·005-N7(5절)·005-N9(3-4·3-5·4절의 확장 대화상자)·005-N10(7절)·005-N14(4절의 서버 칸)
 - 상태: 대기 / 진행 / 완료 / 실패 / 건너뜀
 - 성공 조건 배분: 005-N6 → 1·2 / 005-N9·005-N11 → 3 / 005-N3·005-N4 → 4(처분 표) / 005-N5·005-N7 → 5 / 005-N10 → 6 / 전 노드 → 7
 - 005-N10이 건너뜀이면 005-N12의 선행에서 빠진 것으로 본다
@@ -115,11 +115,15 @@ flowchart TD
 
 **005-N14** — 계약은 ADR-004 결정 17(17-6 시험 포함)이 정본이다. 005-N1이 "서버 칸이 필요하다"고 적은 항목(console-parity.md P9·P10·P18·P24·P28·P31) 가운데 005-N3·005-N4가 "맞춤"으로 처분한 것만 만든다: 과거 처방을 복사한 새 초안을 내는 길, 미발행 표시, 처방일·금액의 정리 문자열, 얹은 뒤 낯선 약재 안내, 환자 카드의 이력 건수·최근 날짜. 화면이 계산·정규화하지 않는다는 규칙대로 전부 서버가 문자열로 낸다. 005-N5와 파일이 겹치지 않으면(서버·생성 타입만) 005-N5와 함께 돌 수 있다.
 
-**005-N6** — ADR-004 17-1·17-2·17-3의 화면 쪽이 이 노드 몫이다(19-4 구속 대상, 칸 벗어나기와 저장이 겹쳐도 「바뀐 내용 있음」이 뜨지 않는 시험 1건). **착수 전에 19-4 둘째 줄(미리보기 판 번호 문장)이 CLAUDE.md에 반영돼 있어야 한다.**
+**005-N5** — 3-1 상단 띠는 이 노드 몫이다: 띠 모양, 메뉴를 처방전·불러오기·설정 셋으로(되돌리기 항목 제거 — 화면 경로는 남긴다), 편집 상태 딱지. **띠의 확장 단추(ExtActions)는 그대로 둔다** — 새 자리로 옮기는 것은 005-N9다. 글꼴은 Pretendard 공식 배포(GitHub `orioncactus/pretendard` 최신 릴리스의 가변판 woff2와 OFL 고지)에서 받아 `public`에 동봉하고, Gothic A1 파일·고지·참조(CSS·index.html)를 걷는다.
+
+**005-N6** — 3열 뼈대를 짓되 `features/ext/*`는 고치지 않는다: 3열 목록 자리에는 지금의 목록 부품(ListSlot)을 고치지 않고 가져다 놓기만 하고, 확장 단추 자리(환자 카드 단추 줄·[발행] 옆)는 빈 자리로 둔다 — 목록의 늘 보이는 모양·고를 수 없는 줄·단추 옮기기는 005-N9(ADR-004 결정 16)다. 과거 처방 머리의 「삭제한 처방」 링크는 이 노드, 되돌리기 화면 자체(모양·처방전으로 돌아오는 링크)는 005-N7이다. ADR-004 17-1·17-2·17-3의 화면 쪽이 이 노드 몫이다(19-4 구속 대상, 칸 벗어나기와 저장이 겹쳐도 「바뀐 내용 있음」이 뜨지 않는 시험 1건). **착수 전에 19-4 둘째 줄(미리보기 판 번호 문장)이 CLAUDE.md에 반영돼 있어야 한다.**
 
 **005-N6·005-N7 약속** — 둘 다 005-N5가 낸 공용 부품(`frontend/src/components/ui/*`)과 색 값(`frontend/src/styles/*`)을 읽기만
 한다. 공용 부품에 모자란 것이 있으면 고치지 않고 보고한다(메인이 메인 브랜치에 더하고 각 워크트리가 다시 받는다).
 `frontend/src/features/ext/*`와 `frontend/src/app/*`는 두 노드 모두 건드리지 않는다.
+
+**005-N8** — 005-N6·005-N7 브랜치를 main에 합류한다(`parallel.md` 합류 절차). 완료 기준: 서버 시험·화면 시험·E2E 전부 통과, 사양서 대조 항목 1~8·10을 맥 크롬 개발 실행으로 확인.
 
 **005-N9** — 구현 범위는 ADR-004 결정 14·15·16과 19-4 구속 대상이다. 착수 때 메인이 19-4 첫째 줄을 CLAUDE.md에 반영한다. 착수 전에 P1(날짜를 바꿔도 갱신되지 않음)을 재현해 원인을 확정한다. 코드상 끊긴 곳이 없어 원인은 미확인이고, 본체 날짜 칸(글자 칸 + 달력 단추)이 유력하다. 재현 절차는 비공개 확장 저장소 `docs/research/console-parity-ext.md`에 있다. 원인이 본체면 이 노드가 고치고 005-N11에는 그 항목을 넘기지 않는다.
 
