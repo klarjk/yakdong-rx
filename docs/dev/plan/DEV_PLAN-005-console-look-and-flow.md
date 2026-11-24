@@ -98,7 +98,7 @@ flowchart TD
 | 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | src/yakdong_rx/extension.py·확장 중개 라우트, frontend/src/features/ext/*, frontend/src/app/*, frontend/src/features/prescription/PrescriptionPage.tsx·PatientCard.tsx(확장 단추·목록 자리만, ADR-004 16), 흉내 확장 시험 | 완료 | nodes/005-N9.md |
 | 005-N10 | 구현 | 서브 | 005-N2·005-N8·005-N9 | 인쇄 작업이 작다 | frontend/src/features/prescription/*(인쇄 단추·인쇄 전용 CSS), 발행 뒤 열기 경로, frontend/installed/*(설치본 확인 여정에 인쇄 확인) | 완료 | nodes/005-N10.md |
 | 005-N11 | 구현 | 외부 | 005-N9 | — | — | 진행(비공개 확장 저장소 계획서 대기) | — |
-| 005-N12 | 실행 | 메인 | 005-N9·005-N10 | — | — | 진행(메인) | — |
+| 005-N12 | 실행 | 메인 | 005-N9·005-N10 | — | — | 완료(판 0.18.0, 윈도우 빌드·인쇄 확인 통과) | nodes/005-N12.md |
 | 005-N13 | 실행 | 사용자 | 005-N11·005-N12 | — | — | 대기 | — |
 | 005-N14 | 구현 | 서브 | 005-N3·005-N4 | — | src/yakdong_rx/*(처방전 라우터·prescriptions·herbs·미리보기), tests/*, 생성 타입(커밋 안 함) | 완료 | nodes/005-N14.md |
 
@@ -114,8 +114,6 @@ flowchart TD
 **005-N11** — 비공개 확장 저장소의 계획서로 넘긴다. 이 계획서에는 완료만 적는다.
 
 **005-N13** — 발행은 이제 파일을 열지 않는다(005-N10) — 종이는 [인쇄]로 찍는다. 지면 배율이 CSS `tan(atan2())`에 기대므로 윈도우 설치본에서 지면이 창 높이에 맞는지 확인한다(005-N6 발견). 확인 항목에 "윈도우·맥 각각 실제 프린터로 한 장 — 1쪽·선·글자 자리 대조"를 넣는다(005-N2 제안).
-
-**005-N12** — 판 올림 절차는 CLAUDE.md 「명령」을 따른다. 태그 푸시로 도는 윈도우 빌드의 설치본 자동 확인 결과물(`yakdong-rx-installed-check`)에서 인쇄 단계(`print-media` 캡처·`print.pdf` 1쪽 또는 `print-pdf-skipped.txt`)를 확인하고 노드 결과에 적는다. 태그를 원격(지금 비공개)에 푸시하는 것은 사전 승인됐다(DECISIONS-005 #2) — 앞 노드가 모두 통과했으면 무인으로 푸시한다.
 
 ## 후속 작업
 
