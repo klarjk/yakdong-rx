@@ -406,3 +406,86 @@ describe("처방일·금액 정리(ADR-004 결정 17-3)", () => {
     });
   });
 });
+
+describe("인쇄", () => {
+  const FAIL_TEXT = "계산 값을 받지 못해 인쇄하지 않았습니다. 잠시 뒤 다시 해 주세요.";
+  const printMock = vi.fn();
+  const originalPrint = window.print;
+  beforeEach(() => {
+    printMock.mockReset();
+    window.print = printMock;
+  });
+  afterEach(() => {
+    window.print = originalPrint;
+  });
+
+  async function openReady() {
+    const user = userEvent.setup();
+    await renderPage("/?patient=7");
+    await waitFor(() => expect(screen.getByRole("button", { name: "저장" })).toBeEnabled());
+    return user;
+  }
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+  it("[인쇄]를 누르면 미리보기가 닿은 뒤 window.print를 한 번 부른다", async () => {
+    const user = await openReady();
+
+    await user.click(screen.getByRole("button", { name: "인쇄" }));
+
+    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+  });
+
+  it("미리보기 응답 전에는 부르지 않고 단추가 꺼지며, 응답 뒤에 한 번 부른다", async () => {
+    const user = await openReady();
+    previewGate = gate();
+    await user.type(screen.getByLabelText("첩수"), "2");
+
+    await user.click(screen.getByRole("button", { name: "인쇄" }));
+    await settle();
+
+    expect(printMock).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "인쇄 준비 중…" })).toBeDisabled();
+
+    previewGate.open();
+
+    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+    await settle();
+    expect(printMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "인쇄" })).toBeEnabled();
+  });
+
+  it("미리보기가 실패하면 인쇄하지 않고 안내 문구를 보인다", async () => {
+    const user = await openReady();
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (request: Request) => {
+      if (new URL(request.url).pathname === "/api/prescription/preview") {
+        return json({ message: "실패" }, 500);
+      }
+      return base(request);
+    });
+    await user.type(screen.getByLabelText("첩수"), "2");
+
+    await user.click(screen.getByRole("button", { name: "인쇄" }));
+
+    expect(await screen.findByText(FAIL_TEXT)).toBeInTheDocument();
+    expect(printMock).not.toHaveBeenCalled();
+  });
+
+  it("Ctrl+P가 [인쇄]를 대신 누르고, 대화상자가 떠 있으면 받지 않는다", async () => {
+    await openReady();
+
+    fireEvent.keyDown(window, { key: "p", code: "KeyP", ctrlKey: true });
+    await waitFor(() => expect(printMock).toHaveBeenCalledTimes(1));
+
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.appendChild(dialog);
+    try {
+      fireEvent.keyDown(window, { key: "p", code: "KeyP", ctrlKey: true });
+      await settle();
+      expect(printMock).toHaveBeenCalledTimes(1);
+    } finally {
+      dialog.remove();
+    }
+  });
+});

@@ -1,7 +1,7 @@
 /*
  * 처방전 화면의 지면 — docs/dev/design/console-look/mockup.html의 `.pf-*` 규칙을 옮긴 것이다(치수·선·글꼴의 정본은 시안).
  * 지면 안은 흰 바탕·검은 글씨·검은 선이고 화면 색(tokens.css)을 끌어오지 않는다. 지면 아래 약종 줄만 화면 색을 쓴다.
- * 인쇄용 규칙은 여기 없다(앱 안 인쇄는 005-N10).
+ * 맨 끝의 `@media print`가 앱 안 인쇄(005-N10, 사양서 7절)다 — 지면만 A4 한 장에 찍는다. 값의 근거는 nodes/005-N2.md.
  */
 .rx-main {
   /* 2·3열이 남는 높이·폭을 재는 기준. 지면 배율이 이 상자의 크기를 따른다. */
@@ -35,7 +35,12 @@
   --table-h: calc(3 * var(--row-head) + 31 * var(--row-body) + var(--row-pay));
   --kind-row: 5.5mm;
   --kind-gap: 2mm;
-  --paper-content-h: calc(var(--table-h) + var(--kind-gap) + var(--kind-row));
+  /* 지면 아래 알림 한 줄의 자리(005-N8 결함 A) — 알림이 지면 위에 얹혀 약재 줄을 가리지 않게 배율 계산에 넣는다. */
+  --notice-gap: 1mm;
+  --notice-row: 6mm;
+  --paper-content-h: calc(
+    var(--table-h) + var(--kind-gap) + var(--kind-row) + var(--notice-gap) + var(--notice-row)
+  );
 
   /*
    * 지면 배율 — 높이와 남는 폭 중 작은 쪽(사양서 3-6). 길이 ÷ 길이를 단위 없는 수로 얻으려고 tan(atan2())를 쓴다.
@@ -433,12 +438,11 @@
   color: var(--color-faint);
   cursor: default;
 }
-/* 안내·계산 경고·미발행 표시 — 지면 왼쪽 아래(결제 줄 위)에 얹힌다. 없으면 자리를 차지하지 않는다. */
+/* 안내·계산 경고·미발행 표시 — 약종 줄 아래(종이 밖). 한 줄 자리는 늘 비워 두고, 넘치면 아래로 늘어난다. */
 .pf-notices {
-  position: absolute;
-  left: 0;
-  bottom: calc(var(--paper-content-h) - var(--table-h) + var(--row-pay));
-  width: calc(var(--col-a) + var(--col-b) + var(--col-c) + var(--col-d) + var(--col-e) - 0.5mm);
+  margin-top: var(--notice-gap);
+  min-height: var(--notice-row);
+  width: var(--table-w);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -460,4 +464,111 @@
 }
 .pf-notices > .pf-export-badge {
   font-weight: 600;
+}
+
+/* 종이 머리 제목 — 화면에서는 숨고 인쇄에서만 나온다(시안 `.pf-title`). */
+.pf-title {
+  display: none;
+}
+
+/*
+ * ── 앱 안 인쇄(005-N10, 사양서 7절) ──────────────────────────────────────────
+ * 지면만 A4 한 장에 찍는다. 상단 띠·2·3열·지면 아래 약종 줄·알림·줄 지우기·확장 단추는 종이에 나오지 않는다.
+ * - 지면의 조상만 남기고 나머지는 모두 감춘다. 조상에 걸린 높이·넘침·배율·크기 격리(container)를 푼다.
+ * - 지면은 210×296mm다 — 297mm면 맥 인쇄 패널이 빈 둘째 쪽을 잡는다(nodes/005-N2.md 4).
+ * - 선은 시안의 인쇄 값(점선 0.75pt·실선 1pt) 그대로다. 더 가늘게 바꾸지 않는다.
+ */
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  html {
+    color-scheme: light;
+  }
+  body > :not(#root),
+  #root *:not(:has(.pf-sheet)):not(.pf-sheet):not(.pf-sheet *) {
+    display: none !important;
+  }
+  #root *:has(.pf-sheet) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    container-type: normal !important;
+    background: transparent !important;
+  }
+  .rx-main {
+    --border-hair: 0.75pt dotted #000;
+    --border-thin: 1pt solid #000;
+    --border-thick: 1pt solid #000;
+  }
+  .pf-sheet {
+    width: 210mm;
+    height: 296mm;
+    margin: 0;
+    overflow: hidden;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .pf-title {
+    display: block;
+    position: absolute;
+    top: 13.44mm;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-family: var(--font-title);
+    font-size: 18pt;
+    line-height: 7mm;
+  }
+  .pf-table {
+    top: 34.54mm;
+    left: 29.72mm;
+  }
+  .pf-sheet .pf-calc {
+    opacity: 1 !important;
+  }
+  .pf-input,
+  .pf-textarea {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    caret-color: transparent;
+  }
+  .pf-input::placeholder,
+  .pf-textarea::placeholder {
+    color: transparent;
+  }
+  .pf-input:focus,
+  .pf-textarea:focus,
+  .pf-input[aria-invalid="true"],
+  .pf-paydate:focus-within,
+  .pf-method:focus-visible,
+  .pf-tag input:focus-visible + span {
+    outline: none !important;
+  }
+  .pf-row-delete,
+  .pf-paydate input,
+  .herb-suggest-list {
+    display: none !important;
+  }
 }

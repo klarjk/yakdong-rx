@@ -50,10 +50,40 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
   await expect(page.getByRole("banner").getByText(/저장됨 \d\d:\d\d/)).toBeVisible();
   await expect(page.getByText("아직 발행 안 됨")).toBeVisible();
 
+  // 미발행 표시는 지면 밖(아래)에 있다 — 30번째 약재 줄을 가리지 않는다(005-N8 결함 A)
+  const sheet = page.locator(".pf-sheet");
+  const sheetBox = (await sheet.boundingBox())!;
+  const badgeBox = (await page.getByText("아직 발행 안 됨").boundingBox())!;
+  expect(badgeBox.y).toBeGreaterThanOrEqual(sheetBox.y + sheetBox.height);
+
+  // 인쇄 — 단추는 창의 인쇄를 부른다(창 인쇄는 흉내). 종이에는 지면만 A4 한 장으로 나온다(console-look 사양서 7절)
+  await page.evaluate(() => {
+    (window as unknown as { printed: number }).printed = 0;
+    window.print = () => {
+      (window as unknown as { printed: number }).printed += 1;
+    };
+  });
+  await page.getByRole("button", { name: "인쇄", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+
+  await page.emulateMedia({ media: "print" });
+  await expect(page.getByRole("banner")).toBeHidden();
+  await expect(page.getByRole("button", { name: "저장", exact: true })).toBeHidden();
+  await expect(page.getByLabel("약종")).toBeHidden();
+  await expect(page.getByText("아직 발행 안 됨")).toBeHidden();
+  const printed = (await sheet.boundingBox())!;
+  // 210×296mm(96dpi) — 화면 배율이 풀려 있다
+  expect(Math.round(printed.width)).toBe(794);
+  expect(Math.round(printed.height)).toBe(1119);
+  expect(await page.locator(".pf-title").isVisible()).toBe(true);
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString("latin1");
+  expect(pdf.match(/\/Type\s*\/Page[^s]/g) ?? []).toHaveLength(1);
+  await page.emulateMedia({ media: "screen" });
+
   // 발행 — 응답 흉내
   await page.route("**/api/prescription/*/export", (route) =>
     route.fulfill({
-      json: { file_name: "261004_0001_홍길동.xlsx", warnings: [], missing_highlights: 0, opened: true },
+      json: { file_name: "261004_0001_홍길동.xlsx", warnings: [], missing_highlights: 0 },
     }),
   );
   await page.getByRole("button", { name: "발행", exact: true }).click();

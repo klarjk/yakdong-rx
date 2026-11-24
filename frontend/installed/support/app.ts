@@ -127,11 +127,6 @@ export async function answerFileDialog(filePath: string): Promise<void> {
   }
 }
 
-/** 연결 프로그램이 없는 파일을 열 때 윈도우가 띄우는 "앱 고르기" 창을 닫는다. 없으면 아무 일도 없다. */
-export async function dismissOpenWith(): Promise<void> {
-  await run("taskkill", ["/F", "/IM", "OpenWith.exe"]).catch(() => undefined);
-}
-
 async function running(): Promise<boolean> {
   const { stdout } = await run("tasklist", ["/FI", `IMAGENAME eq ${PROCESS_NAME}.exe`, "/NH"]);
   return stdout.toLowerCase().includes(`${PROCESS_NAME}.exe`);

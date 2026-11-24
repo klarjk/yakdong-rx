@@ -327,6 +327,10 @@ export function Paper({
   return (
     <form className="pf-form" aria-label="처방전 지면" onSubmit={(event) => event.preventDefault()} onKeyDown={onPaperKeyDown}>
       <div className="pf-sheet" data-pending={previewPending || undefined}>
+        {/* 종이 머리 제목 — 인쇄에서만 보인다(시안 `.pf-title`) */}
+        <div className="pf-title" aria-hidden="true">
+          처방전
+        </div>
         <div className="pf-table">
           {LINES.map(([kind, area]) => (
             <i key={`${kind}-${area}`} className={`pf-line pf-${kind}`} style={at(area)} />
@@ -618,6 +622,7 @@ export function Paper({
           </button>
         )}
       </div>
+      {/* 안내·계산 경고·미발행 표시 — 지면 아래(종이 밖)에 놓여 어떤 줄도 가리지 않는다. 인쇄에서는 숨는다. */}
       <div className="pf-notices">
         {nameError ? <p role="alert">{nameError}</p> : null}
         {hint ? <p role="status">{hint}</p> : null}

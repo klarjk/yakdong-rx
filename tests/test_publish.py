@@ -1,8 +1,7 @@
-"""`publish.py` — 발행 이름·겹침·저장 폴더·장부 기록·열기. 가짜 값만 쓴다."""
+"""`publish.py` — 발행 이름·겹침·저장 폴더·장부 기록. 가짜 값만 쓴다."""
 from __future__ import annotations
 
 import dataclasses
-import logging
 from datetime import date
 from pathlib import Path
 
@@ -80,7 +79,7 @@ def test_publish_creates_file_records_it_and_keeps_revision(conn, snap, out_dir,
     after = row_of(conn, rx_id)
     assert after["exported_file"] == str(out_dir / done.file_name)
     assert (after["revision"], after["updated_at"]) == (before["revision"], before["updated_at"])
-    assert done.opened is True and opened == [out_dir / done.file_name]
+    assert opened == []  # 발행 뒤 파일을 열지 않는다(DEV_PLAN-005 전제 10)
 
 
 # ── 겹침 번호 ────────────────────────────────────────────────────────────────
@@ -213,46 +212,6 @@ def test_missing_user_folder_is_not_created_and_is_rejected(conn, opened, rx_id,
         publish.publish(conn, rx_id, snap, name_format=snap.name_format)
 
     assert not gone.exists()
-
-
-# ── 열기 ─────────────────────────────────────────────────────────────────────
-
-
-def test_open_failure_keeps_file_and_logs_no_name(conn, snap, out_dir, rx_id, monkeypatch, caplog):
-    def boom(path):
-        raise OSError("연결 프로그램 없음")
-
-    monkeypatch.setattr(opener, "open_path", boom)
-
-    with caplog.at_level(logging.DEBUG):
-        done = publish.publish(conn, rx_id, snap, name_format=snap.name_format)
-
-    assert done.opened is False
-    assert (out_dir / done.file_name).is_file()
-    assert "홍길동" not in caplog.text and "4821" not in caplog.text
-    assert done.file_name not in caplog.text and str(out_dir) not in caplog.text
-    assert "OSError" in caplog.text
-
-
-def test_open_export_folder_true_when_folder_exists(conn, snap, out_dir, opened):
-    assert publish.open_export_folder(snap) is True
-    assert opened == [out_dir]
-
-
-def test_open_export_folder_false_when_folder_missing(conn, opened, tmp_path):
-    snap = dataclasses.replace(settings.load_snapshot(conn), export_dir=tmp_path / "gone")
-
-    assert publish.open_export_folder(snap) is False
-    assert opened == []
-
-
-def test_open_export_folder_false_when_open_fails(conn, snap, monkeypatch):
-    def boom(path):
-        raise OSError("x")
-
-    monkeypatch.setattr(opener, "open_path", boom)
-
-    assert publish.open_export_folder(snap) is False
 
 
 def test_stem_prefixes_underscore_on_windows_reserved_name():

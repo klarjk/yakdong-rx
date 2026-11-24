@@ -186,7 +186,7 @@ def test_j3_export_creates_patient_folder_and_names_file_with_prescription_date(
     assert res.json()["file_name"] == "20260105 홍길동.xlsx"
     assert (seen[0].chart_no, seen[0].name, seen[0].pres_date) == ("1", "홍길동", date(2026, 1, 5))
     assert _ledger(db_path, rid) == str(target)
-    assert opened == [target]
+    assert opened == []
 
 
 def test_j4_same_day_reexport_makes_numbered_new_file_and_keeps_old(make_client, db_path, store, opened):
@@ -470,7 +470,7 @@ def test_store_set_gives_no_default_dir_warning(make_client, db_path, store, ope
     assert publish.DEFAULT_DIR_WARNING not in _export(client, rid).json()["warnings"]
 
 
-def test_ledger_and_open_path_include_subfolder_but_response_has_file_name_only(
+def test_ledger_includes_subfolder_but_response_has_file_name_only(
     make_client, db_path, store, opened
 ):
     client, rid = _setup(make_client, db_path, store, _fixed())
@@ -479,7 +479,7 @@ def test_ledger_and_open_path_include_subfolder_but_response_has_file_name_only(
 
     target = store / "0001 홍길동" / "20260105 홍길동.xlsx"
     assert _ledger(db_path, rid) == str(target)
-    assert opened == [target]
+    assert opened == []
     assert res.json()["file_name"] == "20260105 홍길동.xlsx"
     assert "/" not in res.json()["file_name"]
 

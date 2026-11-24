@@ -282,16 +282,11 @@ class HerbSuggestions(BaseModel):
 
 
 class ExportOut(BaseModel):
-    """발행 결과. ``opened``가 거짓이면 파일은 만들어졌고 열기만 실패했다(ADR-002 7-1)."""
+    """발행 결과. 만든 파일은 열지 않는다 — 종이는 앱 안 인쇄로 찍는다(DEV_PLAN-005 전제 10)."""
 
     file_name: str
     warnings: list[str]
     missing_highlights: int
-    opened: bool
-
-
-class OpenedOut(BaseModel):
-    opened: bool
 
 
 # --------------------------------------------------------------------------- 변환
@@ -448,12 +443,6 @@ def herb_suggestions(q: str = "") -> HerbSuggestions:
     with db.connect() as conn:
         found = herbs.search_herbs(conn, q)
     return HerbSuggestions(names=[s.name for s in found])
-
-
-@router.post("/export-folder/open")
-def open_export_folder(snapshot: SettingsSnapshot) -> OpenedOut:
-    """설정의 발행물 저장 폴더를 연다. 화면이 경로를 보내는 자리가 없다(ADR-002 7-1)."""
-    return OpenedOut(opened=publish.open_export_folder(snapshot))
 
 
 def _threshold_reasons(exc: RequestValidationError) -> list[str] | None:
@@ -655,7 +644,7 @@ async def _placement(
 async def export_prescription(
     request: Request, prescription_id: RowIdPath, snapshot: SettingsSnapshot
 ) -> ExportOut:
-    """저장된 처방을 발행하고 연결 프로그램으로 연다. 발행 실패는 409 ``{message}``.
+    """저장된 처방을 발행한다(파일을 열지 않는다). 발행 실패는 409 ``{message}``.
 
     발행 위치 자리가 등록돼 있으면 먼저 확장에 자리를 묻는다(결정 12-7). 확장이 자리를 정하지 못하면
     발행하지 않는다 — 다른 자리에 놓지 않는다.
@@ -691,5 +680,4 @@ async def export_prescription(
         file_name=done.file_name,
         warnings=done.warnings,
         missing_highlights=done.missing_highlights,
-        opened=done.opened,
     )

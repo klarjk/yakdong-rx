@@ -1,4 +1,4 @@
-"""처방 발행 — 파일 이름 정하기·저장 폴더·발행·장부 기록·열기(001-N7, ADR-002 7-1).
+"""처방 발행 — 파일 이름 정하기·저장 폴더·발행·장부 기록(001-N7, ADR-002 7-1).
 
 ``export``는 대상 경로를 받아 그 자리에 xlsx를 놓는 일만 한다. 어디에 어떤 이름으로 놓을지,
 놓은 뒤 무엇을 할지는 이 모듈이 정한다.
@@ -9,7 +9,7 @@
 - **덮어쓰기 경로가 없다.** 이름이 겹치면 ``-2``·``-3``…(발행 위치가 있으면 그 범위)을 붙여 다시
   놓고, 같은 처방을 다시 발행해도 새 파일을 만든다. 겹침은 ``export.ExportTargetExists``로만
   가른다(문구 비교 금지).
-- **여는 경로는 서버가 만든 경로뿐이다.** 화면이 보낸 경로를 여는 함수를 두지 않는다.
+- **발행물을 열지 않는다.** 종이는 앱 안 인쇄로 찍는다(DEV_PLAN-005 전제 10). 화면이 보낸 경로를 받는 자리도 없다.
 - **로그에 파일 이름·경로를 남기지 않는다** — 파일 이름에 환자 이름이 들어 있다. 예외는 종류만.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from yakdong_rx import config, export, opener, textnorm
+from yakdong_rx import config, export, textnorm
 from yakdong_rx import extension as ext
 from yakdong_rx.settings import NAME_PLACEHOLDERS, Settings
 
@@ -156,8 +156,6 @@ class Published:
     file_name: str
     warnings: list[str]
     missing_highlights: int
-    #: 연결 프로그램에 열기를 넘겼는지. 거짓이면 "발행은 됐고 열기만 실패"다.
-    opened: bool
 
 
 def file_stem(name_format: str, *, pres_date: date, chart_no: str, name: str) -> str:
@@ -223,15 +221,6 @@ def place_values(row: sqlite3.Row) -> tuple[str, str, date]:
     return row["patient_no"], row["patient_name"], date.fromisoformat(row["date"])
 
 
-def _open(path: Path) -> bool:
-    try:
-        opener.open_path(path)
-    except Exception as exc:  # noqa: BLE001 - 열기 실패는 종류를 가리지 않고 "열기만 실패"다
-        logger.warning("발행물 열기 실패 (reason=%s)", type(exc).__name__)
-        return False
-    return True
-
-
 def publish(
     conn: sqlite3.Connection,
     prescription_id: int,
@@ -241,7 +230,7 @@ def publish(
     placement: ext.Placement | None = None,
     expect: tuple[str, str, date] | None = None,
 ) -> Published:
-    """저장된 처방 1건을 발행하고 연결 프로그램으로 연다.
+    """저장된 처방 1건을 발행한다. 만든 파일을 열지 않는다.
 
     발행하는 것은 **저장된 값**이다 — 화면의 편집 상태가 아니다. 지운 처방은 발행하지 않는다.
 
@@ -315,16 +304,5 @@ def publish(
         file_name=target.name,
         warnings=[*notes, *result.warnings],
         missing_highlights=result.missing_highlights,
-        opened=_open(target),
     )
 
-
-def open_export_folder(settings: Settings) -> bool:
-    """설정의 발행물 저장 폴더를 연다. 열기를 넘겼으면 참."""
-    try:
-        folder = export_dir(settings)
-    except PublishRejected:
-        return False
-    if not folder.is_dir():
-        return False
-    return _open(folder)

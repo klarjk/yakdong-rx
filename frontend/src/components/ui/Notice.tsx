@@ -26,7 +26,7 @@ export function Notice({
   title: ReactNode;
   /** 사유 문장 목록(•). 서버가 준 문장을 그대로 보인다. */
   items?: ReadonlyArray<string>;
-  /** 오른쪽 약한 단추(「발행 폴더 열기」 등). */
+  /** 오른쪽 약한 단추(「확인하고 저장」 등). */
   action?: ReactNode;
 }) {
   return (

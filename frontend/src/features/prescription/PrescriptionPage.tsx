@@ -381,17 +381,46 @@ function Editor({ options }: { options: Options }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // ── 발행 ──────────────────────────────────────────────────────────────────
-  const openFolder = async () => {
-    try {
-      const { data } = await api.POST("/api/prescription/export-folder/open");
-      if (data?.opened) return;
-    } catch {
-      // 아래 알림으로 알린다
-    }
-    setResult({ tone: "error", title: "발행 폴더를 열지 못했습니다. 설정의 저장 폴더를 확인해 주세요." });
-  };
+  // ── 인쇄(console-look 사양서 7절) ─────────────────────────────────────────
+  // 화면이 지금 그린 지면(저장 안 한 편집 포함)을 찍는다. 그램·합계는 서버 미리보기 글자라, 미리보기가 지금 판에
+  // 닿기 전에는 찍지 않고 기다렸다가 찍는다 — 옛 숫자가 종이에 나가지 않게. 글꼴이 다 실린 뒤에 부른다.
+  const [printQueued, setPrintQueued] = useState(false);
+  const askPrint = useCallback(() => {
+    if (busyRef.current !== null) return;
+    setResult(null);
+    setPrintQueued(true);
+  }, []);
+  useEffect(() => {
+    // 저장·발행이 도는 중이면 그것이 끝난 화면을 찍는다.
+    if (!printQueued || preview.pending || busy !== null) return;
+    let gone = false;
+    void (async () => {
+      await document.fonts?.ready;
+      if (gone) return;
+      setPrintQueued(false);
+      if (preview.data === null) {
+        setResult({ tone: "error", title: "계산 값을 받지 못해 인쇄하지 않았습니다. 잠시 뒤 다시 해 주세요." });
+        return;
+      }
+      window.print();
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [printQueued, preview.pending, preview.data, busy]);
 
+  // Ctrl/⌘+P가 [인쇄]를 대신 누른다(P17). 대화상자가 떠 있으면 받지 않는다.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.code !== "KeyP") return;
+      event.preventDefault();
+      if (document.querySelector('[role="dialog"]') === null) askPrint();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [askPrint]);
+
+  // ── 발행 ──────────────────────────────────────────────────────────────────
   const publish = async () => {
     const now = stateRef.current;
     // 확인을 띄운 뒤에 고쳤으면 저장된 값과 화면이 다르다 — 발행하지 않는다.
@@ -408,16 +437,7 @@ function Editor({ options }: { options: Options }) {
         params: { path: { prescription_id: id } },
       });
       if (data) {
-        setResult(
-          data.opened
-            ? { tone: "success", title: `${done} — ${data.file_name}`, items: data.warnings }
-            : {
-                tone: "manual",
-                title: "파일은 만들었지만 열지 못했습니다.",
-                items: [data.file_name, ...data.warnings],
-                action: { label: "발행 폴더 열기", run: () => void openFolder() },
-              },
-        );
+        setResult({ tone: "success", title: `${done} — ${data.file_name}`, items: data.warnings });
         // 미발행 표시는 서버가 다시 준 값으로만 끈다(낙관적 갱신 없음). 목록도 다시 받는다.
         void queryClient.invalidateQueries({ queryKey: ["prescription"] });
         void api
@@ -712,16 +732,21 @@ function Editor({ options }: { options: Options }) {
                 <p className="m-0 text-small text-muted">{NEED_SAVE}</p>
               ) : null}
             </div>
-            {/* 단추 — 열 맨 아래. 첫 줄 [저장], 둘째 줄 [발행](처방이 필요한 확장 단추는 그 옆, 005-N9) */}
+            {/* 단추 — 열 맨 아래. 첫 줄 [저장][인쇄], 둘째 줄 [발행](처방이 필요한 확장 단추는 그 옆, 005-N9) */}
             <div className="order-6 flex flex-none flex-col gap-2.5">
-              <Button
-                variant="primary"
-                className="w-full"
-                disabled={busy !== null || noPatient}
-                onClick={() => void save(false)}
-              >
-                {busy === "save" ? "저장 중…" : "저장"}
-              </Button>
+              <div className="flex gap-2.5">
+                <Button
+                  variant="primary"
+                  className="flex-1"
+                  disabled={busy !== null || noPatient}
+                  onClick={() => void save(false)}
+                >
+                  {busy === "save" ? "저장 중…" : "저장"}
+                </Button>
+                <Button variant="ink" className="flex-1" disabled={busy !== null || printQueued} onClick={askPrint}>
+                  {printQueued ? "인쇄 준비 중…" : "인쇄"}
+                </Button>
+              </div>
               <div className="flex gap-2.5">
                 <Button
                   variant="ink"

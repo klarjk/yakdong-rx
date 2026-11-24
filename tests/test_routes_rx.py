@@ -440,10 +440,11 @@ def test_export_returns_200_shape_and_places_file(client, db_path, export_dir, o
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert set(body) == {"file_name", "warnings", "missing_highlights", "opened"}
-    assert body["opened"] is True and body["warnings"] == []
+    assert set(body) == {"file_name", "warnings", "missing_highlights"}
+    assert body["warnings"] == []
     assert (export_dir / body["file_name"]).is_file()
-    assert opened_paths == [export_dir / body["file_name"]]
+    # 발행 뒤 파일을 열지 않는다 — 종이는 앱 안 인쇄로 찍는다(DEV_PLAN-005 전제 10)
+    assert opened_paths == []
     assert query(db_path, "SELECT exported_file, revision FROM prescription")[0]["revision"] == 1
 
 
@@ -466,12 +467,11 @@ def test_export_of_deleted_prescription_is_409(client, export_dir, opened_paths)
     assert list(export_dir.iterdir()) == []
 
 
-def test_export_folder_open_takes_no_path_and_opens_settings_folder(client, export_dir, opened_paths):
-    response = post(client, "/api/prescription/export-folder/open", {"path": "/etc"})
+def test_export_folder_open_route_is_gone(client, export_dir, opened_paths):
+    response = post(client, "/api/prescription/export-folder/open", {})
 
-    assert response.status_code == 200
-    assert response.json() == {"opened": True}
-    assert opened_paths == [export_dir]  # 본문의 경로는 무시된다
+    assert response.status_code in (404, 405)
+    assert opened_paths == []
 
 
 # ── 과거 처방 복사 (ADR-004 결정 17-1) ───────────────────────────────────────

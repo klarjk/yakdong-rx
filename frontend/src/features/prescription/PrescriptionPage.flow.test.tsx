@@ -336,7 +336,7 @@ describe("Ctrl+S", () => {
 });
 
 describe("발행", () => {
-  const EXPORTED = { file_name: "가짜파일.xlsx", warnings: [], missing_highlights: 0, opened: true };
+  const EXPORTED = { file_name: "가짜파일.xlsx", warnings: [], missing_highlights: 0 };
 
   it("저장 전·편집 중에는 발행이 꺼져 있고 저장한 뒤 발행할 수 있다는 말이 보인다", async () => {
     const user = await openPatientPage();
