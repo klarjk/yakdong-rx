@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import importlib.util
+import io
+import sys
 from pathlib import Path
 
 import pytest
@@ -58,3 +60,13 @@ def test_allow_pair_is_file_and_match(tmp_path):
 
 def test_tracked_files_are_clean():
     assert public_scan.scan() == []
+
+
+def test_main_prints_korean_on_non_utf8_console(monkeypatch):
+    # 윈도우 빌드 기계의 표준 출력은 cp1252이고, -I 실행은 PYTHONIOENCODING을 읽지 않는다.
+    raw = io.BytesIO()
+    console = io.TextIOWrapper(raw, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", console)
+    assert public_scan.main() == 0
+    console.flush()
+    assert "통과" in raw.getvalue().decode("utf-8")

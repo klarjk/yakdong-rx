@@ -78,6 +78,7 @@ def scan(root: Path = ROOT, allowed: set[tuple[str, str]] | None = None) -> list
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # 윈도우 빌드 기계 표준 출력은 cp1252 — 한글 문구가 죽인다
     hits = scan()
     if hits:
         print("공개 일반 패턴 검사 실패 — 고치거나 tools/public_scan_allow.txt에 사유와 함께 적으세요:")
