@@ -457,7 +457,7 @@
   align-items: flex-start;
   gap: 1mm;
   pointer-events: none;
-  font-family: var(--font-body);
+  font-family: var(--font-sans);
   font-size: 13pt;
 }
 .pf-notices > * {
