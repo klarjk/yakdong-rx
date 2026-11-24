@@ -91,7 +91,7 @@ flowchart TD
 | 005-N3 | 디자인 | 메인 | 005-N1 | — | — | 완료 | docs/dev/design/console-look/spec.md · nodes/005-N3.md |
 | 005-N4 | 설계 | 메인 | 005-N1 | — | — | 완료 | docs/adr/ADR-004-extension-frame-mcp-mac.md(개정 회차 2) · nodes/005-N4.md |
 | 005-N5 | 구현 | 서브 | 005-N3 | — | frontend/src/styles/*, frontend/src/components/ui/*, frontend/src/app/Nav.tsx, frontend/public/(글꼴·licenses), docs/design/DESIGN-SPEC.md 1절 | 완료 | nodes/005-N5.md |
-| 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*(DeletedPage.tsx 제외), frontend/src/features/formula/*, docs/design/DESIGN-SPEC.md 3-1 | 진행(tmux dev-yakdong-rx-005n6 · /Users/klar/Projects/yakdong-rx-nodes/005-n6) | node/005-n6 |
+| 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*(DeletedPage.tsx 제외), frontend/src/features/formula/*, docs/design/DESIGN-SPEC.md 3-1 | 완료(합류 전 — 005-N8) | /Users/klar/Projects/yakdong-rx-nodes/005-n6/docs/dev/plan/nodes/005-N6.md · node/005-n6 |
 | 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 완료(합류 전 — 005-N8) | /Users/klar/Projects/yakdong-rx-nodes/005-n7/docs/dev/plan/nodes/005-N7.md · node/005-n7 |
 | 005-N8 | 실행 | 메인 | 005-N6·005-N7 | — | — | 대기 | — |
 | 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | src/yakdong_rx/extension.py·확장 중개 라우트, frontend/src/features/ext/*, frontend/src/app/*, 흉내 확장 시험 | 대기 | — |
@@ -118,15 +118,17 @@ flowchart TD
 한다. 공용 부품에 모자란 것이 있으면 고치지 않고 보고한다(메인이 메인 브랜치에 더하고 각 워크트리가 다시 받는다).
 `frontend/src/features/ext/*`와 `frontend/src/app/*`는 두 노드 모두 건드리지 않는다.
 
-**005-N8** — 005-N6·005-N7 브랜치를 main에 합류한다(`parallel.md` 합류 절차). 완료 기준: 서버 시험·화면 시험·E2E 전부 통과, 사양서 대조 항목 1~8·10을 맥 크롬 개발 실행으로 확인. 005-N7이 눈으로 봐 달라고 한 자리: 설정 경로 칸 옆 단추 세로 자리, 환자 찾기 칸 돋보기 자리, 가져오기 샘플 표의 항목 색(밝은 17색 — 낮출지 판단).
+**005-N8** — 005-N6·005-N7 브랜치를 main에 합류한다(`parallel.md` 합류 절차). 완료 기준: 서버 시험·화면 시험·E2E 전부 통과, 사양서 대조 항목 1~8·10을 맥 크롬 개발 실행으로 확인. 005-N6이 e2e/patients.spec.ts·settings.spec.ts를 새 화면에 맞췄다 — 005-N7 브랜치와 겹치면 합류 때 해소한다. 005-N7이 눈으로 봐 달라고 한 자리: 설정 경로 칸 옆 단추 세로 자리, 환자 찾기 칸 돋보기 자리, 가져오기 샘플 표의 항목 색(밝은 17색 — 낮출지 판단).
 
 **005-N9** — 구현 범위는 ADR-004 결정 14·15·16과 19-4 구속 대상이다. 착수 전에 P1(날짜를 바꿔도 갱신되지 않음)을 재현해 원인을 확정한다. 코드상 끊긴 곳이 없어 원인은 미확인이고, 본체 날짜 칸(글자 칸 + 달력 단추)이 유력하다. 재현 절차는 비공개 확장 저장소 `docs/research/console-parity-ext.md`에 있다. 원인이 본체면 이 노드가 고치고 005-N11에는 그 항목을 넘기지 않는다.
+
+**005-N10** (005-N6 인계) — frontend/installed/journey.pw.ts가 옛 화면(「새로 입력」·≈ 30 g·「이대로 저장」)을 눌러 설치본 확인 여정이 깨져 있다 — 이 노드가 새 화면에 맞춘다.
 
 **005-N10** — 구현 요령(인쇄 CSS 값, 296mm 한 장 맞춤, 맥은 `afterprint`에 후속 작업, 미리보기 갱신 중 인쇄 막기, 글꼴 적재 뒤 인쇄)은 nodes/005-N2.md가 정본이다.
 
 **005-N11** — 비공개 확장 저장소의 계획서로 넘긴다. 이 계획서에는 완료만 적는다.
 
-**005-N13** — 확인 항목에 "윈도우·맥 각각 실제 프린터로 한 장 — 1쪽·선·글자 자리 대조"를 넣는다(005-N2 제안).
+**005-N13** — 지면 배율이 CSS `tan(atan2())`에 기대므로 윈도우 설치본에서 지면이 창 높이에 맞는지 확인한다(005-N6 발견). 확인 항목에 "윈도우·맥 각각 실제 프린터로 한 장 — 1쪽·선·글자 자리 대조"를 넣는다(005-N2 제안).
 
 **005-N12** — 판 올림 절차는 CLAUDE.md 「명령」을 따른다. 태그를 원격(지금 비공개)에 푸시하는 것은 사전 승인됐다(DECISIONS-005 #2) — 앞 노드가 모두 통과했으면 무인으로 푸시한다.
 
@@ -135,6 +137,7 @@ flowchart TD
 - [ ] docs/design/DESIGN-SPEC.md 2절·2-7·2-9가 옛 화면 기준이다 — 새 사양서(console-look/spec.md)에 맞춰 고쳐 쓴다 (005-N5 발견)
 - [ ] 공용 부품에 링크 모양 단추가 없다 — 「처방전으로」·「삭제한 처방」이 글자 단추 클래스를 직접 적는다. 공용 부품으로 올릴지 정한다 (005-N7 발견)
 - [ ] 밝은 면 위 어두운 글씨 색 이름이 없어 가져오기 샘플 표가 on-primary를 빌려 쓴다 (005-N7 발견)
+- [ ] 쓰임 0건이 된 공용 부품 PreviewNumber·OptionGroup·CycleButton·TagToggle·TagGroup·ManualBadge — 지울지 정한다 (005-N6 발견)
 - [ ] frontend/public/brand-mark.png 쓰임 0건 — 지울지 정한다 (005-N5 발견)
 
 ## 유보 작업
