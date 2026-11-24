@@ -416,6 +416,39 @@ def test_chart_no_conflicts_drops_a_pending_row_once_update_gives_it_another_num
     assert patients.has_pending_conflict(conn, "123") is False
 
 
+def test_update_rejects_moving_another_patient_onto_a_number_with_a_pending_row(conn):
+    # Arrange — 정리 대기 행 0123만 있고 정상 행 123은 없다. 다른 환자 456을 123으로 고치려 한다.
+    pending_id = _raw_patient(conn, "0123", "홍길동")
+    other_id = _raw_patient(conn, "456", "김철수")
+
+    # Act
+    with pytest.raises(patients.PatientRejected) as raised:
+        patients.update(conn, other_id, "123", "김철수")
+
+    # Assert — 같은 번호 셋째 사람이 생기지 않는다. 두 행 모두 그대로다.
+    assert str(raised.value) == patients.PENDING_CONFLICT_MESSAGE
+    assert raised.value.field == "chart_no"
+    assert patients.get(conn, other_id).chart_no == "456"
+    assert patients.get(conn, pending_id).chart_no == "0123"
+
+
+def test_update_lets_a_patient_already_in_the_pending_group_keep_or_settle_its_number(conn):
+    # Arrange — 정상 행 123과 정리 대기 행 0123·00123
+    normal_id = _raw_patient(conn, "123", "김철수")
+    _raw_patient(conn, "0123", "홍길동")
+    long_id = _raw_patient(conn, "00123", "박영희")
+    lone_id = _raw_patient(conn, "0045", "이몽룡")
+
+    # Act — 정상 행은 번호를 둔 채 이름만 고치고, 따로 선 대기 행은 정규화 번호로 정리한다.
+    renamed = patients.update(conn, normal_id, "123", "김영수")
+    settled = patients.update(conn, lone_id, "45", "이몽룡")
+
+    # Assert
+    assert renamed.name == "김영수"
+    assert settled.chart_no == "45"
+    assert patients.get(conn, long_id).chart_no == "00123"
+
+
 def test_register_rejects_a_number_whose_group_has_a_pending_row(conn):
     # Arrange
     _raw_patient(conn, "0123", "홍길동")

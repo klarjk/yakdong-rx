@@ -179,6 +179,7 @@ harvested: 2026-11-24
 | 대기(편성 대상) | 기능 외 #22 · #28 · #47 · #50 · #52 · #53 · #54 · #76 · #116 / 기능 추가(승인) #55 |
 | 보류(파생) — F14가 돌려보냄, 다음 소진에서 회수 | #125 지운 약종 칸 번호 재사용(저장 형식 결정) · #126 앱 안 인쇄 실패 감지 · #127 인쇄 설정 적용 수동 확인 — 모두 DEV_PLAN-001 「## 후속 작업」 |
 | 보류(파생) — F15가 돌려보냄, 다음 소진에서 회수 | #128 병합 범위 정규식 접두사 우회(`xlsxsafe._MERGE_REF`) — DEV_PLAN-002 「## 후속 작업」 |
+| 보류(파생) — F16이 돌려보냄, 다음 소진에서 회수 | #129 맥 전체 화면 창 자리 수동 확인 — DEV_PLAN-003 「## 후속 작업」 |
 
 - **출처 계획서 반영 완료(2026-11-24).** 닫힘 23건 중 열려 있던 9건(#1 · #39 · #40 · #42 · #59 · #85 · #89 · #104 · #124)을 출처 계획서에서 `[x]`와 사유 한 줄로 닫았다(나머지 14건은 이미 `[x]`). #21(DEV_PLAN-001) · #78(DEV_PLAN-003) · #112(DEV_PLAN-005)를 원문 그대로 각 계획서 「## 유보 작업」으로 옮겼다. 묶음 실행은 원장님 지시로 다음 소진부터.
 - #51 보류 사유: 지금도 앱을 다시 켜고 같은 폴더를 고르면 이미 들어간 처방은 「이미 있는 처방」으로 건너뛴다(중복 없음, 다시 읽는 시간만 듦). 항목의 조건(하루에 못 끝내는 수만 장)이 아직 없다.
@@ -190,5 +191,5 @@ harvested: 2026-11-24
 |---|---|---|---|---|---|---|---|
 | F14 | 기능외 | #22 · #28(남은 부분) · #116 | `frontend/src/features/prescription/Paper.tsx` · `paper.css` · `PrescriptionPage.tsx` · `PatientCard.tsx` · `PatientDialog.tsx` · `src/yakdong_rx/routes_rx.py` · `rules.py` | DEV_PLAN-001 · DEV_PLAN-005 | 완료 | — | — |
 | F15 | 기능외 | #50 · #52 · #53 · #54 | `src/yakdong_rx/importing.py` · `routes_import.py` · `xlsxsafe.py` · `frontend/src/features/import/ImportPage.tsx` | DEV_PLAN-002 | 완료 | — | — |
-| F16 | 기능외 | #47 · #76 | `src/yakdong_rx/patients.py` · `desktop.py` | DEV_PLAN-002 · DEV_PLAN-003 | 진행 | — | — |
+| F16 | 기능외 | #47 · #76 | `src/yakdong_rx/patients.py` · `desktop.py` | DEV_PLAN-002 · DEV_PLAN-003 | 완료 | — | — |
 | F17 | 기능 | #55 | `frontend/src/features/import/ImportPage.tsx` | DEV_PLAN-002 | 대기 | — | — |

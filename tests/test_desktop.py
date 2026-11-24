@@ -731,6 +731,54 @@ def test_close_snapshot_is_skipped_outside_windows(monkeypatch):
     assert desktop._close_snapshot(object()) is None
 
 
+def _fake_mac_window(style_mask: int):
+    return types.SimpleNamespace(native=types.SimpleNamespace(styleMask=lambda: style_mask))
+
+
+@pytest.mark.parametrize(
+    "style_mask, expected",
+    [
+        (desktop._NS_FULL_SCREEN_MASK | 0b1111, True),  # 전체 화면
+        (0b1111, False),  # 보통 창(제목줄·닫기·작게·크기 바꾸기)
+    ],
+)
+def test_mac_full_screen_is_read_from_the_window_style_mask(monkeypatch, style_mask, expected):
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+
+    assert desktop._is_full_screen(_fake_mac_window(style_mask)) is expected
+
+
+def test_full_screen_is_never_reported_on_windows(monkeypatch):
+    # 윈도우는 닫을 때 창에게 되돌아갈 자리를 묻는다 — 알림을 거를 일이 없다.
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+
+    assert desktop._is_full_screen(object()) is False
+
+
+def test_notifications_while_full_screen_keep_the_normal_window_place(monkeypatch):
+    # 맥에서 보통 창 (300, 120, 1500, 1000) → 전체 화면(0, 0, 1728, 1117) → 그대로 닫음.
+    # 전체 화면 동안의 이동·크기 알림을 기록하면 다음 기동의 보통 창이 화면 크기로 뜬다.
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    geometry = {"x": 300, "y": 120, "width": 1500, "height": 1000, "maximized": False}
+    window = _fake_mac_window(desktop._NS_FULL_SCREEN_MASK)
+
+    desktop.track_window_move(window, geometry, 0, 0)
+    desktop.track_window_resize(window, geometry, 1728, 1117)
+
+    assert geometry == {"x": 300, "y": 120, "width": 1500, "height": 1000, "maximized": False}
+
+
+def test_notifications_of_a_normal_mac_window_are_recorded(monkeypatch):
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    geometry = {"x": 300, "y": 120, "width": 1500, "height": 1000, "maximized": False}
+    window = _fake_mac_window(0b1111)
+
+    desktop.track_window_move(window, geometry, 310, 130)
+    desktop.track_window_resize(window, geometry, 1400, 900)
+
+    assert geometry == {"x": 310, "y": 130, "width": 1400, "height": 900, "maximized": False}
+
+
 # ── 단일 실행·기동 실패 표시의 맥 분기 ───────────────────────────────────────
 
 posix_only = pytest.mark.skipif(sys.platform == "win32", reason="fcntl 잠금은 윈도우에 없다")

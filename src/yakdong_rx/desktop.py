@@ -438,11 +438,34 @@ def track_close(geometry: dict[str, int | None], restore_bounds: Geometry, maxim
 _WPF_RESTORETOMAXIMIZED = 0x0002
 
 
+#: ``NSWindowStyleMaskFullScreen`` — 맥 창이 전체 화면이거나 그리로 드나드는 중이다.
+_NS_FULL_SCREEN_MASK = 1 << 14
+
+
+def _is_full_screen(window) -> bool:
+    """맥 창이 전체 화면인가. 윈도우는 닫을 때 창에게 되돌아갈 자리를 물으므로 언제나 ``False``다."""
+    if sys.platform != "darwin":
+        return False
+    return bool(window.native.styleMask() & _NS_FULL_SCREEN_MASK)
+
+
+def track_window_move(window, geometry: dict[str, int | None], x: int, y: int) -> None:
+    """이동 알림을 기록한다. 맥 전체 화면 동안의 알림은 버린다 — 보통 창 자리가 화면 크기로 덮이지 않게."""
+    if not _is_full_screen(window):
+        track_move(geometry, x, y)
+
+
+def track_window_resize(window, geometry: dict[str, int | None], width: int, height: int) -> None:
+    """크기 알림을 기록한다. 맥 전체 화면 동안의 알림은 버린다(:func:`track_window_move`와 같은 까닭)."""
+    if not _is_full_screen(window):
+        track_resize(geometry, width, height)
+
+
 def _close_snapshot(window) -> tuple[Geometry, bool] | None:
     """닫는 순간의 보통 창 자리(논리 픽셀)와 최대화 여부.
 
-    윈도우는 창에게 직접 묻는다. 맥은 개발 실행뿐이라 묻지 않고 알림 기록을 그대로 쓴다(``None``) —
-    그래서 맥에서 전체 화면인 채 닫으면 보통 창 자리에 전체 화면 크기가 남을 수 있다.
+    윈도우는 창에게 직접 묻는다. 맥은 묻지 않고 알림 기록을 그대로 쓴다(``None``) — 전체 화면 동안의
+    알림은 기록하지 않으므로(:func:`track_window_move`), 전체 화면인 채 닫아도 들어가기 전 자리가 남는다.
     """
     if sys.platform != "win32":
         return None
@@ -857,10 +880,10 @@ def main(extensions: Sequence[object] = ()) -> int:
         window.events.loaded += on_loaded
 
         def on_moved(x: int, y: int) -> None:
-            track_move(geometry, x, y)
+            track_window_move(window, geometry, x, y)
 
         def on_resized(width: int, height: int) -> None:
-            track_resize(geometry, width, height)
+            track_window_resize(window, geometry, width, height)
 
         def on_maximized() -> None:
             geometry["maximized"] = True

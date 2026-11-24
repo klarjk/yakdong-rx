@@ -247,9 +247,13 @@ def update(
 
     잘못 만든 환자를 바로잡는 길이다(ADR-001 §2-3 — 환자 삭제는 없다). **처방 행의 이름·번호는
     건드리지 않는다** — 발행한 종이에 찍힌 값이 그 처방의 사실이다. 다른 환자의 차트번호로는
-    바꾸지 않는다(덮지 않는다).
+    바꾸지 않는다(덮지 않는다). 정리 대기 번호로는 그 묶음 밖의 환자를 옮기지 않는다(ADR-003 §1-4) —
+    묶음 안의 환자가 번호를 두거나 정규화 번호로 정리하는 것은 막지 않는다.
     """
     key, clean_name = _checked(chart_no, name)
+    current = get(conn, patient_id)
+    if current is not None and textnorm.chart_no(current.chart_no) != key and has_pending_conflict(conn, key):
+        raise PatientRejected(PENDING_CONFLICT_MESSAGE, "chart_no")
     stamp = now or datetime.now().isoformat(timespec="seconds")
     try:
         cur = conn.execute(
