@@ -186,7 +186,7 @@ harvested: 2026-11-24
 
 | 묶음ID | 구분 | 항목 | 착지 파일 | 출처 계획서 | 상태 | 위임처 | 워크트리 |
 |---|---|---|---|---|---|---|---|
-| F14 | 기능외 | #22 · #28(남은 부분) · #116 | `frontend/src/features/prescription/Paper.tsx` · `paper.css` · `PrescriptionPage.tsx` · `PatientCard.tsx` · `PatientDialog.tsx` · `src/yakdong_rx/routes_rx.py` · `rules.py` | DEV_PLAN-001 · DEV_PLAN-005 | 대기 | — | — |
+| F14 | 기능외 | #22 · #28(남은 부분) · #116 | `frontend/src/features/prescription/Paper.tsx` · `paper.css` · `PrescriptionPage.tsx` · `PatientCard.tsx` · `PatientDialog.tsx` · `src/yakdong_rx/routes_rx.py` · `rules.py` | DEV_PLAN-001 · DEV_PLAN-005 | 진행 | — | — |
 | F15 | 기능외 | #50 · #52 · #53 · #54 | `src/yakdong_rx/importing.py` · `routes_import.py` · `xlsxsafe.py` · `frontend/src/features/import/ImportPage.tsx` | DEV_PLAN-002 | 대기 | — | — |
 | F16 | 기능외 | #47 · #76 | `src/yakdong_rx/patients.py` · `desktop.py` | DEV_PLAN-002 · DEV_PLAN-003 | 대기 | — | — |
 | F17 | 기능 | #55 | `frontend/src/features/import/ImportPage.tsx` | DEV_PLAN-002 | 대기 | — | — |
