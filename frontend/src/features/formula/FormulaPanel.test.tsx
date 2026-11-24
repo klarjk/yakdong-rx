@@ -1,12 +1,12 @@
 // 처방 서식 패널 — 찾기·얹기(서버 응답 그대로 전달)·저장(409 덮어쓰기·422 막힘)·내 서식 지우기.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AppliedFormula, PrescriptionDraft } from "@/contracts/formula";
 
-import FormulaPanel from "./FormulaPanel";
+import FormulaPanel, { NO_UNDO, type PanelResult } from "./FormulaPanel";
 
 // jsdom의 Request는 상대 주소를 풀지 못한다 — 기준 주소를 둔 클라이언트로 바꿔 낀다.
 vi.mock("@/api/client", async () => {
@@ -110,15 +110,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderPanel() {
+function renderPanel(draft: PrescriptionDraft = DRAFT) {
   const onApply = vi.fn<(formula: AppliedFormula) => void>();
+  const onResult = vi.fn<(result: PanelResult | null) => void>();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const tree = (d: PrescriptionDraft) => (
     <QueryClientProvider client={client}>
-      <FormulaPanel draft={DRAFT} onApply={onApply} />
-    </QueryClientProvider>,
+      <FormulaPanel draft={d} onApply={onApply} onResult={onResult} />
+    </QueryClientProvider>
   );
-  return { onApply, user: userEvent.setup() };
+  const view = render(tree(draft));
+  return { onApply, onResult, user: userEvent.setup(), rerenderWith: (d: PrescriptionDraft) => view.rerender(tree(d)) };
+}
+
+/** 마지막으로 결과 자리에 낸 줄글(null로 비운 호출은 건너뛴다). */
+function lastResult(onResult: { mock: { calls: Array<[PanelResult | null]> } }): PanelResult | undefined {
+  return onResult.mock.calls.map(([r]) => r).filter((r) => r !== null).at(-1) ?? undefined;
 }
 
 const SEARCH_FOUND = { "/api/formula/search": () => json({ candidates: CANDIDATES }) };
@@ -132,7 +139,7 @@ describe("서식 찾기와 얹기", () => {
     });
     const { onApply, user } = renderPanel();
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
     const buttons = await screen.findAllByRole("button", { name: "가짜탕 얹기" });
     const [mine, base] = buttons as [HTMLElement, HTMLElement];
     expect(mine).toHaveTextContent("내 서식");
@@ -146,7 +153,9 @@ describe("서식 찾기와 얹기", () => {
     expect(await sentTo("/api/formula/template/3")).toHaveLength(1);
     expect(await sentTo("/api/formula/user/7")).toHaveLength(0);
 
-    await user.click(mine);
+    // 고르면 후보가 비므로 찾기 칸을 고쳐 후보를 다시 불러온다
+    await user.type(screen.getByLabelText("처방 불러오기"), "탕");
+    await user.click((await screen.findAllByRole("button", { name: "가짜탕 얹기" }))[0]!);
 
     expect(onApply).toHaveBeenCalledTimes(2);
     expect(onApply).toHaveBeenLastCalledWith({ ...APPLIED, don_to_gram: "4" });
@@ -157,7 +166,7 @@ describe("서식 찾기와 얹기", () => {
     respond(SEARCH_FOUND);
     const { user } = renderPanel();
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), " 가짜 탕 ");
+    await user.type(screen.getByLabelText("처방 불러오기"), " 가짜 탕 ");
     await screen.findAllByRole("button", { name: "가짜탕 얹기" });
 
     const searches = await sentTo("/api/formula/search");
@@ -168,17 +177,17 @@ describe("서식 찾기와 얹기", () => {
     respond({ "/api/formula/search": () => json({ candidates: [] }) });
     const { user } = renderPanel();
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "없는탕");
+    await user.type(screen.getByLabelText("처방 불러오기"), "없는탕");
 
     expect(await screen.findByText("맞는 서식이 없습니다.")).toBeInTheDocument();
   });
 });
 
-describe("현재 처방을 서식으로 저장", () => {
-  const SAVE_BODY = (overwrite: boolean) => ({
+describe("서식으로 저장", () => {
+  const SAVE_BODY = (overwrite: boolean, formulaName = DRAFT.formula_name) => ({
     overwrite,
     formula: {
-      formula_name: DRAFT.formula_name,
+      formula_name: formulaName,
       formula_source: DRAFT.formula_source,
       chub_count: DRAFT.chub_count,
       dose_cc: DRAFT.dose_cc,
@@ -188,89 +197,194 @@ describe("현재 처방을 서식으로 저장", () => {
       caution_tags: DRAFT.caution_tags,
     },
   });
+  const CONFLICT = () => json({ message: "같은 이름의 서식이 이미 있습니다." }, 409);
 
-  it("서식 칸만 그대로 보내고 성공하면 성공 알림을 띄운다", async () => {
-    respond({
-      "/api/formula/user": () => json({ id: 9, formula_name: "가짜탕", replaced: false }),
-    });
-    const { user } = renderPanel();
+  it("서식 칸만 그대로 보내고 성공하면 결과 자리에 성공 줄글을 낸다", async () => {
+    respond({ "/api/formula/user": () => json({ id: 9, formula_name: "가짜탕", replaced: false }) });
+    const { user, onResult } = renderPanel();
 
-    await user.click(screen.getByRole("button", { name: "현재 처방을 서식으로 저장" }));
+    await user.click(screen.getByRole("button", { name: "서식으로 저장" }));
 
-    expect(await screen.findByText(/서식으로 저장했습니다 — 가짜탕/)).toBeInTheDocument();
+    await waitFor(() => expect(lastResult(onResult)?.title).toBe("서식으로 저장했습니다 — 가짜탕"));
+    expect(lastResult(onResult)?.tone).toBe("success");
     const [sent] = await sentTo("/api/formula/user");
     expect(sent?.method).toBe("POST");
     expect(sent?.body).toEqual(SAVE_BODY(false));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("같은 이름이면 대화상자로 묻고 덮어쓰기를 누르면 같은 본문에 overwrite true로 다시 보낸다", async () => {
+  it("같은 이름이면 대화상자 없이 결과 자리에 덮어쓰기 확인을 내고, 확인을 눌러야 overwrite true로 다시 보낸다", async () => {
     let calls = 0;
     respond({
       "/api/formula/user": () =>
-        ++calls === 1
-          ? json({ message: "같은 이름의 서식이 이미 있습니다." }, 409)
-          : json({ id: 7, formula_name: "가짜탕", replaced: true }),
+        ++calls === 1 ? CONFLICT() : json({ id: 7, formula_name: "가짜탕", replaced: true }),
     });
-    const { user } = renderPanel();
+    const { user, onResult } = renderPanel();
 
-    await user.click(screen.getByRole("button", { name: "현재 처방을 서식으로 저장" }));
-    await screen.findByText("같은 이름의 서식이 있습니다");
-    await user.click(screen.getByRole("button", { name: "덮어쓰기" }));
+    await user.click(screen.getByRole("button", { name: "서식으로 저장" }));
+    await waitFor(() => expect(lastResult(onResult)?.action?.label).toBe("덮어씁니다"));
+    const ask = lastResult(onResult)!;
 
-    expect(await screen.findByText(/덮어썼습니다 — 가짜탕/)).toBeInTheDocument();
+    expect(ask.title).toBe("같은 이름의 서식이 있습니다 — 덮어쓸까요?");
+    expect(ask.items).toContain(NO_UNDO);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await sentTo("/api/formula/user")).toHaveLength(1);
+
+    ask.action!.run();
+
+    await waitFor(() => expect(lastResult(onResult)?.title).toBe("덮어썼습니다 — 가짜탕"));
     const sent = await sentTo("/api/formula/user");
     expect(sent.map((s) => s.body)).toEqual([SAVE_BODY(false), SAVE_BODY(true)]);
   });
 
-  it("덮어쓰기를 그만두면 다시 보내지 않는다", async () => {
+  it("확인을 띄운 뒤 처방명을 고치고 덮어씁니다를 누르면 고친 이름은 덮어쓰기 없이 다시 묻는다 — 확인한 적 없는 서식을 덮지 않게", async () => {
+    let calls = 0;
     respond({
-      "/api/formula/user": () => json({ message: "같은 이름의 서식이 이미 있습니다." }, 409),
+      "/api/formula/user": () =>
+        ++calls === 1 ? CONFLICT() : json({ id: 7, formula_name: "고친탕", replaced: false }),
     });
-    const { user } = renderPanel();
+    const { user, onResult, rerenderWith } = renderPanel();
 
-    await user.click(screen.getByRole("button", { name: "현재 처방을 서식으로 저장" }));
-    await screen.findByText("같은 이름의 서식이 있습니다");
-    await user.click(screen.getByRole("button", { name: "그만두기" }));
+    await user.click(screen.getByRole("button", { name: "서식으로 저장" }));
+    await waitFor(() => expect(lastResult(onResult)?.action).toBeDefined());
+    const ask = lastResult(onResult)!;
+    rerenderWith({ ...DRAFT, formula_name: "고친탕" });
+    ask.action!.run();
 
-    expect(screen.queryByText("같은 이름의 서식이 있습니다")).not.toBeInTheDocument();
+    await waitFor(() => expect(lastResult(onResult)?.title).toBe("서식으로 저장했습니다 — 고친탕"));
+    const sent = await sentTo("/api/formula/user");
+    expect(sent[1]?.body).toEqual(SAVE_BODY(false, "고친탕"));
+  });
+
+  it("확인을 띄우기만 하고 누르지 않으면 다시 보내지 않는다", async () => {
+    respond({ "/api/formula/user": CONFLICT });
+    const { user, onResult } = renderPanel();
+
+    await user.click(screen.getByRole("button", { name: "서식으로 저장" }));
+    await waitFor(() => expect(lastResult(onResult)?.action).toBeDefined());
+
     expect(await sentTo("/api/formula/user")).toHaveLength(1);
   });
 
-  it("422로 막히면 막은 사유 문장들을 알림에 모두 보여 준다", async () => {
+  it("422로 막히면 막은 사유 문장들을 결과 자리 items로 낸다", async () => {
     respond({
       "/api/formula/user": () =>
         json({ blocking: ["약재가 하나도 없습니다.", "처방명이 비었습니다."] }, 422),
     });
-    const { user } = renderPanel();
+    const { user, onResult } = renderPanel();
 
-    await user.click(screen.getByRole("button", { name: "현재 처방을 서식으로 저장" }));
+    await user.click(screen.getByRole("button", { name: "서식으로 저장" }));
 
-    expect(await screen.findByText("서식으로 저장할 수 없습니다")).toBeInTheDocument();
-    expect(screen.getByText("약재가 하나도 없습니다.")).toBeInTheDocument();
-    expect(screen.getByText("처방명이 비었습니다.")).toBeInTheDocument();
+    await waitFor(() => expect(lastResult(onResult)?.title).toBe("서식으로 저장할 수 없습니다"));
+    expect(lastResult(onResult)?.tone).toBe("error");
+    expect(lastResult(onResult)?.items).toEqual(["약재가 하나도 없습니다.", "처방명이 비었습니다."]);
   });
 });
 
 describe("내 서식 지우기", () => {
-  it("확인 대화상자에서 지우기를 누르면 삭제 주소를 부르고, 기본 서식 행에는 지우기 단추가 없다", async () => {
+  it("지움을 누르면 바로 지우지 않고 확인을 내며, 확인을 눌러야 삭제 주소를 부른다. 기본 서식 행에는 지움이 없다", async () => {
     respond({
       ...SEARCH_FOUND,
       "/api/formula/user/7/delete": () => json({ message: "지웠습니다." }),
     });
-    const { user } = renderPanel();
+    const { user, onResult } = renderPanel();
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
     expect(await screen.findAllByRole("button", { name: "가짜탕 얹기" })).toHaveLength(2);
+    const remove = screen.getByRole("button", { name: "가짜탕 서식 지우기" });
     expect(screen.getAllByRole("button", { name: "가짜탕 서식 지우기" })).toHaveLength(1);
+    expect(remove).toHaveTextContent("지움");
+    expect(remove).toHaveAttribute("tabindex", "-1");
 
-    await user.click(screen.getByRole("button", { name: "가짜탕 서식 지우기" }));
-    await screen.findByText("이 서식을 지울까요?");
+    await user.click(remove);
+
+    const ask = lastResult(onResult)!;
+    expect(ask.title).toBe("이 서식을 지울까요? — 아직 지우지 않았습니다");
+    expect(ask.items).toContain(NO_UNDO);
+    expect(ask.action?.label).toBe("지웁니다");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(await sentTo("/api/formula/user/7/delete")).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "지우기" }));
 
-    expect(await screen.findByText(/지웠습니다\. — 가짜탕/)).toBeInTheDocument();
+    ask.action!.run();
+
+    await waitFor(() => expect(lastResult(onResult)?.title).toBe("지웠습니다. — 가짜탕"));
     const [sent] = await sentTo("/api/formula/user/7/delete");
     expect(sent?.method).toBe("POST");
+  });
+
+  it("지우기가 실패하면 성공 줄글을 내지 않고 실패를 알린다", async () => {
+    respond({
+      ...SEARCH_FOUND,
+      "/api/formula/user/7/delete": () => json({ message: "없음" }, 404),
+    });
+    const { user, onResult } = renderPanel();
+
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
+    await user.click(await screen.findByRole("button", { name: "가짜탕 서식 지우기" }));
+    lastResult(onResult)!.action!.run();
+
+    await waitFor(() => expect(lastResult(onResult)?.title).toBe("서식을 지우지 못했습니다."));
+    expect(lastResult(onResult)?.tone).toBe("error");
+  });
+});
+
+describe("찾기 칸의 동작", () => {
+  it("고르면 후보만 비우고 찾기 칸 글자는 남으며, 칸을 다시 고치면 후보가 돌아온다", async () => {
+    respond({ ...SEARCH_FOUND, "/api/formula/template/3": () => json(APPLIED), "/api/formula/user/7": () => json(APPLIED) });
+    const { user } = renderPanel();
+    const box = screen.getByLabelText("처방 불러오기");
+
+    await user.type(box, "가짜");
+    const [mine] = await screen.findAllByRole("button", { name: "가짜탕 얹기" });
+    await user.click(mine!);
+
+    await waitFor(() => expect(screen.queryByRole("button", { name: "가짜탕 얹기" })).not.toBeInTheDocument());
+    expect(box).toHaveValue("가짜");
+
+    await user.type(box, "탕");
+
+    expect(await screen.findAllByRole("button", { name: "가짜탕 얹기" })).toHaveLength(2);
+  });
+
+  it("글자를 칠 때마다 보내지 않고 200ms 멎은 뒤 마지막 글자로 한 번만 보낸다", async () => {
+    respond(SEARCH_FOUND);
+    const { user } = renderPanel();
+
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜탕");
+    await screen.findAllByRole("button", { name: "가짜탕 얹기" });
+
+    const searches = await sentTo("/api/formula/search");
+    expect(searches.map((s) => s.search.get("q"))).toEqual(["가짜탕"]);
+  });
+
+  it("찾기 칸이 비어 있으면 아무것도 보내지 않는다", async () => {
+    respond(SEARCH_FOUND);
+    renderPanel();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(await sentTo("/api/formula/search")).toHaveLength(0);
+  });
+
+  it("출처 딱지와 출전이 같은 글자면 한 번만 그리고, 다르면 출전도 그린다", async () => {
+    respond({
+      "/api/formula/search": () =>
+        json({
+          candidates: [
+            { origin: "template", id: 3, formula_name: "같은탕", formula_source: "기본 서식" },
+            { origin: "template", id: 4, formula_name: "다른탕", formula_source: "가상출전" },
+          ],
+          unavailable: [],
+        }),
+    });
+    const { user } = renderPanel();
+
+    await user.type(screen.getByLabelText("처방 불러오기"), "탕");
+
+    const same = await screen.findByRole("button", { name: "같은탕 얹기" });
+    const other = screen.getByRole("button", { name: "다른탕 얹기" });
+    expect(within(same).getAllByText("기본 서식")).toHaveLength(1);
+    expect(within(other).getByText("기본 서식")).toBeInTheDocument();
+    expect(within(other).getByText("가상출전")).toBeInTheDocument();
   });
 });
 
@@ -290,20 +404,8 @@ describe("확장 서식 줄", () => {
   const EXT_APPLIED: AppliedFormula = { ...APPLIED, formula_name: "확장가짜탕" };
 
   function renderExt(_unused: null, draft: PrescriptionDraft = DRAFT) {
-    const onApply = vi.fn<(formula: AppliedFormula, memo?: string) => void>();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const tree = (d: PrescriptionDraft) => (
-      <QueryClientProvider client={client}>
-        <FormulaPanel draft={d} onApply={onApply} />
-      </QueryClientProvider>
-    );
-    const view = render(tree(draft));
-    return {
-      onApply,
-      user: userEvent.setup(),
-      rerenderWith: (d: PrescriptionDraft) => view.rerender(tree(d)),
-      unmount: view.unmount,
-    };
+    const { onApply, user, rerenderWith } = renderPanel(draft);
+    return { onApply: onApply as unknown as ReturnType<typeof vi.fn<(formula: AppliedFormula, memo?: string) => void>>, user, rerenderWith, unmount: () => cleanup() };
   }
 
   /** 얹기 요청마다 ref별로 응답을 쥐고 있다가 풀어 주는 흉내. */
@@ -330,7 +432,7 @@ describe("확장 서식 줄", () => {
     });
     const { user } = renderExt(null);
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
 
     const buttons = await screen.findAllByRole("button", { name: "가짜탕 얹기" });
     expect(buttons).toHaveLength(3);
@@ -346,7 +448,7 @@ describe("확장 서식 줄", () => {
     });
     const { user } = renderExt(null);
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
 
     expect(await screen.findByText("예시출처 서식을 지금 찾지 못했습니다")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "가짜탕 얹기" })).toBeInTheDocument();
@@ -356,7 +458,7 @@ describe("확장 서식 줄", () => {
     respond({ "/api/formula/search": () => json({ candidates: [EXT_A], unavailable: [] }) });
     const { user } = renderExt(null);
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
     await screen.findByRole("button", { name: "가짜탕 얹기" });
 
     expect(screen.queryByText(/서식을 지금 찾지 못했습니다/)).not.toBeInTheDocument();
@@ -365,11 +467,11 @@ describe("확장 서식 줄", () => {
   it("확장 줄을 누르면 ref와 그 순간의 메모를 보내고, 메모가 그대로면 합친 메모를 onApply에 넘긴다", async () => {
     respond({
       "/api/formula/search": () => json({ candidates: [EXT_A], unavailable: [] }),
-      [EXT_PATH]: () => json({ formula: EXT_APPLIED, memo: "원래 메모\n덧붙임" }),
+      [EXT_PATH]: () => json({ formula: EXT_APPLIED, memo: "원래 메모\n덧붙임", unfamiliar: [] }),
     });
     const { user, onApply } = renderExt(null, { ...DRAFT, memo: "원래 메모" });
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
     await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
 
     await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
@@ -383,11 +485,11 @@ describe("확장 서식 줄", () => {
     const gates = holdApply();
     const { user, onApply, rerenderWith } = renderExt(null, { ...DRAFT, memo: "처음" });
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
     await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
     await waitFor(() => expect(gates.has("ref-a")).toBe(true));
     rerenderWith({ ...DRAFT, memo: "처음 + 고침" });
-    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: "처음\n덧붙임" }));
+    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: "처음\n덧붙임", unfamiliar: [] }));
 
     await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
     expect(onApply).toHaveBeenCalledWith(EXT_APPLIED);
@@ -399,11 +501,11 @@ describe("확장 서식 줄", () => {
     const gates = holdApply();
     const { user, onApply, unmount } = renderExt(null);
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
     await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
     await waitFor(() => expect(gates.has("ref-a")).toBe(true));
     unmount();
-    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: null }));
+    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: null, unfamiliar: [] }));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(onApply).not.toHaveBeenCalled();
@@ -413,11 +515,11 @@ describe("확장 서식 줄", () => {
     const gates = holdApply();
     const { user, onApply, rerenderWith } = renderExt(null, { ...DRAFT, memo: "처음" });
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
     await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
     await waitFor(() => expect(gates.has("ref-a")).toBe(true));
     rerenderWith({ ...DRAFT, memo: "처음", pres_date: "2026.10.5" });
-    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: "처음\n덧붙임" }));
+    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: "처음\n덧붙임", unfamiliar: [] }));
 
     await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
     expect(onApply).toHaveBeenCalledWith(EXT_APPLIED, "처음\n덧붙임");
@@ -429,13 +531,13 @@ describe("확장 서식 줄", () => {
     const { user, onApply } = renderExt(null);
     const second: AppliedFormula = { ...APPLIED, formula_name: "둘째가짜탕" };
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
     await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
     await user.click(screen.getByRole("button", { name: "가짜탕2 얹기" }));
     await waitFor(() => expect(gates.size).toBe(2));
-    gates.get("ref-b")?.(json({ formula: second, memo: null }));
+    gates.get("ref-b")?.(json({ formula: second, memo: null, unfamiliar: [] }));
     await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
-    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: null }));
+    gates.get("ref-a")?.(json({ formula: EXT_APPLIED, memo: null, unfamiliar: [] }));
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(onApply).toHaveBeenCalledTimes(1);
@@ -450,16 +552,38 @@ describe("확장 서식 줄", () => {
     });
     const { user, onApply } = renderExt(null);
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
-    const [mine, base] = (await screen.findAllByRole("button", { name: "가짜탕 얹기" })) as [
-      HTMLElement,
-      HTMLElement,
-    ];
-    await user.click(mine);
-    await user.click(base);
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
+    const [mine] = await screen.findAllByRole("button", { name: "가짜탕 얹기" });
+    await user.click(mine!);
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(1));
+    await user.type(screen.getByLabelText("처방 불러오기"), "탕");
+    await user.click((await screen.findAllByRole("button", { name: "가짜탕 얹기" }))[1]!);
 
     await waitFor(() => expect(onApply).toHaveBeenCalledTimes(2));
     expect(onApply.mock.calls.map((call) => call.length)).toEqual([1, 1]);
+  });
+
+  it("낯선 약재가 있으면 얹은 뒤 후보 자리에 처방명과 약재 이름을 알리고, 없으면 알림이 없다", async () => {
+    let unfamiliar: string[] = ["가약재", "나약재"];
+    respond({
+      "/api/formula/search": () => json({ candidates: [EXT_A], unavailable: [] }),
+      [EXT_PATH]: () => json({ formula: EXT_APPLIED, memo: null, unfamiliar }),
+    });
+    const { user, onApply } = renderExt(null);
+    const box = screen.getByLabelText("처방 불러오기");
+
+    await user.type(box, "가짜");
+    await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
+
+    expect(await screen.findByText("확장가짜탕 처방을 얹었습니다 — 평소 쓰지 않는 약재: 가약재·나약재")).toBeInTheDocument();
+    expect(onApply).toHaveBeenCalledWith(EXT_APPLIED);
+
+    unfamiliar = [];
+    await user.type(box, "탕");
+    await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
+    await waitFor(() => expect(onApply).toHaveBeenCalledTimes(2));
+
+    expect(screen.queryByText(/평소 쓰지 않는 약재/)).not.toBeInTheDocument();
   });
 
   it.each([404, 503])("얹기가 %i로 실패하면 서버 message를 안내로 보이고 onApply는 부르지 않는다", async (status) => {
@@ -469,7 +593,7 @@ describe("확장 서식 줄", () => {
     });
     const { user, onApply } = renderExt(null);
 
-    await user.type(screen.getByLabelText("처방명으로 찾기"), "가짜");
+    await user.type(screen.getByLabelText("처방 불러오기"), "가짜");
     await user.click(await screen.findByRole("button", { name: "가짜탕 얹기" }));
 
     expect(await screen.findByText("예시출처 서식을 열지 못했습니다")).toBeInTheDocument();

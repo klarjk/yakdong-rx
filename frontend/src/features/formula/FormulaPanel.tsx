@@ -1,19 +1,22 @@
-// 처방 서식 패널 — 계약은 `@/contracts/formula`(ADR-002 2-6 #13). 본문은 001-N10만 채운다.
+// 서식 찾기 판 — 계약은 `@/contracts/formula`(ADR-002 2-6 #13). 가운데 열 맨 위에 늘 있다(console-look 사양서 3-3).
 //
 // - 처방명으로 찾아 고르면 서버가 준 `AppliedFormula`를 그대로 `onApply`에 넘긴다. 숫자는 서버가
 //   format_exact로 만든 문자열이고, 화면은 다듬거나 바꾸지 않는다(ADR-002 3-4).
 // - 질의어·처방명도 친 그대로 보낸다 — 정규화는 서버 한 곳이다(3-5).
-// - 「현재 처방을 서식으로 저장」은 편집 상태의 서식 칸만 보낸다. 그램은 서버가 다시 계산한다.
+// - 고르면 후보만 비우고 찾기 칸은 남는다(P22). 출전이 출처 딱지와 같은 글자면 적지 않는다(P23).
+// - 「서식으로 저장」은 편집 상태의 서식 칸만 보낸다. 그램은 서버가 다시 계산한다.
 //   같은 이름이 있으면 서버가 409로 묻고, 확인하면 덮어쓰기를 붙여 다시 보낸다.
-// - 저장·지우기는 서버 응답이 온 뒤에만 목록에 보인다(낙관적 갱신 없음, 3-7).
+// - 서식 저장·지우기의 확인과 결과는 대화상자가 아니라 `onResult`로 결과 자리(단추 위 줄글)에 낸다(P19·P25·P26).
+//   저장·지우기는 서버 응답이 온 뒤에만 목록에 보인다(낙관적 갱신 없음, 3-7).
 // - 확장 서식 줄(ADR-004 11-5·11-6)은 출처 표시를 서버가 준 글자로 그리고, 얹기는 지금 메모를 실어 보낸다.
 //   응답이 올 때 메모 칸이 보낸 값과 글자 그대로 같을 때만 합친 메모를 넘긴다. 연달아 누르면 마지막 응답만 반영한다.
+//   이력에 없는 약재(서버가 가린 `unfamiliar`, 결정 17-4)는 이름을 바꾸지 않고 후보 자리에 알리기만 한다(P24).
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
-import { Button, ConfirmDialog, Notice, TextField, type NoticeTone } from "@/components/ui";
+import { Badge, Button, ListRow, Notice, RowAction, TextField, type NoticeTone } from "@/components/ui";
 import type { FormulaPanelProps } from "@/contracts/formula";
 
 type Candidate = components["schemas"]["SearchOut"]["candidates"][number];
@@ -21,12 +24,23 @@ type Candidate = components["schemas"]["SearchOut"]["candidates"][number];
 /** 응답 전에 메모가 바뀌었을 때의 안내(ADR-004 11-6). */
 export const MEMO_CHANGED = "메모가 바뀌어 덧붙이지 않았습니다";
 
-/** 찾기 지연 — 처방전 미리보기와 같은 값. */
-export const SEARCH_DELAY_MS = 300;
+/** 찾기 지연 — 원본 콘솔과 같은 값(P22). */
+export const SEARCH_DELAY_MS = 200;
+
+/** 덮어쓰기·지우기 확인에 싣는 문장(P25). */
+export const NO_UNDO = "되돌릴 수 없습니다 — 옛 내용이 사라지고 다시 불러올 수 없습니다.";
 
 const UNREACHABLE = "서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.";
 
-type Shown = { tone: NoticeTone; title: string; items?: ReadonlyArray<string> };
+/** 결과 자리에 낼 줄글. `action`이 있으면 그 단추를 눌러야 실행한다(확인). */
+export type PanelResult = {
+  tone: NoticeTone;
+  title: string;
+  items?: ReadonlyArray<string>;
+  action?: { label: string; run: () => void };
+};
+
+type Shown = { tone: NoticeTone; title: string };
 
 function useDebounced(value: string): string {
   const [settled, setSettled] = useState(value);
@@ -37,19 +51,28 @@ function useDebounced(value: string): string {
   return settled;
 }
 
-export default function FormulaPanel({ draft, onApply }: FormulaPanelProps) {
+function originOf(candidate: Candidate): string {
+  return candidate.origin === "user" ? "내 서식" : candidate.origin === "ext" ? candidate.badge : "기본 서식";
+}
+
+export default function FormulaPanel({
+  draft,
+  onApply,
+  onResult,
+}: FormulaPanelProps & { onResult: (result: PanelResult | null) => void }) {
   const [query, setQuery] = useState("");
   const asked = useDebounced(query);
   const queryClient = useQueryClient();
+  /** 후보 자리에 남기는 얹기 안내(낯선 약재·메모·얹기 실패). */
   const [notice, setNotice] = useState<Shown | null>(null);
+  /** 고르거나 지운 뒤에는 후보를 비운다 — 찾기 칸을 다시 고치면 돌아온다. */
+  const [listed, setListed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [overwriteOpen, setOverwriteOpen] = useState(false);
-  const [removing, setRemoving] = useState<Candidate | null>(null);
-  // 응답 순간의 메모 칸 값과 마지막 얹기 요청 번호 — 렌더마다 최신으로 둔다.
-  const memoNow = useRef(draft.memo);
-  memoNow.current = draft.memo;
+  // 응답 순간의 편집 상태와 마지막 얹기 요청 번호 — 렌더마다 최신으로 둔다.
+  const draftNow = useRef(draft);
+  draftNow.current = draft;
   const lastApply = useRef(0);
-  // 패널이 닫히면 응답을 기다리던 확장 얹기를 버린다 — 닫은 뒤 처방전이 바뀌지 않게.
+  // 화면을 떠나면 응답을 기다리던 확장 얹기를 버린다 — 떠난 뒤 처방전이 바뀌지 않게.
   useEffect(
     () => () => {
       lastApply.current++;
@@ -84,12 +107,18 @@ export default function FormulaPanel({ draft, onApply }: FormulaPanelProps) {
         setNotice({ tone: "error", title: message ?? "확장 서식을 얹지 못했습니다" });
         return;
       }
-      if (data.memo !== null && memoNow.current === sent) {
-        onApply(data.formula, data.memo);
-      } else {
-        if (data.memo !== null) setNotice({ tone: "info", title: MEMO_CHANGED });
-        onApply(data.formula);
-      }
+      const memoKept = data.memo !== null && draftNow.current.memo === sent;
+      if (memoKept) onApply(data.formula, data.memo ?? undefined);
+      else onApply(data.formula);
+      setListed(false);
+      const notes = [
+        data.unfamiliar.length > 0
+          ? `${data.formula.formula_name} 처방을 얹었습니다 — 평소 쓰지 않는 약재: ${data.unfamiliar.join("·")}`
+          : null,
+        data.memo !== null && !memoKept ? MEMO_CHANGED : null,
+      ].filter((note) => note !== null);
+      if (notes.length > 0)
+        setNotice({ tone: data.unfamiliar.length > 0 ? "manual" : "info", title: notes.join(" · ") });
     } catch {
       if (ticket === lastApply.current) setNotice({ tone: "error", title: UNREACHABLE });
     }
@@ -112,8 +141,10 @@ export default function FormulaPanel({ draft, onApply }: FormulaPanelProps) {
           : await api.GET("/api/formula/template/{template_id}", {
               params: { path: { template_id: candidate.id } },
             });
-      if (data) onApply(data);
-      else setNotice({ tone: "error", title: "서식을 찾지 못했습니다. 다시 찾아 주세요." });
+      if (data) {
+        onApply(data);
+        setListed(false);
+      } else setNotice({ tone: "error", title: "서식을 찾지 못했습니다. 다시 찾아 주세요." });
     } catch {
       setNotice({ tone: "error", title: UNREACHABLE });
     } finally {
@@ -122,174 +153,154 @@ export default function FormulaPanel({ draft, onApply }: FormulaPanelProps) {
   };
 
   const save = async (overwrite: boolean) => {
+    // 확인 단추는 나중에 눌린다 — 그때의 편집 상태를 보낸다.
+    const now = draftNow.current;
     setBusy(true);
-    setNotice(null);
+    onResult(null);
     try {
       const { data, error, response } = await api.POST("/api/formula/user", {
         body: {
           overwrite,
           formula: {
-            formula_name: draft.formula_name,
-            formula_source: draft.formula_source,
-            chub_count: draft.chub_count,
-            dose_cc: draft.dose_cc,
-            po_count: draft.po_count,
-            don_to_gram: draft.don_to_gram,
-            items: [...draft.items],
-            caution_tags: [...draft.caution_tags],
+            formula_name: now.formula_name,
+            formula_source: now.formula_source,
+            chub_count: now.chub_count,
+            dose_cc: now.dose_cc,
+            po_count: now.po_count,
+            don_to_gram: now.don_to_gram,
+            items: [...now.items],
+            caution_tags: [...now.caution_tags],
           },
         },
       });
-      setOverwriteOpen(false);
       if (data) {
-        setNotice({
+        onResult({
           tone: "success",
           title: `${data.replaced ? "덮어썼습니다" : "서식으로 저장했습니다"} — ${data.formula_name}`,
         });
         void queryClient.invalidateQueries({ queryKey: ["formula"] });
       } else if (response.status === 409) {
-        setOverwriteOpen(true);
+        onResult({
+          tone: "manual",
+          title: "같은 이름의 서식이 있습니다 — 덮어쓸까요?",
+          items: [`「${now.formula_name}」 서식을 지금 처방전으로 덮어씁니다.`, NO_UNDO],
+          // 확인은 물어본 그 이름에만 유효하다. 그 뒤에 처방명을 고쳤으면 덮어쓰기 없이 다시 보내 서버가 다시 묻게 한다.
+          action: {
+            label: "덮어씁니다",
+            run: () => void save(draftNow.current.formula_name === now.formula_name),
+          },
+        });
       } else if (response.status === 422 && error && "blocking" in error) {
-        setNotice({ tone: "error", title: "서식으로 저장할 수 없습니다", items: error.blocking });
+        onResult({ tone: "error", title: "서식으로 저장할 수 없습니다", items: error.blocking });
       } else {
-        setNotice({ tone: "error", title: "서식으로 저장하지 못했습니다." });
+        onResult({ tone: "error", title: "서식으로 저장하지 못했습니다." });
       }
     } catch {
-      setOverwriteOpen(false);
-      setNotice({ tone: "error", title: "서식으로 저장하지 못했습니다.", items: [UNREACHABLE] });
+      onResult({ tone: "error", title: "서식으로 저장하지 못했습니다.", items: [UNREACHABLE] });
     } finally {
       setBusy(false);
     }
   };
 
-  const remove = async () => {
-    if (removing === null) return;
+  const remove = async (candidate: Candidate) => {
     setBusy(true);
-    setNotice(null);
+    onResult(null);
     try {
       const { data } = await api.POST("/api/formula/user/{formula_id}/delete", {
-        params: { path: { formula_id: removing.id } },
+        params: { path: { formula_id: candidate.id } },
       });
-      setNotice(
+      onResult(
         data
-          ? { tone: "success", title: `${data.message} — ${removing.formula_name}` }
+          ? { tone: "success", title: `${data.message} — ${candidate.formula_name}` }
           : { tone: "error", title: "서식을 지우지 못했습니다." },
       );
+      if (data) setListed(false);
       void queryClient.invalidateQueries({ queryKey: ["formula"] });
     } catch {
-      setNotice({ tone: "error", title: "서식을 지우지 못했습니다.", items: [UNREACHABLE] });
+      onResult({ tone: "error", title: "서식을 지우지 못했습니다.", items: [UNREACHABLE] });
     } finally {
-      setRemoving(null);
       setBusy(false);
     }
   };
+
+  const askRemove = (candidate: Candidate) =>
+    onResult({
+      tone: "manual",
+      title: "이 서식을 지울까요? — 아직 지우지 않았습니다",
+      items: [`「${candidate.formula_name}」`, NO_UNDO, "이미 쓴 처방은 그대로 남습니다."],
+      action: { label: "지웁니다", run: () => void remove(candidate) },
+    });
 
   const candidates = search.data?.candidates ?? [];
   const unavailable = search.data?.unavailable ?? [];
+  const showList = listed && asked !== "";
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <section aria-label="서식 찾기" className="flex flex-none flex-col gap-2 rounded-field bg-surface p-3">
       <TextField
-        label="처방명으로 찾기"
+        label="처방 불러오기"
+        type="search"
+        placeholder="처방명"
+        autoComplete="off"
         value={query}
-        onChange={setQuery}
-        autoFocus
-        inputClassName="text-data"
+        onChange={(next) => {
+          setQuery(next);
+          setListed(true);
+          setNotice(null);
+        }}
       />
+      <Button variant="soft" className="self-start" disabled={busy} onClick={() => void save(false)}>
+        서식으로 저장
+      </Button>
 
-      <div className="min-h-0 flex-1 overflow-auto">
-        {asked === "" ? (
-          <p className="m-0 py-3 text-small text-muted">
-            처방명을 치면 저장된 서식이 나옵니다. 고르면 지금 약재가 서식의 약재로 바뀝니다.
-          </p>
-        ) : search.isError ? (
-          <Notice tone="error" title="서식을 찾지 못했습니다." items={[UNREACHABLE]} />
-        ) : search.isSuccess && candidates.length === 0 ? (
-          <p className="m-0 py-3 text-small text-muted">맞는 서식이 없습니다.</p>
-        ) : (
-          <ul aria-label="찾은 서식" className="m-0 list-none p-0">
-            {candidates.map((candidate) => (
-              <li
-                key={`${candidate.origin}-${candidate.id}`}
-                className="flex min-h-11.5 items-center gap-2 border-b border-line"
-              >
-                <button
-                  type="button"
+      {notice ? <Notice tone={notice.tone} title={notice.title} /> : null}
+      {showList && search.isError ? (
+        <Notice tone="error" title="서식을 찾지 못했습니다." items={[UNREACHABLE]} />
+      ) : showList && search.isSuccess && candidates.length === 0 ? (
+        <p className="m-0 px-1 text-small text-muted">맞는 서식이 없습니다.</p>
+      ) : showList && candidates.length > 0 ? (
+        <ul aria-label="찾은 서식" className="m-0 flex max-h-65 list-none flex-col gap-0.5 overflow-x-hidden overflow-y-auto p-0">
+          {candidates.map((candidate) => {
+            const origin = originOf(candidate);
+            return (
+              <li key={`${candidate.origin}-${candidate.id}`}>
+                <ListRow
                   disabled={busy}
                   onClick={() => void apply(candidate)}
                   aria-label={`${candidate.formula_name} 얹기`}
-                  className="flex min-h-11.5 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-field px-2 text-left enabled:active:bg-surface-soft disabled:cursor-default disabled:opacity-45"
+                  trailing={
+                    <>
+                      <Badge>{origin}</Badge>
+                      {candidate.formula_source && candidate.formula_source !== origin ? (
+                        <span className="shrink-0 text-caption text-muted">{candidate.formula_source}</span>
+                      ) : null}
+                    </>
+                  }
+                  action={
+                    candidate.origin === "user" ? (
+                      <RowAction
+                        disabled={busy}
+                        aria-label={`${candidate.formula_name} 서식 지우기`}
+                        onClick={() => askRemove(candidate)}
+                      >
+                        지움
+                      </RowAction>
+                    ) : undefined
+                  }
                 >
-                  <span className="truncate text-data font-bold text-ink">{candidate.formula_name}</span>
-                  {candidate.formula_source ? (
-                    <span className="truncate text-small text-muted">{candidate.formula_source}</span>
-                  ) : null}
-                  <span className="ml-auto shrink-0 text-caption text-muted">
-                    {candidate.origin === "user"
-                      ? "내 서식"
-                      : candidate.origin === "ext"
-                        ? candidate.badge
-                        : "기본 서식"}
-                  </span>
-                </button>
-                {candidate.origin === "user" ? (
-                  <Button
-                    variant="icon"
-                    disabled={busy}
-                    aria-label={`${candidate.formula_name} 서식 지우기`}
-                    onClick={() => setRemoving(candidate)}
-                  >
-                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                      <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.75" fill="none" />
-                    </svg>
-                  </Button>
-                ) : null}
+                  {candidate.formula_name}
+                </ListRow>
               </li>
-            ))}
-          </ul>
-        )}
-        {asked !== "" && search.isSuccess
-          ? unavailable.map((label) => (
-              <p key={label} className="m-0 py-2 text-small text-muted">
-                {label} 서식을 지금 찾지 못했습니다
-              </p>
-            ))
-          : null}
-      </div>
-
-      <div className="flex flex-col gap-2 border-t-2 border-ink pt-3">
-        {notice ? <Notice tone={notice.tone} title={notice.title} items={notice.items} /> : null}
-        <div className="flex items-center gap-3">
-          <span className="min-w-0 flex-1 truncate text-small text-muted">
-            지금 처방전을 처방명 「{draft.formula_name}」으로 저장합니다.
-          </span>
-          <Button variant="soft" disabled={busy} onClick={() => void save(false)}>
-            현재 처방을 서식으로 저장
-          </Button>
-        </div>
-      </div>
-
-      <ConfirmDialog
-        open={overwriteOpen}
-        title="같은 이름의 서식이 있습니다"
-        cancelLabel="그만두기"
-        confirmLabel="덮어쓰기"
-        onCancel={() => setOverwriteOpen(false)}
-        onConfirm={() => void save(true)}
-        busy={busy}
-      >
-        「{draft.formula_name}」 서식을 지금 처방전으로 덮어씁니다.
-      </ConfirmDialog>
-      <ConfirmDialog
-        open={removing !== null}
-        title="이 서식을 지울까요?"
-        cancelLabel="그만두기"
-        confirmLabel="지우기"
-        onCancel={() => setRemoving(null)}
-        onConfirm={() => void remove()}
-        busy={busy}
-      >
-        「{removing?.formula_name}」 서식을 지웁니다. 지운 서식은 되살릴 수 없습니다. 이미 쓴 처방은 그대로 남습니다.
-      </ConfirmDialog>
-    </div>
+            );
+          })}
+        </ul>
+      ) : null}
+      {showList && search.isSuccess
+        ? unavailable.map((label) => (
+            <p key={label} className="m-0 px-1 text-small text-muted">
+              {label} 서식을 지금 찾지 못했습니다
+            </p>
+          ))
+        : null}
+    </section>
   );
 }

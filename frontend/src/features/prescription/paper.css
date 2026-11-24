@@ -1,0 +1,463 @@
+/*
+ * 처방전 화면의 지면 — docs/dev/design/console-look/mockup.html의 `.pf-*` 규칙을 옮긴 것이다(치수·선·글꼴의 정본은 시안).
+ * 지면 안은 흰 바탕·검은 글씨·검은 선이고 화면 색(tokens.css)을 끌어오지 않는다. 지면 아래 약종 줄만 화면 색을 쓴다.
+ * 인쇄용 규칙은 여기 없다(앱 안 인쇄는 005-N10).
+ */
+.rx-main {
+  /* 2·3열이 남는 높이·폭을 재는 기준. 지면 배율이 이 상자의 크기를 따른다. */
+  container-type: size;
+  --rx-gap: 12px;
+  --rx-mid: 480px;
+  --rx-right: 448px;
+
+  --border-hair: 1px dotted #000;
+  --border-thin: 1px solid #000;
+  --border-thick: 1px solid #000;
+  --font-title: "Gungsuh", "궁서", "AppleMyungjo", serif;
+  --font-body: "Dotum", "돋움", "Apple SD Gothic Neo", "AppleGothic", sans-serif;
+  --font-box: "Gulim", "굴림", "Apple SD Gothic Neo", "AppleGothic", sans-serif;
+  --col-a: 18.7mm;
+  --col-b: 7.76mm;
+  --col-c: 27.16mm;
+  --col-d: 15.88mm;
+  --col-e: 10.93mm;
+  --col-f: 15.88mm;
+  --col-g: 18.7mm;
+  --col-h: 24.34mm;
+  --col-i: 10.23mm;
+  --row-head: 7.79mm;
+  --row-body: 6.35mm;
+  --row-pay: 7.14mm;
+  --table-w: calc(
+    var(--col-a) + var(--col-b) + var(--col-c) + var(--col-d) + var(--col-e) + var(--col-f) + var(--col-g) +
+      var(--col-h) + var(--col-i)
+  );
+  --table-h: calc(3 * var(--row-head) + 31 * var(--row-body) + var(--row-pay));
+  --kind-row: 5.5mm;
+  --kind-gap: 2mm;
+  --paper-content-h: calc(var(--table-h) + var(--kind-gap) + var(--kind-row));
+
+  /*
+   * 지면 배율 — 높이와 남는 폭 중 작은 쪽(사양서 3-6). 길이 ÷ 길이를 단위 없는 수로 얻으려고 tan(atan2())를 쓴다.
+   * 폭 1650px 미만에서는 2·3열이 한 열로 합쳐지므로 남는 폭의 식이 다르다.
+   */
+  --pf-scale-w: tan(atan2(calc(100cqw - var(--rx-gap) - var(--rx-mid)), var(--table-w)));
+  --pf-scale: max(0.72, min(tan(atan2(100cqh, var(--paper-content-h))), var(--pf-scale-w)));
+}
+@media (min-width: 1650px) {
+  .rx-main {
+    --pf-scale-w: tan(
+      atan2(calc(100cqw - 2 * var(--rx-gap) - var(--rx-mid) - var(--rx-right)), var(--table-w))
+    );
+  }
+}
+
+.rx-paper-col {
+  flex: none;
+  width: calc(var(--table-w) * var(--pf-scale));
+}
+.pf-form {
+  position: relative;
+  width: var(--table-w);
+  height: var(--paper-content-h);
+  transform: scale(var(--pf-scale));
+  transform-origin: 0 0;
+}
+.pf-sheet {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--table-w);
+  height: var(--table-h);
+  background: #fff;
+  color: #000;
+  font-family: var(--font-body);
+  font-size: 11pt;
+  line-height: 1.1;
+}
+.pf-table {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns:
+    var(--col-a) var(--col-b) var(--col-c) var(--col-d) var(--col-e)
+    var(--col-f) var(--col-g) var(--col-h) var(--col-i);
+  grid-template-rows: repeat(3, var(--row-head)) repeat(31, var(--row-body)) var(--row-pay);
+}
+.pf-table > * {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+}
+.pf-line {
+  pointer-events: none;
+}
+.pf-hair-top { border-top: var(--border-hair); }
+.pf-hair-right { border-right: var(--border-hair); }
+.pf-hair-bottom { border-bottom: var(--border-hair); }
+.pf-hair-left { border-left: var(--border-hair); }
+.pf-thin-top { border-top: var(--border-thin); }
+.pf-thin-right { border-right: var(--border-thin); }
+.pf-thin-bottom { border-bottom: var(--border-thin); }
+.pf-thin-left { border-left: var(--border-thin); }
+.pf-thick-top { border-top: var(--border-thick); }
+.pf-thick-right { border-right: var(--border-thick); }
+.pf-thick-bottom { border-bottom: var(--border-thick); }
+.pf-thick-left { border-left: var(--border-thick); }
+.pf-cell {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.pf-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+  white-space: pre;
+}
+.pf-label-lg {
+  font-size: 12pt;
+  font-weight: bold;
+}
+.pf-label-no {
+  justify-content: flex-end;
+  padding-right: 0.6mm;
+}
+.pf-align-right { justify-content: flex-end; padding-right: 1.3mm; }
+.pf-align-center { justify-content: center; }
+.pf-side-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 12pt;
+  font-weight: bold;
+  white-space: nowrap;
+}
+.pf-side-label > span {
+  line-height: 5.2mm;
+}
+.pf-input {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0 0.6mm;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  outline: none;
+}
+.pf-input-head {
+  font-weight: bold;
+}
+/* 입력칸이 아닌 머리 칸(차트번호·이름) — 표시만 한다. */
+.pf-shown {
+  width: 100%;
+  padding: 0 0.6mm;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pf-input-pay {
+  text-align: center;
+  font-size: 12pt;
+  font-weight: bold;
+}
+.pf-input-num {
+  text-align: right;
+  padding-right: 0.85mm;
+}
+.pf-textarea {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 0.4mm 0.6mm;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.15;
+  resize: none;
+  outline: none;
+  align-content: center;
+}
+/* 지면 칸의 포커스는 칸 안쪽 테(사양서 6절). 화면의 초록 테를 쓰지 않는다. */
+.pf-input:focus,
+.pf-textarea:focus,
+.pf-input[aria-invalid="true"] {
+  outline: 1px solid #4a90d9;
+  outline-offset: -1px;
+}
+.pf-input[aria-invalid="true"] {
+  outline-color: #c00000;
+}
+.pf-items {
+  grid-area: 5 / 2 / 35 / 7;
+  display: grid;
+  grid-template-columns: var(--col-b) var(--col-c) var(--col-d) var(--col-e) var(--col-f);
+  grid-auto-rows: var(--row-body);
+}
+.pf-items > * {
+  box-sizing: border-box;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.pf-item-no {
+  position: relative;
+  justify-content: center;
+  padding-right: 0;
+  overflow: visible;
+}
+.pf-row-delete {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  margin-right: 0.8mm;
+  z-index: 1;
+  width: 4mm;
+  height: 4mm;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #a00;
+  font: inherit;
+  font-size: 9pt;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.pf-item-no:hover .pf-row-delete {
+  opacity: 0.35;
+}
+.pf-row-delete:hover,
+.pf-row-delete:focus-visible {
+  opacity: 1;
+  outline: 1px solid #4a90d9;
+}
+.pf-item-cell {
+  position: relative;
+}
+/* 약재 이름 칸은 후보 목록이 칸 밖으로 내려온다. */
+.pf-item-herb {
+  overflow: visible;
+}
+.pf-item-gram {
+  justify-content: center;
+}
+/* 서버가 계산한 숫자 — 갱신을 기다리는 동안 옅게만 한다(150ms보다 빨리 오면 바뀌지 않는다). */
+.pf-sheet[data-pending] .pf-calc {
+  opacity: 0.4;
+  transition: opacity 0s 150ms;
+}
+.pf-value {
+  justify-content: flex-end;
+  padding-right: 0.85mm;
+}
+.pf-unit {
+  display: flex;
+  align-items: center;
+  padding-left: 1.25mm;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.pf-caution {
+  display: grid;
+  grid-template-columns: 9.65mm 12.02mm auto;
+  grid-auto-rows: 6.7mm;
+  align-content: start;
+  padding: 1.4mm 0 0 8.4mm;
+  font-family: var(--font-box);
+  font-size: 9pt;
+  line-height: 6.7mm;
+}
+.pf-overlay-cell {
+  position: relative;
+}
+.pf-input-under {
+  position: absolute;
+  inset: 0;
+  text-align: left;
+}
+.pf-ref-tags {
+  position: relative;
+  display: grid;
+  grid-template-columns: 17.6mm 15.6mm auto;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  padding-left: 3.5mm;
+  box-sizing: border-box;
+  font-family: var(--font-box);
+  font-size: 9pt;
+  pointer-events: none;
+}
+.pf-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.pf-tag input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+}
+.pf-tag input:checked + span {
+  color: #ff0000;
+  font-weight: bold;
+}
+.pf-tag input:focus-visible + span {
+  outline: 1px dotted #4a90d9;
+  outline-offset: 1px;
+}
+/* 35행 결제일 — 글자 아래에 브라우저 날짜 칸을 겹쳐 둔다. 누르면 날짜 고르기가 뜬다. */
+.pf-paydate {
+  position: relative;
+  cursor: pointer;
+}
+.pf-paydate input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pf-paydate:focus-within {
+  outline: 1px solid #4a90d9;
+  outline-offset: -1px;
+}
+/* 35행 결제수단 — 누를 때마다 없음 → 현금 → 카드. 고른 쪽만 진하게. */
+.pf-method {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12pt;
+  font-weight: bold;
+  cursor: pointer;
+}
+.pf-method[data-picked] > span {
+  color: #b0b0b0;
+  font-weight: normal;
+}
+.pf-method[data-picked] > span[data-on] {
+  color: #000;
+  font-weight: bold;
+}
+.pf-method:focus-visible {
+  outline: 1px solid #4a90d9;
+  outline-offset: -1px;
+}
+.herb-suggest-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 50;
+  min-width: 100%;
+  max-height: 12rem;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  background: #fff;
+  border: var(--border-thin);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+}
+.herb-suggest-item {
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.herb-suggest-item:hover,
+.herb-suggest-item[aria-selected="true"] {
+  background: #d8e8ff;
+}
+
+/* ── 지면 아래(종이 밖) ─────────────────────────────────────────────────── */
+.pf-kind {
+  display: flex;
+  align-items: center;
+  gap: 2mm;
+  height: var(--kind-row);
+  margin-top: var(--kind-gap);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 10pt;
+  white-space: nowrap;
+}
+.pf-kind-select {
+  color-scheme: light;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-body);
+  font-size: 10pt;
+}
+.pf-kind-note {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-muted);
+  text-overflow: ellipsis;
+}
+.pf-kind-spacer {
+  flex: 1;
+}
+.pf-kind-btn {
+  border: 0;
+  border-radius: 1.2mm;
+  padding: 0.6mm 2mm;
+  background: var(--color-surface-soft);
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.pf-kind-btn:disabled {
+  color: var(--color-faint);
+  cursor: default;
+}
+/* 안내·계산 경고·미발행 표시 — 지면 왼쪽 아래(결제 줄 위)에 얹힌다. 없으면 자리를 차지하지 않는다. */
+.pf-notices {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--paper-content-h) - var(--table-h) + var(--row-pay));
+  width: calc(var(--col-a) + var(--col-b) + var(--col-c) + var(--col-d) + var(--col-e) - 0.5mm);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1mm;
+  pointer-events: none;
+  font-family: var(--font-body);
+  font-size: 13pt;
+}
+.pf-notices > * {
+  margin: 0;
+  max-width: 100%;
+  padding: 0.4mm 1.5mm;
+  background: #fff;
+  color: #c00000;
+}
+.pf-notices > .pf-warnings {
+  background: var(--color-warn-soft);
+  color: var(--color-warn);
+}
+.pf-notices > .pf-export-badge {
+  font-weight: 600;
+}

@@ -43,13 +43,18 @@ export type EditorState = {
   savedAt: string | null;
   /** 저장 요청 뒤에 더 친 글자가 있어 서버값으로 다시 채우지 않았다. */
   changedAfterSave: boolean;
+  /** 미발행 표시(ADR-004 결정 17-2) — 서버가 판정한 값 그대로다. 저장된 처방이 아니면 false. */
+  unexported: boolean;
 };
+
+/** 칸을 벗어난 뒤 서버의 정리 문자열로 바뀌는 칸(ADR-004 결정 17-3). */
+export type TidyField = "pres_date" | "payment_amount";
 
 export type Action =
   | { type: "field"; field: TextField; value: string }
   | { type: "item"; index: number; field: keyof Item; value: string }
   | { type: "removeItem"; index: number }
-  | { type: "kind"; kind: KindOption }
+  | { type: "kind"; kind: KindOption | null }
   | { type: "tag"; group: "caution_tags" | "reference_tags"; key: string; on: boolean }
   | { type: "cyclePayment" }
   | { type: "toManual"; values: readonly [string, string] }
@@ -60,7 +65,9 @@ export type Action =
   | { type: "pendingName"; name: string }
   | { type: "start"; draft: DraftOut; patient: PatientRef | null; pending?: PendingPatient | null }
   | { type: "open"; prescription: PrescriptionOut }
-  | { type: "saved"; prescription: PrescriptionOut; savedAt: string; atRevision: number };
+  | { type: "saved"; prescription: PrescriptionOut; savedAt: string; atRevision: number }
+  | { type: "tidy"; field: TidyField; from: string; value: string }
+  | { type: "exported"; unexported: boolean };
 
 export function fromServer(out: DraftOut): PrescriptionDraft {
   return {
@@ -125,6 +132,7 @@ function opened(prescription: PrescriptionOut, revision: number): Partial<Editor
     deleted: prescription.deleted,
     importedOriginal: prescription.imported_original,
     changedAfterSave: false,
+    unexported: prescription.unexported,
   };
 }
 
@@ -140,15 +148,17 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case "field":
       return edit(state, { ...draft, [action.field]: action.value });
     case "item": {
-      // 끝의 빈 줄(화면에만 있는 줄)에 치면 그 줄이 실제 줄이 된다.
+      // 지면의 30줄 가운데 아직 없는 줄에 치면 그 줄까지 빈 줄로 채운다 — 줄 번호가 자리다.
       const items = [...draft.items];
-      const current = items[action.index] ?? { herb_name: "", processing: "", don: "" };
-      items[action.index] = { ...current, [action.field]: action.value };
+      while (items.length <= action.index) items.push({ herb_name: "", processing: "", don: "" });
+      items[action.index] = { ...items[action.index]!, [action.field]: action.value };
       return edit(state, { ...draft, items });
     }
     case "removeItem":
       return edit(state, { ...draft, items: draft.items.filter((_, i) => i !== action.index) });
     case "kind":
+      // 「고르지 않음」 — 약종만 비운다. 첩수·용량·포수는 사람이 고치도록 그대로 둔다.
+      if (action.kind === null) return edit(state, { ...draft, medicine_kind_slot: null });
       // 서버가 format_exact로 준 문자열을 그대로 넣는다. 약재 목록은 건드리지 않는다(ADR-002 3-6).
       return edit(state, {
         ...draft,
@@ -194,8 +204,12 @@ export function reducer(state: EditorState, action: Action): EditorState {
         })),
       });
     }
-    case "patient":
-      return { ...edit(state, draft), patient: action.patient, pending: null };
+    case "patient": {
+      // 손대지 않은 새 처방에서 환자만 정한 것은 편집이 아니다 — 그 환자의 새 처방과 같다. 과거 처방을 누를 때
+      // 버릴 편집이 없는데 묻지 않게 한다. 판 번호는 올려 기다리던 옛 응답을 버린다.
+      const next = { ...edit(state, draft), patient: action.patient, pending: null };
+      return isDirty(state) ? next : { ...next, baseRevision: next.revision };
+    }
     case "pendingName":
       return state.pending ? { ...edit(state, draft), pending: { ...state.pending, name: action.name } } : state;
     case "start": {
@@ -213,6 +227,7 @@ export function reducer(state: EditorState, action: Action): EditorState {
         importedOriginal: false,
         savedAt: null,
         changedAfterSave: false,
+        unexported: false,
       };
     }
     case "open":
@@ -228,9 +243,17 @@ export function reducer(state: EditorState, action: Action): EditorState {
           importedOriginal: action.prescription.imported_original,
           savedAt: action.savedAt,
           changedAfterSave: true,
+          unexported: action.prescription.unexported,
         };
       }
       return { ...state, ...opened(action.prescription, state.revision + 1), savedAt: action.savedAt };
+    case "tidy":
+      // 정리 교체는 편집이 아니다 — 판 번호를 올리지 않는다(ADR-004 결정 17-3). 저장 뒤 서버가 돌려줄
+      // 문자열과 같아 계산값도 저장값도 바뀌지 않는다. 그 사이 칸을 다시 고쳤으면 덮지 않는다.
+      if (draft[action.field] !== action.from) return state;
+      return { ...state, draft: { ...draft, [action.field]: action.value } };
+    case "exported":
+      return { ...state, unexported: action.unexported };
   }
 }
 
@@ -251,6 +274,7 @@ export function initialState(newDraft: DraftOut): EditorState {
     importedOriginal: false,
     savedAt: null,
     changedAfterSave: false,
+    unexported: false,
   };
 }
 
