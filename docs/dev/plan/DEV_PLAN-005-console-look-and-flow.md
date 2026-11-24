@@ -91,8 +91,8 @@ flowchart TD
 | 005-N3 | 디자인 | 메인 | 005-N1 | — | — | 완료 | docs/dev/design/console-look/spec.md · nodes/005-N3.md |
 | 005-N4 | 설계 | 메인 | 005-N1 | — | — | 완료 | docs/adr/ADR-004-extension-frame-mcp-mac.md(개정 회차 2) · nodes/005-N4.md |
 | 005-N5 | 구현 | 서브 | 005-N3 | — | frontend/src/styles/*, frontend/src/components/ui/*, frontend/src/app/Nav.tsx, frontend/public/(글꼴·licenses), docs/design/DESIGN-SPEC.md 1절 | 완료 | nodes/005-N5.md |
-| 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*(DeletedPage.tsx 제외), frontend/src/features/formula/*, docs/design/DESIGN-SPEC.md 3-1 | 대기 | — |
-| 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 대기 | — |
+| 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*(DeletedPage.tsx 제외), frontend/src/features/formula/*, docs/design/DESIGN-SPEC.md 3-1 | 진행(tmux dev-yakdong-rx-005n6 · /Users/klar/Projects/yakdong-rx-nodes/005-n6) | node/005-n6 |
+| 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 진행(tmux dev-yakdong-rx-005n7 · /Users/klar/Projects/yakdong-rx-nodes/005-n7) | node/005-n7 |
 | 005-N8 | 실행 | 메인 | 005-N6·005-N7 | — | — | 대기 | — |
 | 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | src/yakdong_rx/extension.py·확장 중개 라우트, frontend/src/features/ext/*, frontend/src/app/*, 흉내 확장 시험 | 대기 | — |
 | 005-N10 | 구현 | 서브 | 005-N2·005-N8 | 인쇄 작업이 작다 | frontend/src/features/prescription/*(인쇄 단추·인쇄 전용 CSS), 발행 뒤 열기 경로, frontend/installed/*(설치본 확인 여정에 인쇄 확인) | 대기 | — |
