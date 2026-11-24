@@ -40,7 +40,7 @@ export default function ImportPage() {
     <section aria-labelledby="import-title" className="flex flex-col gap-4 px-7 py-6">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 id="import-title" className="m-0 text-page font-extrabold">
+          <h1 id="import-title" className="m-0 text-title font-bold">
             엑셀 처방전 가져오기
           </h1>
           <p className="m-0 mt-1 text-body text-muted">

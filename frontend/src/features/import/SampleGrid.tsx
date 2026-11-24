@@ -74,8 +74,10 @@ export function SampleGrid({
           title={paint ? `${name} · ${paint.title}` : name}
           onClick={() => onPick(r, c)}
           className={
-            "min-w-0 cursor-pointer overflow-hidden border-r border-b border-line-strong px-1 text-left " +
-            "text-caption leading-tight whitespace-nowrap text-ink hover:outline-2 hover:outline-primary " +
+            "min-w-0 cursor-pointer overflow-hidden border-r border-b border-line px-1 text-left " +
+            "text-caption leading-tight whitespace-nowrap hover:outline-2 hover:outline-primary " +
+            // 항목 색은 밝은 색이라 그 칸의 글씨만 어둡게 쓴다.
+            (paint ? "text-on-primary " : "text-ink ") +
             (isLabel ? "outline-2 -outline-offset-2 outline-dashed outline-ink " : "") +
             (paint?.end ? "border-b-2 border-b-ink " : "")
           }
@@ -92,7 +94,7 @@ export function SampleGrid({
   }
 
   return (
-    <div className="overflow-auto rounded-field border border-line-strong bg-surface">
+    <div className="overflow-auto rounded-field border border-line bg-surface">
       <div
         role="group"
         aria-label="샘플 칸"

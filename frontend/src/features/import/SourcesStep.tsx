@@ -288,7 +288,7 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
             넣은 파일 <span className="font-bold tabular">{counts.total}</span>개
           </span>
         </div>
-        <p className="m-0 rounded-option border-2 border-dashed border-line-strong px-4 py-3 text-small text-muted">
+        <p className="m-0 rounded-field border-2 border-dashed border-line bg-surface px-4 py-3 text-small text-muted">
           {bridge
             ? "폴더나 파일을 이 창에 끌어다 놓아도 됩니다(폴더면 안의 모든 엑셀 파일). 폴더가 안 들어가면 「폴더 고르기」를 써 주세요."
             : "파일을 이 창에 끌어다 놓아도 됩니다. 개발 실행에서는 폴더를 넣을 수 없습니다."}
@@ -345,14 +345,14 @@ function Overview({ counts, skipped }: { counts: Counts; skipped: Skipped }) {
   const finished = counts.imported + counts.skipped;
   const percent = counts.total > 0 ? Math.floor((finished / counts.total) * 100) : 0;
   return (
-    <section aria-label="전체 진행" className="flex flex-col gap-2 rounded-field border border-line-strong px-4 py-3">
+    <section aria-label="전체 진행" className="flex flex-col gap-2 rounded-field border border-line bg-surface px-4 py-3">
       <div
         role="progressbar"
         aria-label="전체 진행"
         aria-valuemin={0}
         aria-valuemax={counts.total}
         aria-valuenow={finished}
-        className="h-3 overflow-hidden rounded-field bg-surface-soft"
+        className="h-3 overflow-hidden rounded-chip bg-sunken"
       >
         <div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
       </div>
@@ -425,12 +425,12 @@ function RunView({ run }: { run: Run }) {
           items={run.failed.length > 0 ? [`${run.failed.length}개 파일을 처리하지 못했습니다.`] : []}
         />
       ) : null}
-      <div className="flex flex-wrap gap-6 text-data">
+      <div className="flex flex-wrap gap-6 text-strong">
         <span>
-          {isCheck ? "가져올 수 있음" : "가져옴"} <span className="font-extrabold tabular">{good.length}</span>
+          {isCheck ? "가져올 수 있음" : "가져옴"} <span className="font-bold tabular">{good.length}</span>
         </span>
         <span>
-          건너뜀 <span className="font-extrabold tabular">{skipped.length}</span>
+          건너뜀 <span className="font-bold tabular">{skipped.length}</span>
         </span>
         {newPatients > 0 ? (
           <span className="text-body text-muted">
@@ -488,7 +488,7 @@ function Progress({ run }: { run: Run }) {
         aria-valuemin={0}
         aria-valuemax={run.total}
         aria-valuenow={run.done}
-        className="h-3 overflow-hidden rounded-field bg-surface-soft"
+        className="h-3 overflow-hidden rounded-chip bg-sunken"
       >
         <div className="h-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
       </div>

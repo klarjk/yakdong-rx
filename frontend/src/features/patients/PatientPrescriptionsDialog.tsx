@@ -50,10 +50,10 @@ export function PatientPrescriptionsDialog({
           <p className="m-0 py-6 text-center text-muted">저장한 처방이 없습니다.</p>
         ) : (
           <div className="max-h-[360px] overflow-y-auto">
-            <table className="w-full border-collapse text-data">
+            <table className="w-full border-separate border-spacing-0 text-strong">
               <thead>
                 <tr className="text-left text-caption text-muted">
-                  <th className="py-2 font-normal">처방일</th>
+                  <th className="py-2 pl-3.5 font-normal">처방일</th>
                   <th className="py-2 font-normal">처방명</th>
                   <th className="py-2">
                     <span className="sr-only">열기</span>
@@ -62,10 +62,10 @@ export function PatientPrescriptionsDialog({
               </thead>
               <tbody>
                 {data.entries.map((entry) => (
-                  <tr key={entry.id} className="h-13 border-t border-line">
-                    <td className="tabular">{entry.date}</td>
+                  <tr key={entry.id} className="h-13 hover:bg-surface-soft">
+                    <td className="rounded-l-chip pl-3.5 font-mono text-muted">{entry.date}</td>
                     <td>{entry.formula_name || <span className="text-muted">—</span>}</td>
-                    <td className="text-right">
+                    <td className="rounded-r-chip pr-2 text-right">
                       <Button
                         variant="soft"
                         aria-label={`${[entry.date, entry.formula_name].filter(Boolean).join(" ")} 처방 열기`}
