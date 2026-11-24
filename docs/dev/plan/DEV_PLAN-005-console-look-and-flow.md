@@ -96,8 +96,8 @@ flowchart TD
 | 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 완료 | nodes/005-N7.md |
 | 005-N8 | 실행 | 메인 | 005-N6·005-N7 | — | — | 완료 | nodes/005-N8.md |
 | 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | src/yakdong_rx/extension.py·확장 중개 라우트, frontend/src/features/ext/*, frontend/src/app/*, frontend/src/features/prescription/PrescriptionPage.tsx·PatientCard.tsx(확장 단추·목록 자리만, ADR-004 16), 흉내 확장 시험 | 완료 | nodes/005-N9.md |
-| 005-N10 | 구현 | 서브 | 005-N2·005-N8·005-N9 | 인쇄 작업이 작다 | frontend/src/features/prescription/*(인쇄 단추·인쇄 전용 CSS), 발행 뒤 열기 경로, frontend/installed/*(설치본 확인 여정에 인쇄 확인) | 대기 | — |
-| 005-N11 | 구현 | 외부 | 005-N9 | — | — | 대기 | — |
+| 005-N10 | 구현 | 서브 | 005-N2·005-N8·005-N9 | 인쇄 작업이 작다 | frontend/src/features/prescription/*(인쇄 단추·인쇄 전용 CSS), 발행 뒤 열기 경로, frontend/installed/*(설치본 확인 여정에 인쇄 확인) | 진행(위임처: 메인, 메인 워킹트리) | — |
+| 005-N11 | 구현 | 외부 | 005-N9 | — | — | 진행(비공개 확장 저장소 계획서 대기) | — |
 | 005-N12 | 실행 | 메인 | 005-N9·005-N10 | — | — | 대기 | — |
 | 005-N13 | 실행 | 사용자 | 005-N11·005-N12 | — | — | 대기 | — |
 | 005-N14 | 구현 | 서브 | 005-N3·005-N4 | — | src/yakdong_rx/*(처방전 라우터·prescriptions·herbs·미리보기), tests/*, 생성 타입(커밋 안 함) | 완료 | nodes/005-N14.md |
