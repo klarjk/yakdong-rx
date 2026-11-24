@@ -19,7 +19,7 @@ from starlette.concurrency import run_in_threadpool
 
 from fastapi.responses import JSONResponse
 
-from yakdong_rx import db, formulary, numfmt, patients, routes_patient, rules, textnorm
+from yakdong_rx import db, formulary, herbs, numfmt, patients, routes_patient, rules, textnorm
 from yakdong_rx import extension as ext
 from yakdong_rx import exthost
 from yakdong_rx.routes_formula import AppliedFormulaOut, AppliedItemOut
@@ -133,10 +133,14 @@ class FormulaApplyIn(BaseModel):
 
 
 class ExtAppliedOut(BaseModel):
-    """``formula``는 얹기 모양, ``memo``는 합친 메모 전문(``null`` = 메모를 건드리지 않음)."""
+    """``formula``는 얹기 모양, ``memo``는 합친 메모 전문(``null`` = 메모를 건드리지 않음).
+
+    ``unfamiliar``는 얹을 약재 가운데 처방 이력에 없는 이름이다 — 표시만 하고 바꾸지 않는다(결정 17-4).
+    """
 
     formula: AppliedFormulaOut
     memo: str | None
+    unfamiliar: list[str]
 
 
 class _NotApplied(Exception):
@@ -171,6 +175,7 @@ def rebuild(found: object, memo: str) -> ExtAppliedOut:
     """확장이 준 서식을 본체 정규화로 다시 만든다(11-6). 확장 문자열을 그대로 화면에 넘기지 않는다.
 
     첩수·용량·포수·환산·복용주의는 ``None``(건드리지 않음). 약재 이름은 바꾸지 않는다(11-7).
+    ``unfamiliar``는 비워 둔다 — 이력 대조는 DB를 읽는 라우트가 채운다(17-4).
     """
     if not isinstance(found, ext.SourceFormula):
         raise _NotApplied(_EMPTY)
@@ -211,6 +216,7 @@ def rebuild(found: object, memo: str) -> ExtAppliedOut:
             items=items,
         ),
         memo=merged,
+        unfamiliar=[],
     )
 
 
@@ -240,10 +246,17 @@ async def formula_apply(ext_id: ExtId, body: FormulaApplyIn, request: Request) -
     if found is None:
         return _message(404, "서식을 찾지 못했습니다 — 다시 찾아 주세요")  # type: ignore[return-value]
     try:
-        return rebuild(found, body.memo)
+        applied = rebuild(found, body.memo)
     except _NotApplied as exc:
         registry.log_failure(reg, "formula_get", TypeError("bad formula"))
         return _message(502, exc.message)  # type: ignore[return-value]
+
+    def unfamiliar() -> list[str]:
+        with db.connect() as conn:
+            return herbs.unfamiliar(conn, [item.herb_name for item in applied.formula.items])
+
+    applied.unfamiliar = await run_in_threadpool(unfamiliar)
+    return applied
 
 
 # ── 목록 ────────────────────────────────────────────────────────────────────

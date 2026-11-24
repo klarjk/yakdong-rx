@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from yakdong_rx import textnorm
@@ -71,3 +72,24 @@ def search_herbs(
     ]
     candidates.sort(key=lambda pair: (not pair[1], -pair[0].use_count, pair[0].name))
     return [suggestion for suggestion, _ in candidates][:limit]
+
+
+def unfamiliar(conn: sqlite3.Connection, names: Sequence[str]) -> list[str]:
+    """``names`` 가운데 처방 이력에 같은 이름이 없는 것을 받은 순서대로, 겹침 없이 돌려준다.
+
+    출처·정규화는 자동완성과 같다 — ``prescription_item.herb_name``(지운 처방 포함)이고 이름은
+    :func:`textnorm.clean`을 지나 대조한다. **이름을 바꾸지 않는다** — 낯선 이름을 표시만 하려는
+    읽기 함수다(ADR-004 결정 17-4).
+    """
+    wanted = list(dict.fromkeys(name for name in map(textnorm.clean, names) if name))
+    if not wanted:
+        return []
+    placeholders = ", ".join("?" for _ in wanted)
+    known = {
+        row["herb_name"]
+        for row in conn.execute(
+            f"SELECT DISTINCT herb_name FROM prescription_item WHERE herb_name IN ({placeholders})",
+            wanted,
+        )
+    }
+    return [name for name in wanted if name not in known]

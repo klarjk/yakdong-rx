@@ -1,6 +1,7 @@
 """처방전·환자 HTTP API — 토큰·출처 검사를 지나는 왕복. 가짜 값만 쓴다."""
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -471,3 +472,188 @@ def test_export_folder_open_takes_no_path_and_opens_settings_folder(client, expo
     assert response.status_code == 200
     assert response.json() == {"opened": True}
     assert opened_paths == [export_dir]  # 본문의 경로는 무시된다
+
+
+# ── 과거 처방 복사 (ADR-004 결정 17-1) ───────────────────────────────────────
+
+
+def _saved_id(client, pid, **draft_overrides) -> int:
+    response = post(client, "/api/prescription", save_body(pid, draft_body(**draft_overrides)))
+    assert response.status_code == 200, response.text
+    return response.json()["prescription"]["id"]
+
+
+def test_copy_sets_pres_date_to_today_drops_numbers_and_keeps_other_fields_as_opened(client):
+    pid = register(client)
+    rid = _saved_id(client, pid, pres_date="2026.1.5", formula_name="가짜탕", memo="가짜메모",
+                    payment_amount="550000")
+    opened = get(client, f"/api/prescription/{rid}").json()["draft"]
+    before = date.today()
+
+    response = get(client, f"/api/prescription/{rid}/copy", patient_id=pid)
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert set(body) == {"patient", "draft"}  # 처방 번호·판 번호가 없다
+    # 자정을 넘기는 순간에도 깨지지 않게 호출 앞뒤 날짜를 함께 받는다.
+    assert body["draft"]["pres_date"] in {
+        rules.format_pres_date(before), rules.format_pres_date(date.today())
+    }
+    assert opened["pres_date"] == "2026.1.5"
+    assert {k: v for k, v in body["draft"].items() if k != "pres_date"} == {
+        k: v for k, v in opened.items() if k != "pres_date"
+    }
+
+
+def test_copy_of_another_patients_prescription_is_404_with_message(client):
+    pid = register(client)
+    other = register(client, "0002", "김철수")
+    rid = _saved_id(client, pid)
+
+    response = get(client, f"/api/prescription/{rid}/copy", patient_id=other)
+
+    assert response.status_code == 404
+    assert response.json() == {"message": "그 처방을 찾지 못했습니다."}
+
+
+def test_copy_of_deleted_prescription_is_404(client):
+    pid = register(client)
+    rid = _saved_id(client, pid)
+    post(client, f"/api/prescription/{rid}/delete", {"patient_id": pid})
+
+    response = get(client, f"/api/prescription/{rid}/copy", patient_id=pid)
+
+    assert response.status_code == 404
+    assert response.json() == {"message": "그 처방을 찾지 못했습니다."}
+
+
+def test_copy_of_unknown_prescription_is_404(client):
+    pid = register(client)
+
+    assert get(client, "/api/prescription/999/copy", patient_id=pid).status_code == 404
+
+
+def test_copy_leaves_original_rows_and_row_counts_unchanged(client, db_path):
+    pid = register(client)
+    rid = _saved_id(client, pid, pres_date="2026.1.5")
+    tables = ("prescription", "prescription_item")
+    before = {t: [tuple(r) for r in query(db_path, f"SELECT * FROM {t} ORDER BY id")] for t in tables}
+
+    response = get(client, f"/api/prescription/{rid}/copy", patient_id=pid)
+
+    assert response.status_code == 200
+    after = {t: [tuple(r) for r in query(db_path, f"SELECT * FROM {t} ORDER BY id")] for t in tables}
+    assert after == before
+    assert len(after["prescription"]) == 1 and len(after["prescription_item"]) == 2
+
+
+@pytest.mark.parametrize("params", [{}, {"patient_id": 0}])
+def test_copy_without_or_with_zero_patient_id_is_422(client, params):
+    pid = register(client)
+    rid = _saved_id(client, pid)
+
+    assert get(client, f"/api/prescription/{rid}/copy", **params).status_code == 422
+
+
+# ── 미발행 표시 (결정 17-2) ──────────────────────────────────────────────────
+
+
+def test_new_save_and_resave_responses_are_unexported_even_after_export(
+    client, export_dir, opened_paths
+):
+    pid = register(client)
+    first = post(client, "/api/prescription", save_body(pid)).json()["prescription"]
+    rid = first["id"]
+    assert first["unexported"] is True
+    exported = post(client, f"/api/prescription/{rid}/export", {"patient_id": pid})
+    assert exported.status_code == 200, exported.text
+
+    resaved = post(client, "/api/prescription", save_body(pid, prescription_id=rid))
+
+    assert resaved.status_code == 200, resaved.text
+    assert resaved.json()["prescription"]["revision"] == 2
+    assert resaved.json()["prescription"]["unexported"] is True
+
+
+def test_open_and_patient_list_show_unexported_until_export_then_false(
+    client, export_dir, opened_paths
+):
+    pid = register(client)
+    rid = _saved_id(client, pid)
+    assert get(client, f"/api/prescription/{rid}").json()["unexported"] is True
+    assert get(client, f"/api/prescription/patient/{pid}").json()["entries"][0]["unexported"] is True
+
+    exported = post(client, f"/api/prescription/{rid}/export", {"patient_id": pid})
+
+    assert exported.status_code == 200, exported.text
+    assert get(client, f"/api/prescription/{rid}").json()["unexported"] is False
+    assert get(client, f"/api/prescription/patient/{pid}").json()["entries"][0]["unexported"] is False
+
+
+# ── 처방일·금액 정리 문자열 (결정 17-3) ──────────────────────────────────────
+
+
+def _tidy(client, **overrides) -> dict:
+    response = post(client, "/api/prescription/preview", draft_body(**overrides))
+    assert response.status_code == 200, response.text
+    return response.json()["tidy"]
+
+
+def test_tidy_rewrites_compact_pres_date_and_leaves_others_null(client):
+    assert _tidy(client, pres_date="260820")["pres_date"] == "2026.8.20"
+    for unchanged in ("8월 20일", "", "2026.8.20"):
+        assert _tidy(client, pres_date=unchanged)["pres_date"] is None, unchanged
+
+
+def test_tidy_adds_thousands_separator_and_leaves_text_blank_or_tidy_amount_null(client):
+    assert _tidy(client, payment_amount="550000")["payment_amount"] == "550,000"
+    for unchanged in ("건보", "550,000", ""):
+        assert _tidy(client, payment_amount=unchanged)["payment_amount"] is None, unchanged
+
+
+@pytest.mark.parametrize(
+    ("typed_date", "typed_amount"),
+    [
+        ("260820", "550000"),
+        ("26.8.20", " 550000 "),
+        ("2026-08-20", "1234.5"),
+        ("20260820", "550,000"),
+        ("2026.8.20", "건보"),
+    ],
+)
+def test_tidy_equals_what_the_saved_draft_returns(client, typed_date, typed_amount):
+    pid = register(client)
+    tidy = _tidy(client, pres_date=typed_date, payment_amount=typed_amount)
+
+    saved = post(
+        client, "/api/prescription",
+        save_body(pid, draft_body(pres_date=typed_date, payment_amount=typed_amount)),
+    )
+
+    assert saved.status_code == 200, saved.text
+    out = saved.json()["prescription"]["draft"]
+    assert out["pres_date"] == (tidy["pres_date"] or typed_date)
+    assert out["payment_amount"] == (tidy["payment_amount"] or typed_amount)
+
+
+# ── 최근 처방일 (결정 17-5) ──────────────────────────────────────────────────
+
+
+def test_latest_date_is_the_later_one_then_the_remaining_one_after_delete(client):
+    pid = register(client)
+    late = _saved_id(client, pid, pres_date="2026.1.9")  # 늦은 날을 먼저 넣는다 — 번호 순이 아니다
+    _saved_id(client, pid, pres_date="2026.1.3")
+    assert get(client, f"/api/prescription/patient/{pid}").json()["latest_date"] == "2026.1.9"
+
+    post(client, f"/api/prescription/{late}/delete", {"patient_id": pid})
+
+    assert get(client, f"/api/prescription/patient/{pid}").json()["latest_date"] == "2026.1.3"
+
+
+def test_latest_date_is_null_without_prescriptions(client):
+    pid = register(client)
+
+    body = get(client, f"/api/prescription/patient/{pid}").json()
+
+    assert body["total"] == 0
+    assert body["latest_date"] is None

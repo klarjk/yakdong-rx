@@ -16,7 +16,7 @@ from collections.abc import Callable, Coroutine
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Path, Request, Response
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
@@ -57,6 +57,7 @@ Text = Annotated[str, Field(max_length=_MAX_TEXT)]
 # 행 번호(경로·본문). 상한은 `routes_patient.MAX_ROW_ID` 하나다.
 RowIdPath = Annotated[int, Path(ge=1, le=MAX_ROW_ID)]
 RowId = Annotated[int, Field(ge=1, le=MAX_ROW_ID)]
+RowIdQuery = Annotated[int, Query(ge=1, le=MAX_ROW_ID)]
 
 
 # --------------------------------------------------------------------------- 모양
@@ -160,6 +161,13 @@ class Options(BaseModel):
     liquid2_enabled: bool
 
 
+class TidyOut(BaseModel):
+    """칸을 벗어난 뒤 그 칸에 넣을 문자열 — 저장한 뒤 열면 돌아올 값과 같다. ``null``은 바꾸지 않음."""
+
+    pres_date: str | None
+    payment_amount: str | None
+
+
 class PreviewOut(BaseModel):
     """미리보기 — 저장되지 않는다. ``grams``는 편집 상태의 약재 줄과 같은 순서다.
 
@@ -174,6 +182,7 @@ class PreviewOut(BaseModel):
     total_liquid_cc_2: str
     liquid_exact: list[str] | None
     warnings: list[str]
+    tidy: TidyOut
 
 
 class PrescriptionOut(BaseModel):
@@ -187,6 +196,15 @@ class PrescriptionOut(BaseModel):
     draft: DraftOut
     #: 엑셀에서 가져온 뒤 다시 저장하지 않은 처방 — 화면이 원본 값 경고 띠를 띄운다(ADR-003 §6-7).
     imported_original: bool
+    #: 미발행 표시(ADR-004 결정 17-2). 저장 응답에서는 언제나 참이다.
+    unexported: bool
+
+
+class CopyOut(BaseModel):
+    """과거 처방을 복사한 새 초안. 처방 번호가 없다 — 저장하면 새 행이 생긴다(ADR-004 결정 17-1)."""
+
+    patient: PatientRef
+    draft: DraftOut
 
 
 class NewPatientIn(BaseModel):
@@ -249,11 +267,14 @@ class PatientEntryOut(BaseModel):
     id: int
     date: str
     formula_name: str
+    unexported: bool
 
 
 class PatientListOut(BaseModel):
     entries: list[PatientEntryOut]
     total: int
+    #: 지우지 않은 처방 가운데 가장 늦은 처방일(목록과 같은 표기). 없으면 ``null``.
+    latest_date: str | None
 
 
 class HerbSuggestions(BaseModel):
@@ -344,6 +365,7 @@ def _prescription_out(loaded: prescriptions.Loaded) -> PrescriptionOut:
         name_changed=loaded.name_changed,
         draft=_draft_out(loaded.draft),
         imported_original=loaded.imported_original,
+        unexported=loaded.unexported,
     )
 
 
@@ -382,7 +404,9 @@ def options(snapshot: SettingsSnapshot) -> Options:
 @router.post("/preview")
 def preview(body: DraftIn, snapshot: SettingsSnapshot) -> PreviewOut:
     """미리보기. 상태를 바꾸지 않지만 본문이 커서 POST다(토큰·출처 검사를 그대로 지난다)."""
-    result = prescriptions.preview(_to_draft(body), snapshot)
+    draft = _to_draft(body)
+    result = prescriptions.preview(draft, snapshot)
+    tidy = prescriptions.tidy(draft)
     return PreviewOut(
         grams=result.grams,
         don_sum=result.don_sum,
@@ -391,6 +415,7 @@ def preview(body: DraftIn, snapshot: SettingsSnapshot) -> PreviewOut:
         total_liquid_cc_2=result.total_liquid_cc_2,
         liquid_exact=None if result.liquid_exact is None else list(result.liquid_exact),
         warnings=result.warnings,
+        tidy=TidyOut(pres_date=tidy.pres_date, payment_amount=tidy.payment_amount),
     )
 
 
@@ -410,7 +435,10 @@ def patient_list(patient_id: RowIdPath) -> PatientListOut:
             return _message(404, "환자를 찾지 못했습니다.")  # type: ignore[return-value]
         entries, total = prescriptions.patient_entries(conn, patient_id)
     return PatientListOut(
-        entries=[PatientEntryOut(**entry.__dict__) for entry in entries], total=total
+        entries=[PatientEntryOut(**entry.__dict__) for entry in entries],
+        total=total,
+        # 목록이 처방일 늦은 순이라 첫 줄이 가장 늦은 날이다.
+        latest_date=entries[0].date if entries else None,
     )
 
 
@@ -518,7 +546,9 @@ def save(body: SaveIn, snapshot: SettingsSnapshot, request: Request) -> SavedOut
     assert loaded is not None  # 방금 같은 커넥션으로 커밋한 행이다
     if new_patient is not None:
         picks.forget_chart(new_patient.chart_no)
-    return SavedOut(prescription=_prescription_out(loaded), saved_at=outcome.saved_at[11:16])
+    # 저장 응답은 언제나 미발행이다 — 발행했던 처방을 고쳐 저장했으면 그 발행물은 낡은 파일이다(결정 17-2).
+    saved = _prescription_out(loaded).model_copy(update={"unexported": True})
+    return SavedOut(prescription=saved, saved_at=outcome.saved_at[11:16])
 
 
 router.add_api_route(
@@ -537,6 +567,17 @@ def get_prescription(prescription_id: RowIdPath) -> PrescriptionOut:
     if loaded is None:
         return _message(404, "처방을 찾지 못했습니다.")  # type: ignore[return-value]
     return _prescription_out(loaded)
+
+
+@router.get("/{prescription_id}/copy", responses={404: {"model": MessageOut}})
+def copy_prescription(prescription_id: RowIdPath, patient_id: RowIdQuery) -> CopyOut:
+    """과거 처방을 복사한 오늘 날짜의 새 초안. 쓰지 않는다 — 원본 처방은 그대로다."""
+    with db.connect() as conn:
+        copied = prescriptions.copy_draft(conn, prescription_id, patient_id=patient_id)
+    if copied is None:
+        return _message(404, "그 처방을 찾지 못했습니다.")  # type: ignore[return-value]
+    patient, draft = copied
+    return CopyOut(patient=to_ref(patient), draft=_draft_out(draft))
 
 
 @router.post("/{prescription_id}/delete", responses={409: {"model": MessageOut}})

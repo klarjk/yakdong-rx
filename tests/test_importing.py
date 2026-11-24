@@ -667,3 +667,13 @@ def test_validate_imported_does_not_raise_screen_only_warnings_for_duplicate_her
     problems = rules.validate_imported(form(herb_name_1="황기", herb_name_2="황기"), TODAY)
 
     assert problems == []
+
+
+def test_imported_prescription_is_not_unexported_in_open_and_patient_list(conn, template):
+    run_commit(conn, template, [src(fake())])
+    loaded = prescriptions.load(conn, 1)
+
+    entries, _ = prescriptions.patient_entries(conn, loaded.patient.id)
+
+    assert loaded.unexported is False
+    assert [e.unexported for e in entries] == [False]

@@ -152,3 +152,43 @@ def test_deleted_prescription_herbs_still_appear(conn):
 
     # Act & Assert
     assert _names(herbs.search_herbs(conn, "천궁")) == ["천궁"]
+
+
+# ── unfamiliar — 이력에 없는 이름 (ADR-004 결정 17-4) ─────────────────────────
+
+
+def test_unfamiliar_drops_names_found_in_history_and_keeps_given_order(conn):
+    _seed(conn, [["황기", "감초"]])
+
+    assert herbs.unfamiliar(conn, ["가짜약", "황기", "가짜약둘", "감초"]) == ["가짜약", "가짜약둘"]
+
+
+def test_unfamiliar_matches_nfd_input_against_nfc_history_and_returns_nfc(conn):
+    _seed(conn, [["황기"]])
+    nfd_known = unicodedata.normalize("NFD", "황기")
+    nfd_new = unicodedata.normalize("NFD", "가짜약")
+
+    result = herbs.unfamiliar(conn, [nfd_known, nfd_new])
+
+    assert result == [unicodedata.normalize("NFC", "가짜약")]
+    assert unicodedata.is_normalized("NFC", result[0])
+
+
+def test_unfamiliar_returns_duplicates_once_in_first_seen_order(conn):
+    _seed(conn, [["황기"]])
+
+    assert herbs.unfamiliar(conn, ["가짜둘", "가짜하나", "가짜둘", "가짜하나"]) == ["가짜둘", "가짜하나"]
+
+
+def test_unfamiliar_counts_herbs_of_deleted_prescriptions_as_history(conn):
+    _seed(conn, [["가짜약"]])
+    conn.execute("UPDATE prescription SET deleted_at = '2026-08-08T09:00:00' WHERE id = 1")
+    conn.commit()
+
+    assert herbs.unfamiliar(conn, ["가짜약"]) == []
+
+
+def test_unfamiliar_of_empty_list_or_blank_names_is_empty_and_everything_is_new_without_history(conn):
+    assert herbs.unfamiliar(conn, []) == []
+    assert herbs.unfamiliar(conn, ["", "   "]) == []
+    assert herbs.unfamiliar(conn, ["가짜약", "", "가짜둘"]) == ["가짜약", "가짜둘"]
