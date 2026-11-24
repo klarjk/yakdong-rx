@@ -1,5 +1,5 @@
-// 상단 띠·메뉴 — console-look 사양서 3-1. 왼쪽부터 앱 아이콘 · 메뉴 · 빈 자리 · 편집 상태 딱지.
-// 상태 점·앱 이름 자리에 약탕기 아이콘을 둔다(2026-11-24 원장님 — 개편 전 화면처럼).
+// 상단 띠·메뉴 — console-look 사양서 3-1. 왼쪽부터 앱 아이콘 · 앱 이름 · 메뉴 · 빈 자리 · 편집 상태 딱지.
+// 상태 점 자리에 약탕기 아이콘을 둔다(2026-11-24 원장님 — 개편 전 화면처럼).
 // 되돌리기 화면(/prescription/deleted)은 메뉴에 없다 — 처방전 화면의 「삭제한 처방」 링크로 간다(경로는 routes.tsx에 남아 있다).
 import { NavLink } from "react-router";
 
@@ -15,7 +15,8 @@ export function Nav() {
   return (
     <header className="flex h-12 shrink-0 items-center gap-3.5 bg-ok-soft px-5 text-ok">
       {/* 앱 아이콘(packaging/yakdong-rx-icon.png)에서 흰 선만 남긴 그림 — public에 두어 빌드가 data: 주소로 넣지 않는다(CSP img-src 'self'). */}
-      <img src="/brand-mark.png" alt="약동" className="size-8 shrink-0" />
+      <img src="/brand-mark.png" alt="" className="size-8 shrink-0" />
+      <span className="shrink-0 text-strong font-medium">약동</span>
       <nav aria-label="메뉴" className="flex gap-0.5">
         {NAV_ITEMS.map((item) => (
           <NavLink
