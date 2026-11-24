@@ -53,6 +53,7 @@ export const REASON_LABELS: Record<SkipReason, string> = {
   name_mismatch: "같은 차트번호·다른 이름",
   chart_conflict: "정리를 기다리는 차트번호",
   duplicate: "중복",
+  import_failed: "가져오는 중 오류",
 };
 
 export function fieldSpec(key: string) {

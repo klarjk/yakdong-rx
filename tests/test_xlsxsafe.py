@@ -172,3 +172,28 @@ def test_error_messages_do_not_carry_content_or_names():
 
     assert "홍길동" not in str(excinfo.value)
     assert "0001" not in str(excinfo.value)
+
+
+def test_rejects_sheet_with_too_many_cells_to_build(monkeypatch: pytest.MonkeyPatch):
+    # 병합이 없어도 칸 하나하나가 openpyxl 객체가 된다 — 50MB 안에서 수백만 칸으로 풀린다.
+    monkeypatch.setattr(xlsxsafe, "MAX_CELLS", 10)
+    cells = b"".join(b'<c r="A%d"/>' % i for i in range(1, 12))
+    sheet = b"<worksheet><sheetData><row>" + cells + b"</row></sheetData></worksheet>"
+
+    with pytest.raises(xlsxsafe.Unsafe):
+        xlsxsafe.read_entries(make_zip({"xl/worksheets/sheet1.xml": sheet}))
+
+
+def test_cell_count_ignores_look_alike_tags(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(xlsxsafe, "MAX_CELLS", 1)
+    sheet = b'<worksheet><cols><col min="1"/></cols><sheetData><row><x:c r="A1"/></row></sheetData><c:chart/></worksheet>'
+
+    assert xlsxsafe.read_entries(make_zip({"xl/worksheets/sheet1.xml": sheet}))
+
+
+def test_cell_count_sees_prefixes_with_hyphen_or_dot(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(xlsxsafe, "MAX_CELLS", 2)
+    sheet = b'<worksheet><sheetData><row><x-y:c r="A1"/><a.b:c r="B1"/><c r="C1"/></row></sheetData></worksheet>'
+
+    with pytest.raises(xlsxsafe.Unsafe):
+        xlsxsafe.read_entries(make_zip({"xl/worksheets/sheet1.xml": sheet}))

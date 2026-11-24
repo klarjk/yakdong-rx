@@ -492,7 +492,7 @@ def test_unexpected_db_error_mid_batch_rolls_back_everything(conn, template, mon
     monkeypatch.setattr(prescriptions, "insert_imported", explode_on_second)
     sources = [src(fake(chart=1)), src(fake(chart=2, name="김철수"))]
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(importing.BatchFailed):
         run_commit(conn, template, sources)
 
     assert rows(conn, "SELECT COUNT(*) FROM prescription") == [(0,)]
@@ -505,7 +505,7 @@ def test_connection_is_usable_after_rollback(conn, template, monkeypatch):
     monkeypatch.setattr(
         prescriptions, "insert_imported", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x"))
     )
-    with pytest.raises(RuntimeError):
+    with pytest.raises(importing.BatchFailed):
         run_commit(conn, template, [src(fake())])
     monkeypatch.undo()
 
@@ -577,8 +577,9 @@ def test_logs_contain_no_file_name_patient_name_or_chart_no(conn, template, monk
     monkeypatch.setattr(
         prescriptions, "insert_imported", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("홍길동 0777"))
     )
-    with pytest.raises(RuntimeError):
+    with pytest.raises(importing.BatchFailed) as caught:
         run_commit(conn, template, [src(fake(chart="0888", name="홍길동"), "홍길동_0888.xlsx")])
+    assert ".xlsx" not in str(caught.value)  # 이름은 display 속성으로만 — 예외 문장에 실리지 않는다
     monkeypatch.setattr(prescriptions, "insert_imported", real)
 
     assert caplog.records, "경고·정보 로그는 남아야 한다"
@@ -677,3 +678,134 @@ def test_imported_prescription_is_not_unexported_in_open_and_patient_list(conn, 
 
     assert loaded.unexported is False
     assert [e.unexported for e in entries] == [False]
+
+
+# ── 후속 F15: 세션 판정 경합·실패 파일 ─────────────────────────────────────────
+
+
+def test_check_started_before_template_change_does_not_record_old_template_results(conn, template, monkeypatch):
+    # 미리보기 도중 템플릿 저장(forget_checks)이 끼면 그 뒤 판정은 옛 템플릿 기준이다 — 세션에 남지 않아야 한다.
+    real = importing.classify
+    first, second = src(fake(chart=1)), src(fake(chart=2, name="김철수"))
+
+    def classify_then_template_saved(conn_, source, *args, **kwargs):
+        out = real(conn_, source, *args, **kwargs)
+        if source.id == first.id:
+            importing.SESSION.forget_checks()
+        return out
+
+    monkeypatch.setattr(importing, "classify", classify_then_template_saved)
+
+    importing.check(conn, [first, second], template, restart=True, today=TODAY)
+
+    assert second.id not in importing.SESSION.results
+
+
+def test_concurrent_checks_are_serialized_so_same_key_is_flagged_once(conn, template, monkeypatch, db_file):
+    import threading
+    import time
+
+    from yakdong_rx import db
+
+    real = importing.read_file
+    entered, release = threading.Event(), threading.Event()
+
+    def slow_first(source, *args, **kwargs):
+        if not entered.is_set():
+            entered.set()
+            release.wait(2)
+        return real(source, *args, **kwargs)
+
+    monkeypatch.setattr(importing, "read_file", slow_first)
+    a, b = src(fake()), src(fake())
+    out: dict[str, list] = {}
+
+    def run(name, source):
+        with db.connect(db_file) as c:
+            out[name] = importing.check(c, [source], template, restart=False, today=TODAY)
+
+    ta = threading.Thread(target=run, args=("a", a))
+    ta.start()
+    assert entered.wait(2)
+    tb = threading.Thread(target=run, args=("b", b))
+    tb.start()
+    time.sleep(0.2)
+    b_finished_while_a_running = not tb.is_alive()
+    release.set()
+    ta.join(5)
+    tb.join(5)
+
+    assert b_finished_while_a_running is False
+    assert sorted(r.status for r in out["a"] + out["b"]) == ["ok", "skipped"]
+
+
+def test_file_skipped_at_commit_releases_its_preview_key(conn, template):
+    first = src(fake(chart=1))
+    assert importing.check(conn, [first], template, restart=True, today=TODAY)[0].status == "ok"
+    patients.add(conn, "1", "김철수", now="2026-10-06T09:00:00")  # 미리보기 뒤 같은 번호가 다른 이름으로 등록됨
+    conn.commit()
+    assert run_commit(conn, template, [first])[0].reason == "name_mismatch"
+    conn.execute("DELETE FROM patient")  # 시험 전용: 잘못 든 환자를 걷어 내고 같은 파일을 다시 넣는다
+    conn.commit()
+
+    again = importing.check(conn, [src(fake(chart=1))], template, restart=False, today=TODAY)
+
+    assert again[0].status == "ok"
+
+
+def test_failing_file_rolls_back_batch_and_is_named_and_set_aside(conn, template, monkeypatch):
+    real = prescriptions.insert_imported
+    calls = {"n": 0}
+
+    def explode_on_second(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("boom")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(prescriptions, "insert_imported", explode_on_second)
+    good = importing.SESSION.add_bytes("good.xlsx", fake(chart=1))
+    bad = importing.SESSION.add_bytes("bad.xlsx", fake(chart=2, name="김철수"))
+    importing.check(conn, [good, bad], template, restart=True, today=TODAY)
+
+    with pytest.raises(importing.BatchFailed) as caught:
+        run_commit(conn, template, [good, bad])
+
+    assert caught.value.display == "bad.xlsx"
+    assert rows(conn, "SELECT COUNT(*) FROM prescription") == [(0,)]
+    assert (importing.SESSION.results[bad.id].status, importing.SESSION.results[bad.id].reason) == (
+        "skipped",
+        "import_failed",
+    )
+    assert [s.id for s in importing.SESSION.next_round("commit")] == [good.id]  # 다시 눌러도 그 파일은 빠진다
+
+
+def test_check_with_generation_taken_before_template_change_judges_nothing(conn, template):
+    generation = importing.SESSION.generation
+    importing.SESSION.forget_checks()  # 라우트가 템플릿을 읽은 뒤 잠금을 기다리는 사이 저장됨
+    source = src(fake())
+
+    out = importing.check(conn, [source], template, restart=False, today=TODAY, generation=generation)
+
+    assert out == [] and source.id not in importing.SESSION.results
+
+
+def test_failure_at_final_commit_blames_no_file(conn, template, monkeypatch):
+    import sqlite3
+
+    good = importing.SESSION.add_bytes("good.xlsx", fake())
+
+    class Wrapped:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+        def commit(self):
+            raise sqlite3.IntegrityError("deferred")
+
+    with pytest.raises(sqlite3.IntegrityError):
+        importing.commit(Wrapped(conn), [good], template, batch=BATCH, today=TODAY)
+
+    assert good.id not in importing.SESSION.results

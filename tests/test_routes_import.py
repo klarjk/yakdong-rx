@@ -563,7 +563,7 @@ def test_uploaded_sources_keep_their_own_smaller_limit(client, monkeypatch):
     assert importing.MAX_SOURCES > 1
 
 
-def test_rolled_back_commit_records_no_result_and_writes_nothing(client, db_path, monkeypatch):
+def test_rolled_back_commit_names_the_file_and_sets_it_aside(client, db_path, monkeypatch):
     from yakdong_rx import prescriptions
 
     save_app_template(client)
@@ -575,13 +575,14 @@ def test_rolled_back_commit_records_no_result_and_writes_nothing(client, db_path
 
     monkeypatch.setattr(prescriptions, "insert_imported", boom)
     batch = client.post("/api/import/begin", headers=HEADERS).json()["batch"]
-    with pytest.raises(RuntimeError):
-        client.post("/api/import/commit", json={"batch": batch, "ids": [sid]}, headers=HEADERS)
+    response = client.post("/api/import/commit", json={"batch": batch, "ids": [sid]}, headers=HEADERS)
 
+    assert response.status_code == 500
+    assert "「a.xlsx」" in response.json()["message"]  # 원인 파일을 화면에 알린다
     assert query(db_path, "SELECT COUNT(*) FROM prescription") == [(0,)]
-    assert importing.SESSION.results[sid].status == "ok"  # 미리보기 결과 그대로, 가져옴으로 바뀌지 않음
+    assert importing.SESSION.results[sid].reason == "import_failed"
     assert counts_of(client)["imported"] == 0
-    assert next_ids(client, "commit") == [sid]
+    assert next_ids(client, "commit") == []  # 다시 눌러도 같은 파일에서 또 실패하지 않는다
 
 
 # ── 백업 ─────────────────────────────────────────────────────────────────────

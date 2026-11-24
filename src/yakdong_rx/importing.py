@@ -64,6 +64,7 @@ MESSAGES: dict[str, str] = {
     "name_mismatch": "이 차트번호에 등록된 이름이 다릅니다",
     "chart_conflict": patients.PENDING_CONFLICT_MESSAGE,
     "duplicate": "이미 있는 처방입니다(차트번호·날짜·처방명이 같음)",
+    "import_failed": "가져오는 중 오류가 나 이 파일을 빼 두었습니다",
 }
 
 #: 「가져올 수 있음」 파일의 ``notes``에 쓰는 선택 칸 이름.
@@ -85,10 +86,18 @@ class Source:
 
 @dataclass
 class PreviewState:
-    """미리보기 묶음 사이에 이어지는 상태 — 본 중복 키, 이번 미리보기에서 새로 등록될 번호 → 이름."""
+    """미리보기 묶음 사이에 이어지는 상태 — 본 중복 키 → 그 파일 번호, 이번 미리보기에서 새로 등록될 번호 → 이름."""
 
-    seen: set[tuple] = field(default_factory=set)
+    seen: dict[tuple, int] = field(default_factory=dict)
     new_patients: dict[str, str] = field(default_factory=dict)
+
+
+class BatchFailed(Exception):
+    """가져오기 묶음을 되돌렸다 — 원인 파일의 표시 이름(``display``)을 화면에 알린다. 메시지에는 이름이 없다."""
+
+    def __init__(self, display: str) -> None:
+        super().__init__("batch failed")
+        self.display = display
 
 
 class SourceLimit(Exception):
@@ -100,10 +109,16 @@ class Session:
 
     다리·드롭 처리기는 pywebview 스레드에서, 라우트는 스레드풀에서 부른다. 이벤트 루프 위에서 이
     자물쇠를 잡지 않는다(잡으면 서버 전체가 멈춘다) — 비동기 라우트는 스레드풀로 넘겨 부른다.
+
+    미리보기는 ``check_lock``으로 한 번에 하나만 돈다 — 본 키·새 환자 상태를 함께 고치므로 동시에 돌면
+    서로 덮는다. ``generation``은 미리보기 결과를 비울 때마다 오른다 — 비우기 전에 시작한 미리보기의
+    결과는 적지 않는다(옛 템플릿 판정이 남지 않게).
     """
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
+        self.check_lock = threading.Lock()
+        self.generation = 0
         self._next_id = 1
         self.sample: Source | None = None
         self.sources: list[Source] = []
@@ -119,20 +134,35 @@ class Session:
             self.preview = PreviewState()
             self.batch = None
             self.results = {}
+            self.generation += 1
 
     def forget_checks(self) -> None:
         """미리보기 결과와 상태를 비운다(가져온 파일의 결과는 남긴다). 템플릿이 바뀌면 앞 판정이 맞지 않는다."""
         with self.lock:
             self.preview = PreviewState()
             self.results = {k: r for k, r in self.results.items() if r.status == "imported"}
+            self.generation += 1
 
-    def record(self, results: list[FileResult]) -> None:
-        """결과를 적는다. 이미 「가져옴」인 파일은 덮지 않는다 — 뒤늦은 판정이 개수를 틀리게 하지 않게."""
+    def record(self, results: list[FileResult], generation: int | None = None) -> bool:
+        """결과를 적는다. 이미 「가져옴」인 파일은 덮지 않는다 — 뒤늦은 판정이 개수를 틀리게 하지 않게.
+
+        ``generation``이 지금과 다르면(그 사이 미리보기 결과를 비웠으면) 적지 않고 거짓을 돌려준다.
+        「가져올 수 있음」이던 파일이 건너뜀이 되면 그 파일의 본 키를 놓는다 — 들어가지 않은 처방이
+        뒤 파일을 중복으로 막지 않게.
+        """
         with self.lock:
+            if generation is not None and generation != self.generation:
+                return False
             for result in results:
                 before = self.results.get(result.id)
                 if before is None or before.status != "imported":
                     self.results[result.id] = result
+                if before is not None and before.status == "ok" and result.status == "skipped":
+                    seen = self.preview.seen
+                    # 미리보기(check_lock)가 이 자물쇠 없이 키를 더한다 — 복사본으로 훑는다.
+                    for key in [k for k, owner in list(seen.items()) if owner == result.id]:
+                        seen.pop(key, None)
+            return True
 
     def unrecorded(self, sources: list[Source]) -> list[Source]:
         """아직 결과가 없는 파일만. 판정한 파일을 다시 판정하면 자기 중복 키에 걸린다."""
@@ -535,7 +565,7 @@ def classify(
         key = (who, record.imported.draft.pres_date, record.imported.draft.formula_name)
         if key in preview.seen:
             return _skipped(source, Skip("duplicate")), None, None
-        preview.seen.add(key)
+        preview.seen[key] = source.id
         if patient is None:
             preview.new_patients[record.chart_no] = record.name
 
@@ -549,24 +579,39 @@ def classify(
 
 
 def check(
-    conn: sqlite3.Connection, sources: list[Source], template: tpl.Template, *, restart: bool, today: date | None = None
+    conn: sqlite3.Connection,
+    sources: list[Source],
+    template: tpl.Template,
+    *,
+    restart: bool,
+    today: date | None = None,
+    generation: int | None = None,
 ) -> list[FileResult]:
     """미리보기 한 묶음. DB에 쓰지 않고 결과를 세션에 적는다. ``restart``가 앞의 미리보기 결과·상태를 비운다
     (가져온 파일의 결과는 남는다). 아니면 앞 차례의 상태를 이어 쓴다.
 
     이미 결과가 있는 파일은 다시 판정하지 않는다(결과에서 빠진다). 판정할 때마다 바로 적는다 — 묶음 중간에
     예외가 나도 본 키에 들어간 파일은 결과도 남아, 이어서 확인할 때 자기 키에 중복으로 걸리지 않는다.
+
+    ``generation``은 부르는 쪽이 템플릿을 읽기 **전에** 잡은 세대다. 그 사이 결과를 비웠으면(템플릿 저장)
+    아무것도 판정하지 않는다. 판정 도중 비워지면 거기서 멈춘다 — 남은 파일은 미확인으로 남아 다음 차례에 온다.
     """
-    if restart:
-        SESSION.forget_checks()
-    with SESSION.lock:
-        state = SESSION.preview
     day = today or date.today()
     results: list[FileResult] = []
-    for source in SESSION.unrecorded(sources):
-        result = classify(conn, source, template, today=day, preview=state)[0]
-        SESSION.record([result])
-        results.append(result)
+    with SESSION.check_lock:
+        with SESSION.lock:
+            stale = generation is not None and generation != SESSION.generation
+        if stale:
+            return results
+        if restart:
+            SESSION.forget_checks()
+        with SESSION.lock:
+            state, generation = SESSION.preview, SESSION.generation
+        for source in SESSION.unrecorded(sources):
+            result = classify(conn, source, template, today=day, preview=state)[0]
+            if not SESSION.record([result], generation):
+                break  # 그 사이 템플릿이 바뀌었다 — 옛 판정을 더 내지 않는다
+            results.append(result)
     return results
 
 
@@ -581,8 +626,10 @@ def commit(
 ) -> list[FileResult]:
     """가져오기 한 묶음 — 요청 하나 = 트랜잭션 하나(ADR-003 §7-4).
 
-    파일 하나의 건너뜀은 결과 값이라 트랜잭션을 깨지 않는다. 예상하지 못한 예외는 묶음 전체를 되돌리고
-    그대로 올린다 — 반쪽 처방이 생기지 않는다. 이 세션에서 이미 가져온 파일은 다시 보지 않고(결과에서 빠진다),
+    파일 하나의 건너뜀은 결과 값이라 트랜잭션을 깨지 않는다. 예상하지 못한 예외는 묶음 전체를 되돌린다 —
+    반쪽 처방이 생기지 않는다. 그 파일은 ``import_failed``로 빼 두고 :class:`BatchFailed`로 이름을 알린다
+    (다시 눌러도 같은 파일에서 또 실패하지 않게). DB 자체의 오류(``sqlite3.OperationalError`` — 잠김·디스크)는
+    파일 탓이 아니므로 빼 두지 않고 그대로 올린다. 이 세션에서 이미 가져온 파일은 다시 보지 않고(결과에서 빠진다),
     커밋한 결과를 세션에 적는다.
     """
     day = today or date.today()
@@ -592,9 +639,11 @@ def commit(
             s for s in sources if (done := SESSION.results.get(s.id)) is None or done.status != "imported"
         ]
     results: list[FileResult] = []
+    current: Source | None = None
     conn.execute("BEGIN IMMEDIATE")
     try:
         for source in sources:
+            current = source
             result, record, patient = classify(conn, source, template, today=day, preview=None)
             if record is None:
                 results.append(result)
@@ -616,11 +665,15 @@ def commit(
                     notes=result.notes,
                 )
             )
+        current = None  # 확정 단계의 실패는 어느 파일 탓도 아니다
         conn.commit()
     except BaseException as exc:
         conn.rollback()
         logger.error("가져오기 묶음 실패 (reason=%s)", type(exc).__name__)
-        raise
+        if current is None or not isinstance(exc, Exception) or isinstance(exc, sqlite3.OperationalError):
+            raise
+        SESSION.record([_skipped(current, Skip("import_failed"))])
+        raise BatchFailed(current.display) from exc
     SESSION.record(results)
     imported = sum(1 for r in results if r.status == "imported")
     logger.info("가져오기 묶음 (imported=%d skipped=%d)", imported, len(results) - imported)

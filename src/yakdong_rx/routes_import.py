@@ -60,6 +60,7 @@ Reason = Literal[
     "name_mismatch",
     "chart_conflict",
     "duplicate",
+    "import_failed",
 ]
 
 
@@ -467,12 +468,16 @@ def skipped() -> SkippedOut:
 @router.post("/check", responses={409: {"model": ImportError_}})
 def check(body: CheckIn) -> ResultsOut:
     """미리보기 한 묶음. 쓰지 않는다. 첫 묶음(``restart``)이 미리보기 상태를 비운다."""
+    with importing.SESSION.lock:
+        generation = importing.SESSION.generation  # 템플릿을 읽기 전 — 그 사이 저장되면 판정하지 않는다
     template = _current_template()
     if template is None:
         return _no_template()  # type: ignore[return-value]
     sources = importing.SESSION.find(body.ids)
     with db.connect() as conn:
-        results = importing.check(conn, sources, template, restart=body.restart, today=date.today())
+        results = importing.check(
+            conn, sources, template, restart=body.restart, today=date.today(), generation=generation
+        )
     return _results_out(results)
 
 
@@ -498,7 +503,7 @@ def begin() -> BeginOut:
     return BeginOut(batch=batch)
 
 
-@router.post("/commit", responses={409: {"model": ImportError_}})
+@router.post("/commit", responses={409: {"model": ImportError_}, 500: {"model": ImportError_}})
 def commit(body: CommitIn) -> ResultsOut:
     """가져오기 한 묶음 — 요청 하나가 트랜잭션 하나. 세션의 묶음 번호만 받는다."""
     with importing.SESSION.lock:
@@ -509,6 +514,11 @@ def commit(body: CommitIn) -> ResultsOut:
     if template is None:
         return _no_template()  # type: ignore[return-value]
     sources = importing.SESSION.find(body.ids)
-    with db.connect() as conn:
-        results = importing.commit(conn, sources, template, batch=current, today=date.today())
+    try:
+        with db.connect() as conn:
+            results = importing.commit(conn, sources, template, batch=current, today=date.today())
+    except importing.BatchFailed as exc:
+        return _error(  # type: ignore[return-value]
+            500, f"「{exc.display}」에서 오류가 나 이번 묶음을 되돌렸습니다. 그 파일은 빼 두었으니 가져오기를 다시 눌러 주세요."
+        )
     return _results_out(results)
