@@ -330,9 +330,13 @@
   margin: 0;
   opacity: 0;
 }
+/*
+ * 고른 항목은 빨간 굵은 글씨다. 굵기는 font-weight 대신 글자 테두리로 낸다 — 윈도우 굴림의 굵은 글씨는 폭이 넓어져
+ * 긴 항목(자극성 음식…)이 복용주의 칸 밖으로 밀려나 인쇄에서 잘렸다(2026-11-24). 테두리는 글자 폭을 바꾸지 않는다.
+ */
 .pf-tag input:checked + span {
   color: #ff0000;
-  font-weight: bold;
+  -webkit-text-stroke: 0.5px currentColor;
 }
 .pf-tag input:focus-visible + span {
   outline: 1px dotted #4a90d9;
