@@ -92,7 +92,7 @@ flowchart TD
 | 005-N4 | 설계 | 메인 | 005-N1 | — | — | 완료 | docs/adr/ADR-004-extension-frame-mcp-mac.md(개정 회차 2) · nodes/005-N4.md |
 | 005-N5 | 구현 | 서브 | 005-N3 | — | frontend/src/styles/*, frontend/src/components/ui/*, frontend/src/app/Nav.tsx, frontend/public/(글꼴·licenses), docs/design/DESIGN-SPEC.md 1절 | 완료 | nodes/005-N5.md |
 | 005-N6 | 구현 | 서브 | 005-N5·005-N14 | — | frontend/src/features/prescription/*(DeletedPage.tsx 제외), frontend/src/features/formula/*, docs/design/DESIGN-SPEC.md 3-1 | 진행(tmux dev-yakdong-rx-005n6 · /Users/klar/Projects/yakdong-rx-nodes/005-n6) | node/005-n6 |
-| 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 진행(tmux dev-yakdong-rx-005n7 · /Users/klar/Projects/yakdong-rx-nodes/005-n7) | node/005-n7 |
+| 005-N7 | 구현 | 서브 | 005-N5 | — | frontend/src/features/patients/*, frontend/src/features/settings/*, frontend/src/features/import/*, frontend/src/features/prescription/DeletedPage.tsx | 완료(합류 전 — 005-N8) | /Users/klar/Projects/yakdong-rx-nodes/005-n7/docs/dev/plan/nodes/005-N7.md · node/005-n7 |
 | 005-N8 | 실행 | 메인 | 005-N6·005-N7 | — | — | 대기 | — |
 | 005-N9 | 구현 | 서브 | 005-N4·005-N8 | — | src/yakdong_rx/extension.py·확장 중개 라우트, frontend/src/features/ext/*, frontend/src/app/*, 흉내 확장 시험 | 대기 | — |
 | 005-N10 | 구현 | 서브 | 005-N2·005-N8 | 인쇄 작업이 작다 | frontend/src/features/prescription/*(인쇄 단추·인쇄 전용 CSS), 발행 뒤 열기 경로, frontend/installed/*(설치본 확인 여정에 인쇄 확인) | 대기 | — |
@@ -112,13 +112,13 @@ flowchart TD
 
 **005-N6** (005-N5 인계) — 되돌리기 화면으로 가는 화면상 길이 이 노드의 「삭제한 처방」 링크 전까지 없다. 처방전 화면의 되돌리기 안내 문구(PrescriptionPage 634·723행 부근)를 링크에 맞추고, `bg-primary text-white`(PrescriptionPage 493 부근)는 `text-on-primary`로 바꾼다. 상세 인계는 nodes/005-N5.md.
 
-**005-N9** (005-N5 인계) — ListSlot의 `bg-primary text-white`(152·160행 부근)는 `text-on-primary`로, `bg-danger` 점은 `bg-danger-dot`으로 바꾼다.
+**005-N9** (005-N5·005-N7 인계) — app/AppLayout.tsx 「앱을 다시 시작하세요.」가 아직 28px 아주 굵은 글씨다(사양서 제목 크기로). ListSlot의 `bg-primary text-white`(152·160행 부근)는 `text-on-primary`로, `bg-danger` 점은 `bg-danger-dot`으로 바꾼다.
 
 **005-N6·005-N7 약속** — 둘 다 005-N5가 낸 공용 부품(`frontend/src/components/ui/*`)과 색 값(`frontend/src/styles/*`)을 읽기만
 한다. 공용 부품에 모자란 것이 있으면 고치지 않고 보고한다(메인이 메인 브랜치에 더하고 각 워크트리가 다시 받는다).
 `frontend/src/features/ext/*`와 `frontend/src/app/*`는 두 노드 모두 건드리지 않는다.
 
-**005-N8** — 005-N6·005-N7 브랜치를 main에 합류한다(`parallel.md` 합류 절차). 완료 기준: 서버 시험·화면 시험·E2E 전부 통과, 사양서 대조 항목 1~8·10을 맥 크롬 개발 실행으로 확인.
+**005-N8** — 005-N6·005-N7 브랜치를 main에 합류한다(`parallel.md` 합류 절차). 완료 기준: 서버 시험·화면 시험·E2E 전부 통과, 사양서 대조 항목 1~8·10을 맥 크롬 개발 실행으로 확인. 005-N7이 눈으로 봐 달라고 한 자리: 설정 경로 칸 옆 단추 세로 자리, 환자 찾기 칸 돋보기 자리, 가져오기 샘플 표의 항목 색(밝은 17색 — 낮출지 판단).
 
 **005-N9** — 구현 범위는 ADR-004 결정 14·15·16과 19-4 구속 대상이다. 착수 전에 P1(날짜를 바꿔도 갱신되지 않음)을 재현해 원인을 확정한다. 코드상 끊긴 곳이 없어 원인은 미확인이고, 본체 날짜 칸(글자 칸 + 달력 단추)이 유력하다. 재현 절차는 비공개 확장 저장소 `docs/research/console-parity-ext.md`에 있다. 원인이 본체면 이 노드가 고치고 005-N11에는 그 항목을 넘기지 않는다.
 
@@ -133,6 +133,8 @@ flowchart TD
 ## 후속 작업
 
 - [ ] docs/design/DESIGN-SPEC.md 2절·2-7·2-9가 옛 화면 기준이다 — 새 사양서(console-look/spec.md)에 맞춰 고쳐 쓴다 (005-N5 발견)
+- [ ] 공용 부품에 링크 모양 단추가 없다 — 「처방전으로」·「삭제한 처방」이 글자 단추 클래스를 직접 적는다. 공용 부품으로 올릴지 정한다 (005-N7 발견)
+- [ ] 밝은 면 위 어두운 글씨 색 이름이 없어 가져오기 샘플 표가 on-primary를 빌려 쓴다 (005-N7 발견)
 - [ ] frontend/public/brand-mark.png 쓰임 0건 — 지울지 정한다 (005-N5 발견)
 
 ## 유보 작업
