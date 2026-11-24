@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import ctypes
 import os
+import signal
 import socket
 import sys
+import threading
 import types
 
 import pytest
@@ -1257,3 +1259,36 @@ def test_app_quit_hook_is_not_registered_on_windows(monkeypatch):
     monkeypatch.setitem(sys.modules, "AppKit", None)  # 불러오면 ImportError — 불러오지 않아야 한다
 
     assert desktop._on_app_quit(lambda: None) is None
+
+
+@pytest.fixture
+def restore_sigterm():
+    """신호 감시가 바꾼 처리기와 깨우기 파일을 시험 뒤 되돌린다."""
+    previous = signal.getsignal(signal.SIGTERM)
+    yield previous
+    signal.set_wakeup_fd(-1)
+    signal.signal(signal.SIGTERM, previous)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX 신호 시험")
+def test_sigterm_runs_finish_on_mac(monkeypatch, restore_sigterm):
+    # Arrange — 에이전트 내리기·로그아웃은 SIGTERM으로 온다. 주 스레드는 창 실행 루프에 묶여 있다.
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    finished = threading.Event()
+
+    # Act
+    watch = desktop._on_terminate_signal(finished.set)
+    os.kill(os.getpid(), signal.SIGTERM)
+
+    # Assert — 프로세스가 바로 죽지 않고, 감시 스레드가 종료 순서를 부른다.
+    assert watch is not None
+    assert finished.wait(5)
+    for sock in watch:
+        sock.close()
+
+
+def test_sigterm_watch_is_not_installed_on_windows(monkeypatch, restore_sigterm):
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+
+    assert desktop._on_terminate_signal(lambda: None) is None
+    assert signal.getsignal(signal.SIGTERM) is restore_sigterm  # 처리기를 바꾸지 않는다

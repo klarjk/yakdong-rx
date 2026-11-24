@@ -16,7 +16,7 @@
 3. 실행별 토큰, 포트 결정과 소켓 묶기.
 4. 서버 스레드 → ``started``를 최대 30초 기다린다.
 5. 창 생성 → ``webview.start()``(블록).
-6. 창이 닫히면 종료 순서(결정 7-4). 맥의 앱 종료 요청(Cmd+Q·로그아웃)도 같은 순서를 지난다.
+6. 창이 닫히면 종료 순서(결정 7-4). 맥의 앱 종료 요청(Cmd+Q·로그아웃)과 종료 신호(SIGTERM)도 같은 순서를 지난다.
 
 **모듈 최상단은 표준 라이브러리와 ``ctypes``만 불러온다.** ``yakdong_rx.config``는 불러오는
 순간 자료 폴더를 정하므로(``LOCALAPPDATA`` 부재·깨진 부트 설정) 그 예외도 기동 감싸기 안에서
@@ -36,6 +36,7 @@ import json
 import logging
 import os
 import secrets
+import signal
 import socket
 import sys
 import threading
@@ -756,6 +757,35 @@ def _on_app_quit(callback: Callable[[], None]) -> object | None:
     )
 
 
+def _on_terminate_signal(callback: Callable[[], None]) -> object | None:
+    """종료 신호(SIGTERM)가 오면 감시 스레드에서 ``callback``을 한 번 부르게 건다. 돌려준 값은 쥐고 있어야 한다.
+
+    맥의 에이전트 내리기(``launchctl bootout``)와 로그아웃은 앱에 SIGTERM을 보낸다. 기본 처리는
+    프로세스를 곧바로 끝내 종료 백업이 빠진다. 파이썬 신호 처리기는 주 스레드에서만 도는데 주 스레드는
+    창 실행 루프에 묶여 있어 제때 돌지 않는다 — 그래서 빈 처리기를 걸어 기본 종료를 막고, C 수준에서
+    쓰이는 깨우기 소켓을 감시 스레드가 읽는다. 주 스레드에서 불러야 한다. 윈도우는 걸지 않는다.
+    """
+    if sys.platform != "darwin":
+        return None
+    reader, writer = socket.socketpair()
+    writer.setblocking(False)
+    signal.set_wakeup_fd(writer.fileno(), warn_on_full_buffer=False)
+    signal.signal(signal.SIGTERM, lambda _signum, _frame: None)
+
+    def watch() -> None:
+        while True:
+            received = reader.recv(64)
+            if not received:
+                return
+            if signal.SIGTERM in received:
+                logger.info("종료 신호 받음")
+                callback()
+                return
+
+    threading.Thread(target=watch, name="yakdong-rx-sigterm", daemon=True).start()
+    return reader, writer
+
+
 # ── 진입점 ───────────────────────────────────────────────────────────────────
 
 
@@ -911,22 +941,33 @@ def main(extensions: Sequence[object] = ()) -> int:
         return shown_failure_exit_code()
 
     finished = threading.Event()
+    finish_lock = threading.Lock()
 
     def finish() -> None:
-        # 종료 순서(결정 7-4). 한 번만 돈다 — 맥의 종료 요청 알림과 창 닫기 뒤, 두 길에서 부른다.
-        if finished.is_set():
-            return
-        finished.set()
-        try:
-            _mark_window_closed(instance_handle)
-        except OSError as exc:
-            # 표시가 실패해도 종료 순서는 끝까지 지난다 — 닫자마자 다시 누른 실행이 이어받지 못할 뿐이다.
-            logger.warning("창 닫힘 표시 실패 (%s)", type(exc).__name__)
-        _stop_server(server, thread)
-        _save_window_state(geometry)
-        logger.info("종료")
+        # 종료 순서(결정 7-4). 한 번만 돈다 — 맥의 종료 요청 알림·종료 신호·창 닫기 뒤, 세 길에서 부른다.
+        # 잠금은 늦게 온 길이 앞선 길의 종료 순서가 끝날 때까지 기다리게 한다 — 먼저 돌아와 프로세스를 끝내지 않게.
+        with finish_lock:
+            if finished.is_set():
+                return
+            finished.set()
+            try:
+                _mark_window_closed(instance_handle)
+            except OSError as exc:
+                # 표시가 실패해도 종료 순서는 끝까지 지난다 — 닫자마자 다시 누른 실행이 이어받지 못할 뿐이다.
+                logger.warning("창 닫힘 표시 실패 (%s)", type(exc).__name__)
+            _stop_server(server, thread)
+            _save_window_state(geometry)
+            logger.info("종료")
 
     _quit_observer = _on_app_quit(finish)  # 프로세스가 끝날 때까지 쥔다
+
+    def finish_on_signal() -> None:
+        try:
+            finish()
+        finally:
+            window.destroy()  # 창 실행 루프를 끝내 webview.start()가 돌아오게 한다
+
+    _term_watch = _on_terminate_signal(finish_on_signal)  # 프로세스가 끝날 때까지 쥔다
     exit_code = 0
     try:
         webview.start(
