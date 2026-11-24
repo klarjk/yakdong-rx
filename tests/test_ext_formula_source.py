@@ -149,6 +149,7 @@ def test_apply_of_user_and_template_formula_keeps_existing_response_shape(make_c
     assert set(user.json()) == keys
     assert set(template.json()) == keys
     assert user.json()["items"] == [{"herb_name": "가짜약", "processing": "", "don": "1"}]
+    assert "unfamiliar" not in user.json() and "unfamiliar" not in template.json()
 
 
 def test_ext_tagged_openapi_paths_are_exactly_five_and_hold_no_extension_text(make_client):
@@ -662,3 +663,53 @@ def test_logs_never_carry_names_when_rows_are_dropped_or_formula_is_refused(make
     assert caplog.text  # 뺀 줄·거절은 종류만 남는다
     for secret in ("비밀처방", "비밀ref", "비밀처방명", "비밀"):
         assert secret not in caplog.text
+
+
+# ── 얹기의 낯선 약재 (ADR-004 결정 17-4) ─────────────────────────────────────
+
+
+def _seed_history(db_path: Path, names: list[str]) -> None:
+    with db.connect(db_path) as conn:
+        conn.execute("INSERT INTO patient (id, chart_no, name) VALUES (1, '0001', '홍길동')")
+        conn.execute(
+            "INSERT INTO prescription (id, patient_id, patient_no, patient_name, date) "
+            "VALUES (1, 1, '0001', '홍길동', '2026-08-07')"
+        )
+        for no, name in enumerate(names, start=1):
+            conn.execute(
+                "INSERT INTO prescription_item (prescription_id, item_no, herb_name, don) "
+                "VALUES (1, ?, ?, 1)",
+                (no, name),
+            )
+        conn.commit()
+
+
+def _found_with(*names: str) -> ext.SourceFormula:
+    return ext.SourceFormula(name="가짜탕", items=[ext.SourceHerb(herb_name=n, don="1") for n in names])
+
+
+def test_apply_lists_only_herbs_missing_from_history_in_line_order_without_renaming(make_client, db_path):
+    client = make_client(_sample(_with_formula(_found_with("가짜새약", "황기", "가짜둘째", "감초"))))
+    _seed_history(db_path, ["황기", "감초"])
+
+    body = _apply(client).json()
+
+    assert body["unfamiliar"] == ["가짜새약", "가짜둘째"]
+    assert [i["herb_name"] for i in body["formula"]["items"]] == ["가짜새약", "황기", "가짜둘째", "감초"]
+
+
+def test_apply_matches_nfd_herb_against_nfc_history_and_answers_in_nfc(make_client, db_path):
+    nfd = unicodedata.normalize("NFD", "황기")
+    client = make_client(_sample(_with_formula(_found_with(nfd, "가짜새약"))))
+    _seed_history(db_path, ["황기"])
+
+    body = _apply(client).json()
+
+    assert body["unfamiliar"] == ["가짜새약"]
+    assert body["formula"]["items"][0]["herb_name"] == "황기"
+
+
+def test_apply_with_empty_history_lists_every_herb(make_client):
+    client = make_client(_sample(_with_formula(_found_with("가짜하나", "가짜둘"))))
+
+    assert _apply(client).json()["unfamiliar"] == ["가짜하나", "가짜둘"]

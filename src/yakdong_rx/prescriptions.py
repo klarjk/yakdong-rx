@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 
 from yakdong_rx import numfmt, patients, rules, sheetmap, textnorm
@@ -322,6 +322,34 @@ def _validate(
     return blocking, warnings, computed, manual
 
 
+def _pres_date_value(raw: str) -> date | None:
+    """처방일 칸 글자 → 저장할 날짜. 저장과 정리 문자열(:func:`tidy`)이 함께 지난다."""
+    return rules.parse_pres_date_input(textnorm.clean(raw))
+
+
+@dataclass(frozen=True)
+class Tidy:
+    """칸을 벗어날 때 그 칸에 넣을 문자열. ``None``은 "바꾸지 않음"이다(ADR-004 결정 17-3)."""
+
+    pres_date: str | None
+    payment_amount: str | None
+
+
+def tidy(draft: Draft) -> Tidy:
+    """처방일·금액 칸의 정리 문자열 — **저장한 뒤 열면 그 칸에 돌아올 문자열**과 같다.
+
+    새 정규화를 두지 않는다. 저장(:func:`_normalized_fields`)이 쓰는 해석 함수로 읽고 열기
+    (:func:`load`)가 쓰는 표기 함수로 되돌린다. 읽을 수 없거나 비었거나 이미 같으면 ``None``.
+    """
+    parsed = _pres_date_value(draft.pres_date)
+    pres_date = None if parsed is None else rules.format_pres_date(parsed.isoformat())
+    payment = rules.format_payment(*rules.split_payment(draft.payment_amount))
+    return Tidy(
+        pres_date=None if pres_date == draft.pres_date else pres_date,
+        payment_amount=None if not payment or payment == draft.payment_amount else payment,
+    )
+
+
 def _tags(selected: Sequence[str], allowed: tuple[str, ...]) -> str:
     """태그 키를 화이트리스트로 거르고 **서식 목록 순서로** 잇는다(누른 순서가 아니다)."""
     chosen = {textnorm.clean(key) for key in selected}
@@ -333,7 +361,7 @@ def _normalized_fields(draft: Draft) -> dict[str, object]:
 
     환자 세 칸·그램·약재총량·총물량·출처는 여기 없다 — 부르는 쪽이 채운다(ADR-003 §6-1).
     """
-    pres_date = rules.parse_pres_date_input(textnorm.clean(draft.pres_date))
+    pres_date = _pres_date_value(draft.pres_date)
     payment_date = rules.parse_pres_date(textnorm.clean(draft.payment_date))
     payment_amount, payment_text = rules.split_payment(draft.payment_amount)
     return {
@@ -645,6 +673,8 @@ class Loaded:
     #: 엑셀에서 가져온 뒤 한 번도 다시 저장하지 않았다 — 저장값이 파일 원본이라 화면의 계산값과
     #: 다를 수 있다. 서버가 계산하고 화면은 경고 띠만 띄운다(ADR-003 §6-7).
     imported_original: bool = False
+    #: 발행물이 없고 가져온 처방도 아니다(ADR-004 결정 17-2). 가져온 처방은 종이가 이미 있다.
+    unexported: bool = False
 
 
 def _exact(value) -> str:
@@ -713,13 +743,38 @@ def load(conn: sqlite3.Connection, prescription_id: int) -> Loaded | None:
         ),
         draft=draft,
         imported_original=row["import_batch"] is not None and row["revision"] == 1,
+        unexported=_unexported(row),
     )
+
+
+def _unexported(row: sqlite3.Row) -> bool:
+    """미발행 판정 — 열기와 환자별 목록이 함께 쓴다(ADR-004 결정 17-2)."""
+    return not row["exported_file"] and row["import_batch"] is None
+
+
+def _today_pres_date(today: date | None) -> str:
+    """새 처방의 처방일. 새 초안과 복사 초안이 함께 쓴다."""
+    return rules.format_pres_date(today or date.today())
+
+
+def copy_draft(
+    conn: sqlite3.Connection, prescription_id: int, *, patient_id: int, today: date | None = None
+) -> tuple[patients.Patient, Draft] | None:
+    """과거 처방을 복사한 새 초안 — 열기와 같은 변환에서 **처방일만 오늘**이다(ADR-004 결정 17-1).
+
+    그 처방이 ``patient_id``의 것이고 지우지 않은 것일 때만 준다. 아니면 ``None`` — 남의 처방이
+    지금 환자의 종이로 복사되는 길을 막는다. 아무것도 쓰지 않는다.
+    """
+    loaded = load(conn, prescription_id)
+    if loaded is None or loaded.deleted or loaded.patient.id != patient_id:
+        return None
+    return loaded.patient, replace(loaded.draft, pres_date=_today_pres_date(today))
 
 
 def new_draft(settings: Settings, today: date | None = None) -> Draft:
     """새 처방의 처음 편집 상태 — 설정은 새 처방의 기본값이다(ADR-001 §1-5)."""
     return Draft(
-        pres_date=rules.format_pres_date(today or date.today()),
+        pres_date=_today_pres_date(today),
         formula_name="",
         formula_source="",
         medicine_kind_slot=None,
@@ -848,6 +903,7 @@ class PatientEntry:
     id: int
     date: str
     formula_name: str
+    unexported: bool = False
 
 
 def patient_entries(
@@ -855,7 +911,7 @@ def patient_entries(
 ) -> tuple[list[PatientEntry], int]:
     """한 환자의 지우지 않은 처방(처방일이 늦은 것이 위)과 총 건수. 같은 날 둘은 ``id``로 정한다."""
     rows = conn.execute(
-        "SELECT id, date, formula_name FROM prescription "
+        "SELECT id, date, formula_name, exported_file, import_batch FROM prescription "
         "WHERE patient_id = ? AND deleted_at IS NULL "
         "ORDER BY date DESC, id DESC LIMIT ?",
         (patient_id, limit),
@@ -870,6 +926,7 @@ def patient_entries(
                 id=row["id"],
                 date=rules.format_pres_date(row["date"]),
                 formula_name=row["formula_name"] or "",
+                unexported=_unexported(row),
             )
             for row in rows
         ],
