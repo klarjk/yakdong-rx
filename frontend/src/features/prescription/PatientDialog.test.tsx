@@ -51,6 +51,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+async function renderPreset(preset: import("./PatientDialog").PatientPreset) {
+  vi.resetModules();
+  const { PatientDialog } = await import("./PatientDialog");
+  const onPick = vi.fn();
+  render(<PatientDialog open preset={preset} onCancel={() => undefined} onPick={onPick} />);
+  return { onPick };
+}
+
 async function renderDialog() {
   // openapi-fetch는 클라이언트를 만들 때의 fetch를 붙든다 — 흉내 낸 fetch를 건 뒤에 모듈을 새로 읽는다.
   vi.resetModules();
@@ -113,5 +121,33 @@ describe("환자 찾기 대화상자", () => {
     expect(await screen.findByRole("button", { name: "새로 등록" })).toBeInTheDocument();
     await waitFor(() => expect(callsTo("GET", "/api/patients/lookup")).toHaveLength(1));
     expect(callsTo("GET", "/api/patients")).toHaveLength(0);
+  });
+
+  it("후보를 미리 받아 열면 찾기 없이 후보가 보이고 누르면 그 환자를 고른다", async () => {
+    const user = userEvent.setup();
+    const { onPick } = await renderPreset({ kind: "choose", patients: [HONG_A, HONG_B], more: false });
+
+    const pickB = await screen.findByRole("button", { name: /0002/ });
+    expect(screen.queryByText(/차트번호나 이름으로 찾습니다/)).not.toBeInTheDocument();
+
+    await user.click(pickB);
+
+    expect(onPick).toHaveBeenCalledWith(HONG_B);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("후보가 더 있으면 차트번호로 찾으라는 안내가 함께 보인다", async () => {
+    await renderPreset({ kind: "choose", patients: [HONG_A, HONG_B], more: true });
+
+    expect(await screen.findByText(/더 있습니다/)).toBeInTheDocument();
+  });
+
+  it("못 찾았다는 뜻으로 열면 안내가 보이고 새 등록 단계가 아니다", async () => {
+    const { NOT_FOUND } = await import("./PatientDialog");
+    await renderPreset({ kind: "none" });
+
+    expect(await screen.findByText(NOT_FOUND)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "새로 등록" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "찾기" })).toBeInTheDocument();
   });
 });

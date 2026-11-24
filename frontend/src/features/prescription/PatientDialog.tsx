@@ -8,6 +8,9 @@
 //
 // 확장 목록에서 고른 줄이 `ambiguous`·`mismatch`면(ADR-004 §5-2) `preset`으로 그 번호를 채워 열고 가족 번호
 // 안내를 첫머리에 둔다. 이 앱은 한 번호에 한 사람만 둔다.
+//
+// 환자 카드의 찾기 칸에서 여럿이 걸리면 `choose`로 후보 단계부터, 아무도 없으면 `none`으로 안내와 함께 연다
+// (console-look 사양서 3-4).
 import { useEffect, useState } from "react";
 
 import { api } from "@/api/client";
@@ -21,16 +24,23 @@ type Step =
   | { kind: "mismatch"; patient: PatientRef }
   | { kind: "choose"; patients: PatientRef[]; more: boolean };
 
-/** 확장 목록에서 온 열기. `ambiguous`는 번호를 채워 찾기부터, `mismatch`는 불일치 단계로 연다. */
+/**
+ * 미리 채워 여는 길. 확장 목록에서 온 `ambiguous`는 번호를 채워 찾기부터, `mismatch`는 불일치 단계로 연다.
+ * 환자 카드 찾기에서 온 `choose`는 후보 단계로, `none`은 못 찾았다는 안내와 함께 연다.
+ */
 export type PatientPreset =
   | { kind: "ambiguous"; chartNo: string; registered: PatientRef | null }
-  | { kind: "mismatch"; waitingName: string; registered: PatientRef };
+  | { kind: "mismatch"; waitingName: string; registered: PatientRef }
+  | { kind: "choose"; patients: PatientRef[]; more: boolean }
+  | { kind: "none" };
+
+export const NOT_FOUND = "찾지 못했습니다. 새 환자면 차트번호와 이름을 넣어 주세요.";
 
 function FamilyNotice({ preset }: { preset: PatientPreset }) {
-  if (preset.registered === null) return null;
+  if (preset.kind === "choose" || preset.kind === "none" || preset.registered === null) return null;
   const name = preset.registered.name;
   return (
-    <div className="rounded-field bg-manual-soft px-4 py-3 text-small text-manual-ink">
+    <div className="rounded-field bg-warn-soft px-4 py-3 text-small text-warn">
       {preset.kind === "mismatch" ? (
         <p className="m-0 mb-1 font-bold">
           대기실 이름 {preset.waitingName} · 등록된 이름 {name}
@@ -68,6 +78,13 @@ export function PatientDialog({
     if (preset.kind === "ambiguous") {
       setChartNo(preset.chartNo);
       setStep({ kind: "ask" });
+    } else if (preset.kind === "choose") {
+      setChartNo("");
+      setStep({ kind: "choose", patients: preset.patients, more: preset.more });
+    } else if (preset.kind === "none") {
+      setChartNo("");
+      setStep({ kind: "ask" });
+      setMessage(NOT_FOUND);
     } else {
       setChartNo(preset.registered.chart_no);
       setStep({ kind: "mismatch", patient: preset.registered });

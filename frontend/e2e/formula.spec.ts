@@ -16,27 +16,21 @@ test("처방전을 서식으로 저장하고 처방명으로 찾아 다시 얹�
   await page.getByLabel("약재 2 이름").fill("감초");
   await page.getByLabel("약재 2 돈수").fill("1");
 
-  await page.getByRole("button", { name: "서식 불러오기" }).click();
-  await page.getByRole("button", { name: "현재 처방을 서식으로 저장" }).click();
+  // 서식 찾기 판은 가운데 열에 늘 있다. 결과와 확인은 단추 위 줄글로 뜬다
+  await page.getByRole("button", { name: "서식으로 저장" }).click();
   await expect(page.getByText("서식으로 저장했습니다 — 보중익기탕")).toBeVisible();
 
-  // 같은 이름으로 다시 저장하면 묻는다
-  await page.getByRole("button", { name: "현재 처방을 서식으로 저장" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("같은 이름의 서식이 있습니다")).toBeVisible();
-  await dialog.getByRole("button", { name: "그만두기" }).click();
-  await page.getByRole("button", { name: "처방 서식 닫기" }).click();
+  // 같은 이름으로 다시 저장하면 묻는다 — [덮어씁니다]를 누르지 않으면 덮지 않는다
+  await page.getByRole("button", { name: "서식으로 저장" }).click();
+  await expect(page.getByText("같은 이름의 서식이 있습니다 — 덮어쓸까요?")).toBeVisible();
+  await expect(page.getByText("되돌릴 수 없습니다 — 옛 내용이 사라지고 다시 불러올 수 없습니다.")).toBeVisible();
 
   // 약재·처방명을 바꾼 뒤 서식을 얹으면 서식의 약재로 통째 바뀐다
   await page.getByLabel("처방명", { exact: true }).fill("다른 처방");
   await page.getByLabel("약재 1 이름").fill("당귀");
   await page.getByLabel("약재 1 돈수").fill("2");
   await page.getByLabel("약재 3 이름").fill("천궁");
-  // 후보 목록이 열려 있는 동안 Base UI가 바깥을 aria-hidden으로 가린다 — 사람처럼 칸을 떠나 닫는다
-  await page.keyboard.press("Tab");
-
-  await page.getByRole("button", { name: "서식 불러오기" }).click();
-  await page.getByLabel("처방명으로 찾기").fill("보중");
+  await page.getByLabel("처방 불러오기").fill("보중");
   await page.getByRole("button", { name: "보중익기탕 얹기" }).click();
 
   await expect(page.getByLabel("처방명", { exact: true })).toHaveValue("보중익기탕");
@@ -46,5 +40,8 @@ test("처방전을 서식으로 저장하고 처방명으로 찾아 다시 얹�
   await expect(page.getByLabel("약재 3 이름")).toHaveValue("");
   await expect(page.getByLabel("첩수")).toHaveValue("2");
   // 그램은 얹은 뒤 서버 미리보기가 다시 계산한다(3.75돈 × 4g × 2첩 = 30g)
-  await expect(page.getByText("≈ 30 g").first()).toBeVisible();
+  await expect(page.getByLabel("약재 1 그램")).toHaveText("30");
+  // 고르면 후보만 비우고 찾기 칸은 남는다
+  await expect(page.getByLabel("처방 불러오기")).toHaveValue("보중");
+  await expect(page.getByRole("button", { name: "보중익기탕 얹기" })).toBeHidden();
 });

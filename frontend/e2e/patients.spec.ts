@@ -51,6 +51,7 @@ test("환자를 등록·찾기·고치고 그 환자의 새 처방을 연다", a
   await page.getByRole("button", { name: "123 홍길순 처방 쓰기" }).click();
   // 처방전 화면은 환자를 연 뒤 주소의 환자 번호를 지운다 — 주소가 아니라 화면으로 확인한다
   await expect(page).toHaveURL(/#\/prescription/);
-  await expect(page.getByText("차트번호 123")).toBeVisible();
-  await expect(page.getByText("홍길순", { exact: true })).toBeVisible();
+  const card = page.getByRole("region", { name: "환자" });
+  await expect(card.getByText("123", { exact: true })).toBeVisible();
+  await expect(card.getByText("홍길순", { exact: true })).toBeVisible();
 });

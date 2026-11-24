@@ -15,7 +15,8 @@ export type PreviewOut = components["schemas"]["PreviewOut"];
 /** 미리보기 디바운스(ADR-002 「확정하지 않은 것」 — 001-N7이 정한다). */
 export const PREVIEW_DELAY_MS = 300;
 
-type Shown = { revision: number; data: PreviewOut | null };
+/** 미리보기 한 건과 그것을 만든 편집 상태. 정리 문자열은 판 번호가 아니라 그 칸의 글자로 대조한다. */
+export type Settled = { revision: number; draft: PrescriptionDraft | null; data: PreviewOut | null };
 
 async function fetchPreview(draft: PrescriptionDraft): Promise<PreviewOut | null> {
   try {
@@ -27,14 +28,14 @@ async function fetchPreview(draft: PrescriptionDraft): Promise<PreviewOut | null
 }
 
 export function usePreview(draft: PrescriptionDraft, revision: number, composing: boolean) {
-  const [shown, setShown] = useState<Shown>({ revision: -1, data: null });
+  const [shown, setShown] = useState<Settled>({ revision: -1, draft: null, data: null });
   const latest = useRef({ draft, revision });
   latest.current = { draft, revision };
 
-  const run = useCallback(async (): Promise<Shown> => {
+  const run = useCallback(async (): Promise<Settled> => {
     const asked = latest.current;
     const data = await fetchPreview(asked.draft);
-    const result = { revision: asked.revision, data };
+    const result = { revision: asked.revision, draft: asked.draft, data };
     if (asked.revision === latest.current.revision) setShown(result);
     return result;
   }, []);
@@ -55,11 +56,21 @@ export function usePreview(draft: PrescriptionDraft, revision: number, composing
     return result.revision === latest.current.revision ? result.data : "stale";
   }, [shown, run]);
 
+  /**
+   * 지금 편집 상태로 만든 미리보기와 그 편집 상태. 아직 없으면 기다림을 건너뛰고 바로 부른다.
+   * 응답이 오는 사이에 판이 바뀌어도 돌려준다 — 받는 쪽이 칸의 글자로 대조한다(ADR-004 결정 17-3).
+   */
+  const settled = useCallback(async (): Promise<Settled> => {
+    if (shown.revision === latest.current.revision) return shown;
+    return run();
+  }, [shown, run]);
+
   return {
     /** 가장 최근에 반영된 미리보기(판이 지났을 수 있다 — 표시만 한다). */
     data: shown.data,
     /** 요청이 나가 있고 지금 판이 아직 반영되지 않았다. */
     pending: shown.revision !== revision,
     current,
+    settled,
   };
 }

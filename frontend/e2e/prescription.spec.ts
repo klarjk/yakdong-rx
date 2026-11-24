@@ -1,4 +1,5 @@
-// 처방전 E2E — 001-N7. 환자 등록 → 약재 → 미리보기 → 저장(경고 확인) → 발행 → 지우기 → 되살리기, 첫 실행 알림.
+// 처방전 E2E — 001-N7(005-N6이 3열 화면에 맞춰 고침). 환자 등록 → 약재 → 미리보기 → 저장(경고 확인) → 발행(확인) →
+// 과거 처방 줄에서 지우기 → 「삭제한 처방」 링크로 가서 되살리기, 첫 실행 알림. 확인과 결과는 대화상자가 아니라 단추 위 줄글이다.
 //
 // 발행은 응답을 흉내 낸다 — 실제 발행은 맥에서 연결 프로그램을 띄운다. 서버 발행은 pytest가 덮는다.
 // 가짜 값만 쓴다(공개 저장소).
@@ -15,17 +16,20 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
   await page.getByRole("button", { name: "알림 닫기" }).click();
   await expect(page.getByText("처음 실행했습니다.")).toBeHidden();
 
-  // 환자 등록
-  await page.getByRole("button", { name: "새로 입력" }).click();
+  // 환자 등록 — 환자 카드의 찾기 칸에서 못 찾으면 환자 찾기 대화상자가 받는다
+  const card = page.getByRole("region", { name: "환자" });
+  await card.getByPlaceholder("차트번호 또는 이름").fill("0001");
+  await card.getByRole("button", { name: "찾기" }).click();
+  // (앞선 시험이 넣은 환자의 번호가 일부 겹치면 후보 단계로, 아무도 없으면 안내와 함께 열린다 — 어느 쪽이든 다시 찾는다)
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("차트번호나 이름으로 찾습니다.")).toBeVisible();
   await dialog.getByLabel("차트번호").fill("0001");
   await dialog.getByLabel("이름").fill("홍길동");
   await dialog.getByRole("button", { name: "찾기" }).click();
   await expect(dialog.getByText("없는 차트번호입니다.")).toBeVisible();
   await dialog.getByRole("button", { name: "새로 등록" }).click();
   // 앞의 0은 빠진 값으로 등록된다(ADR-003 §1)
-  await expect(page.getByText("차트번호 1", { exact: true })).toBeVisible();
+  await expect(card.getByText("홍길동", { exact: true })).toBeVisible();
+  await expect(card.getByText("1", { exact: true })).toBeVisible();
 
   // 약재와 세 칸 — 같은 약재 두 줄은 저장 때 경고 확인을 부른다
   await page.getByLabel("첩수").fill("2");
@@ -37,13 +41,14 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
   await page.getByLabel("약재 2 돈수").fill("1");
 
   // 미리보기는 서버가 계산한다(3.75돈 × 4g × 2첩 = 30g)
-  await expect(page.getByText("≈ 30 g").first()).toBeVisible();
+  await expect(page.getByLabel("약재 1 그램")).toHaveText("30");
 
   await expect(page.getByRole("banner").getByText("저장 전")).toBeVisible();
   await page.getByRole("button", { name: "저장", exact: true }).click();
-  await expect(page.getByRole("dialog").getByText("확인해 주세요")).toBeVisible();
-  await page.getByRole("button", { name: "이대로 저장" }).click();
+  await expect(page.getByText("확인이 필요합니다 — 아직 저장하지 않았습니다")).toBeVisible();
+  await page.getByRole("button", { name: "확인하고 저장" }).click();
   await expect(page.getByRole("banner").getByText(/저장됨 \d\d:\d\d/)).toBeVisible();
+  await expect(page.getByText("아직 발행 안 됨")).toBeVisible();
 
   // 발행 — 응답 흉내
   await page.route("**/api/prescription/*/export", (route) =>
@@ -52,17 +57,20 @@ test("처방 한 건을 쓰고 저장·발행·지우기·되살리기까지 간
     }),
   );
   await page.getByRole("button", { name: "발행", exact: true }).click();
+  await expect(page.getByText("이 처방을 발행할까요? — 아직 발행하지 않았습니다")).toBeVisible();
+  await page.getByRole("button", { name: "발행합니다" }).click();
   await expect(page.getByText("발행했습니다 — 261004_0001_홍길동.xlsx")).toBeVisible();
 
-  // 지우기 → 되돌리기 화면에서 되살리기
-  await page.getByRole("button", { name: "이 처방 지우기" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "지우기" }).click();
-  await expect(page.getByText("지웠습니다.")).toBeVisible();
+  // 과거 처방 줄에서 지우기 → 「삭제한 처방」 링크로 되돌리기 화면에 가서 되살리기
+  const history = page.getByRole("list", { name: "과거 처방 목록" });
+  await history.getByRole("listitem").first().hover();
+  await history.getByRole("button", { name: /삭제$/ }).click();
+  await expect(page.getByText("이 처방을 삭제할까요? — 아직 지우지 않았습니다")).toBeVisible();
+  await page.getByRole("button", { name: "삭제합니다" }).click();
+  await expect(page.getByText("삭제했습니다")).toBeVisible();
 
-  // 되돌리기는 상단 메뉴에 없다(console-look 사양서 3-1) — 경로로 바로 간다.
-  await page.evaluate(() => {
-    window.location.hash = "#/prescription/deleted";
-  });
+  // 되돌리기는 상단 메뉴에 없다(console-look 사양서 3-1) — 과거 처방 머리의 링크로 간다.
+  await page.getByRole("link", { name: "삭제한 처방" }).click();
   const row = page.getByRole("row", { name: /홍길동/ });
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: /되살리기/ }).click();

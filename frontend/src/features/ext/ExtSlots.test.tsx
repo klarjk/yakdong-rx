@@ -38,11 +38,13 @@ const NEW_DRAFT = {
   payment_method: null,
 };
 
-const NO_EXT = { list: null, actions: [], status: [] };
+const NO_EXT = { list: null, actions: [], status: [], formula_source: null, place: null };
 const WITH_EXT = {
   list: { ext_id: "ext-a", title: "목록A", poll_seconds: 5 },
   actions: [{ ext_id: "ext-a", action_id: "act-a", label: "단추A", needs: "prescription" }],
   status: [],
+  formula_source: null,
+  place: null,
 };
 
 function json(body: unknown, status = 200): Response {
@@ -90,7 +92,11 @@ beforeEach(() => {
         total_liquid_cc_2: "",
         liquid_exact: null,
         warnings: [],
+        tidy: { pres_date: null, payment_amount: null },
       });
+    }
+    if (path.startsWith("/api/prescription/patient/")) {
+      return json({ entries: [], total: 0, latest_date: null });
     }
     if (path === "/api/prescription" && request.method === "POST") {
       saveBody = (await request.json()) as Record<string, unknown>;
@@ -121,7 +127,7 @@ async function renderPage() {
       </SessionProvider>
     </QueryClientProvider>,
   );
-  await screen.findByRole("button", { name: "직접 입력" });
+  await screen.findByRole("button", { name: "총물량 직접 입력" });
 }
 
 describe("확장이 없을 때", () => {
@@ -141,18 +147,20 @@ describe("확장이 있을 때", () => {
     const user = userEvent.setup();
     await renderPage();
 
-    // 환자 없는 새 처방 — 판이 열려 있고 장식은 없다
+    // 환자 없는 새 처방 — 목록 판이 보이고 장식은 없다
     expect(await screen.findByRole("heading", { name: "누구의 처방을 쓸까요?" })).toBeInTheDocument();
     expect(screen.queryByTestId("herb-filler")).toBeNull();
 
     await user.click(await screen.findByRole("button", { name: "줄A" }));
 
-    // 판이 닫히고 등록 전 띠와 읽기 전용 차트번호 칸이 보인다
-    expect(await screen.findByText("등록 전")).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("등록 전");
-    expect(screen.queryByRole("heading", { name: "누구의 처방을 쓸까요?" })).toBeNull();
-    expect(screen.getByLabelText("차트번호")).toHaveAttribute("readonly");
-    expect(screen.getByLabelText("차트번호")).toHaveValue("0001");
+    // 목록 판은 늘 보이는 목록이라 줄을 골라도 닫히지 않는다. 등록 전 띠가 뜨고,
+    // 차트번호는 입력칸이 아니라 글자, 이름만 입력칸이다.
+    const band = (await screen.findAllByText(/등록 전/)).map((node) => node.closest('[role="status"]')).find(Boolean);
+    expect(band).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "누구의 처방을 쓸까요?" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "차트번호" })).toBeNull();
+    expect(screen.getAllByText("0001").length).toBeGreaterThan(0);
+    expect(screen.getByRole("textbox", { name: "이름" })).toHaveValue("홍길동");
 
     await user.click(screen.getByRole("button", { name: "저장" }));
 

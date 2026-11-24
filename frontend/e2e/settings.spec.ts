@@ -49,9 +49,9 @@ test("설정 화면에서 환산·계산식·약종을 맞추면 새 처방이 �
 
   // 처방전 화면 — 약종은 이름 있는 둘만, 고르면 세 칸이 프리셋 값으로 채워진다
   await page.goto("/#/prescription");
-  const kinds = page.getByRole("radiogroup", { name: "약종" });
-  await expect(kinds.getByRole("radio")).toHaveCount(2);
-  await kinds.getByRole("radio", { name: "반재" }).click();
+  const kinds = page.getByLabel("약종");
+  await expect(kinds.getByRole("option")).toHaveText(["고르지 않음", "한재", "반재"]);
+  await kinds.selectOption({ label: "반재" });
   await expect(page.getByLabel("첩수")).toHaveValue("10");
   await expect(page.getByLabel("용량 cc")).toHaveValue("120");
   await expect(page.getByLabel("포수")).toHaveValue("21");
