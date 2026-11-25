@@ -127,7 +127,7 @@ flowchart TD
 | 006-N11 | 구현 | 서브 | 006-N10 | — | packaging/yakdong-rx.iss · packaging/yakdong-rx.spec · .github/workflows/windows-build.yml · src/yakdong_rx/update.py(열쇠 표·채널 주소 표 값만) | 완료 | docs/dev/plan/nodes/006-N11.md · 시험 저장소 초안 v0.1.0·v0.3.0 |
 | 006-N13 | 실행 | 사용자 | 006-N11 | — | — | 완료 | docs/dev/plan/nodes/006-N13.md · 시험 저장소 v0.1.0·v0.3.0 공개 |
 | 006-N14 | 연구 | 서브 | 006-N13 | — | 러너 여정 파일(N11이 만든 것) | 완료(1차 실측 — ② 받기 서명 거절, ③ 이후 판정 불가) | docs/dev/plan/nodes/006-N14.md |
-| 006-N15 | 구현 | 서브 | 006-N14 | — | tools/update_journey/journey.py · src/yakdong_rx/update.py(sig 거절 로그의 종류 코드만) · tests | 대기 | — |
+| 006-N15 | 구현 | 서브 | 006-N14 | — | tools/update_journey/journey.py · src/yakdong_rx/update.py(sig 거절 로그의 종류 코드만) · tests | 진행(위임처: 메인) | — |
 | 006-N16 | 연구 | 서브 | 006-N15 | — | — | 대기 | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N16 | — | — | 대기 | — |
 
