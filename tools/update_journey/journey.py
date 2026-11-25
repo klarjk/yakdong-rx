@@ -932,12 +932,29 @@ def main() -> int:
         # 라. 설치 폴더 파일을 쥔 프로세스 — 종료 코드 5 갈래에서 다시 띄우기가 도는가
         locked = next((p for p in (exe.parent / "_internal").glob("*.zip")), None) or exe.parent / "_internal" / "base_library.zip"
         holder = helper("--hold-file", str(locked), "120")
+        released: dict = {}
+        d_log = OUT / "09d.inno.log"
+
+        def release_on_rollback(t0: float, _seen) -> None:
+            # 파일 쥠은 Inno 로그에 되돌림이 보이는 순간 푼다 — "YRX relaunch"(DeinitializeSetup)가 설치기 종료
+            # 전이라, 끝난 뒤 풀면 다시 뜬 앱이 쥔 파일을 만난다(006-N19 2차 계획 변경 제안 1)
+            if "at_s" in released or time.monotonic() - released.get("checked", 0.0) < 0.25:
+                return
+            released["checked"] = time.monotonic()
+            try:
+                text = d_log.read_bytes().decode("utf-8-sig", errors="replace")
+            except OSError:
+                return
+            if "Rolling back changes." in text:
+                holder.kill()
+                released["at_s"] = round(time.monotonic() - t0, 2)
+
         try:
-            # 파일 쥠은 설치기가 끝난 직후 푼다 — 다시 뜬 앱의 기동을 같이 본다(006-N16 계획 변경 제안 2)
-            result = run_apply_setup("09d-file-locked", target_copy, exe, OUT / "09d.inno.log", timeout=150,
-                                     after_end=holder.kill)
+            result = run_apply_setup("09d-file-locked", target_copy, exe, d_log, timeout=150,
+                                     during=release_on_rollback, after_end=holder.kill)
         finally:
             holder.kill()
+        result["hold_released_at_s"] = released.get("at_s")
         result["relaunched_boot"] = wait_ready(timeout=120) if result["app_relaunched_at_s"] is not None else None
         emit(result)
         kill_all()
@@ -992,6 +1009,82 @@ def main() -> int:
 
     guarded("branches", s_branches)
 
+    # 공백 경로(10)보다 먼저 돈다 — 10이 개정 전 대상 판을 다른 위치에 깔아 두면, 등록 위치를 따르는 띄운 실행이
+    # 이 커밋 코드가 아닌 옛 코드가 된다(006-N19 2차 11번). 지금 깔린 것은 09f가 남긴 이 커밋 옛 판이다.
+    # ⑨ 추가 측정(개정 회차 1) — 손 설치 마법사를 시작 페이지에 띄워 둔 채와 복사 중에 띄운 실행이 마법사를 앞으로
+    # 올리고 1초 안에 0으로 끝나는가, 손 설치가 0으로 깔리는가, 마지막 페이지 "실행"이 --from-setup으로 뜨는가(3-6 넷째 항)
+    def s_manual_wizard() -> None:
+        kill_all()
+        log = OUT / "11-manual-wizard.inno.log"
+        watch = Watch()
+        t0 = time.monotonic()
+        proc = subprocess.Popen([str(old), f"/LOG={log}"], creationflags=DETACHED, close_fds=True)
+        at_start: Run | None = None
+        at_copy: Run | None = None
+        start_fg = copy_fg = start_iconic = copy_iconic = None
+        pages: list[str] = []
+
+        def restore(hwnd: int) -> None:
+            # 띄운 실행이 마법사를 올리지 못했어도 나머지 페이지를 진행한다 — 올리기 실패가 복사 중 실행·종료 코드·
+            # "실행"의 --from-setup 측정을 막지 않게(006-N19 2차 계획 변경 제안 1). 올렸는지는 iconic 칸이 남긴다
+            if user32.IsIconic(hwnd):
+                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                time.sleep(0.5)
+            user32.SetForegroundWindow(hwnd)
+
+        last_click = 0.0
+        while proc.poll() is None and time.monotonic() - t0 < 240:
+            watch.poll()
+            wizard = next((w for w in setup_windows() if w["class"] == "TWizardForm"), None)
+            if wizard is None:
+                time.sleep(0.1)
+                continue
+            texts = [t.split(": ", 1)[-1] for t in child_texts(wizard["hwnd"])]
+            buttons = child_buttons(wizard["hwnd"])
+            copying = any("설치 중" in t for t in texts)
+            if at_start is None:
+                user32.ShowWindow(wizard["hwnd"], 6)  # 최소화해 두고, 띄운 실행이 앞으로 올리는지 본다
+                time.sleep(0.5)
+                at_start = Run(t0)
+                at_start.wait(30)
+                time.sleep(0.5)
+                start_fg = foreground()
+                start_iconic = bool(user32.IsIconic(wizard["hwnd"]))
+                restore(wizard["hwnd"])
+                continue
+            if copying and at_copy is None:
+                at_copy = Run(t0)
+                at_copy.wait(30)
+                copy_fg = foreground()
+                copy_iconic = bool(user32.IsIconic(wizard["hwnd"]))
+                restore(wizard["hwnd"])
+                continue
+            if time.monotonic() - last_click >= 1.5:
+                target = next(((b, t) for b, t in buttons
+                               if t.startswith(("다음", "설치", "마침", "완료", "종료", "Next", "Install", "Finish"))
+                               and "취소" not in t), None)
+                if target and not copying:
+                    pages.append(target[1])
+                    click(target[0])
+                    last_click = time.monotonic()
+            time.sleep(0.1)
+        timed_out = proc.poll() is None
+        if timed_out:
+            screenshot("11-wizard-timeout")
+            kill_all()
+        boot = wait_ready(timeout=120)
+        emit({"scenario": "11-manual-wizard", "exit_code": proc.poll(), "timed_out": timed_out,
+              "seconds": round(time.monotonic() - t0, 1), "clicked": pages,
+              "launch_at_start_page": at_start.report() if at_start else None, "foreground_at_start": start_fg,
+              "wizard_still_minimized_after_start_launch": start_iconic,
+              "launch_during_copy": at_copy.report() if at_copy else None, "foreground_during_copy": copy_fg,
+              "wizard_still_minimized_after_copy_launch": copy_iconic,
+              "run_after_finish_boot": boot, "cmdlines": app_cmdlines(), "reg_version": reg()[0],
+              **watch.report(), **inno_log(log)})
+        close_app()
+
+    guarded("manual-wizard", s_manual_wizard)
+
     # C6 — 공백 든 경로의 /YRXEXE=·/LOG= 전달(006-N9 리뷰). 공백 든 폴더에 깔고 그 경로로 적용 모드를 띄운다
     def s_spaces() -> None:
         if not target_copy.exists():
@@ -1011,65 +1104,6 @@ def main() -> int:
         close_app()
 
     guarded("spaces", s_spaces)
-
-    # ⑨ 추가 측정(개정 회차 1) — 손 설치 마법사를 시작 페이지에 띄워 둔 채와 복사 중에 띄운 실행이 마법사를 앞으로
-    # 올리고 1초 안에 0으로 끝나는가, 손 설치가 0으로 깔리는가, 마지막 페이지 "실행"이 --from-setup으로 뜨는가(3-6 넷째 항)
-    def s_manual_wizard() -> None:
-        kill_all()
-        log = OUT / "11-manual-wizard.inno.log"
-        watch = Watch()
-        t0 = time.monotonic()
-        proc = subprocess.Popen([str(old), f"/LOG={log}"], creationflags=DETACHED, close_fds=True)
-        at_start: Run | None = None
-        at_copy: Run | None = None
-        start_fg = copy_fg = None
-        pages: list[str] = []
-        last_click = 0.0
-        while proc.poll() is None and time.monotonic() - t0 < 240:
-            watch.poll()
-            wizard = next((w for w in setup_windows() if w["class"] == "TWizardForm"), None)
-            if wizard is None:
-                time.sleep(0.1)
-                continue
-            texts = [t.split(": ", 1)[-1] for t in child_texts(wizard["hwnd"])]
-            buttons = child_buttons(wizard["hwnd"])
-            copying = any("설치 중" in t for t in texts)
-            if at_start is None:
-                user32.ShowWindow(wizard["hwnd"], 6)  # 최소화해 두고, 띄운 실행이 앞으로 올리는지 본다
-                time.sleep(0.5)
-                at_start = Run(t0)
-                at_start.wait(30)
-                time.sleep(0.5)
-                start_fg = foreground()
-                continue
-            if copying and at_copy is None:
-                at_copy = Run(t0)
-                at_copy.wait(30)
-                copy_fg = foreground()
-                continue
-            if time.monotonic() - last_click >= 1.5:
-                target = next(((b, t) for b, t in buttons
-                               if t.startswith(("다음", "설치", "마침", "완료", "종료", "Next", "Install", "Finish"))
-                               and "취소" not in t), None)
-                if target and not copying:
-                    pages.append(target[1])
-                    click(target[0])
-                    last_click = time.monotonic()
-            time.sleep(0.1)
-        timed_out = proc.poll() is None
-        if timed_out:
-            screenshot("11-wizard-timeout")
-            kill_all()
-        boot = wait_ready(timeout=120)
-        emit({"scenario": "11-manual-wizard", "exit_code": proc.poll(), "timed_out": timed_out,
-              "seconds": round(time.monotonic() - t0, 1), "clicked": pages,
-              "launch_at_start_page": at_start.report() if at_start else None, "foreground_at_start": start_fg,
-              "launch_during_copy": at_copy.report() if at_copy else None, "foreground_during_copy": copy_fg,
-              "run_after_finish_boot": boot, "cmdlines": app_cmdlines(), "reg_version": reg()[0],
-              **watch.report(), **inno_log(log)})
-        close_app()
-
-    guarded("manual-wizard", s_manual_wizard)
 
     failed = [r["scenario"] for r in RESULTS if r.get("pass") is False]
     print("FAILED: " + ", ".join(failed) if failed else "ALL JUDGED SCENARIOS PASSED", flush=True)
