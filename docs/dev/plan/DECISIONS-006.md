@@ -11,4 +11,4 @@ collected: 2026-11-25 12:07
 | 4 | 006-N10 | 열쇠 생성·보관·시험 저장소 생성·토큰 등록 | 완료(2026-11-25 원장님과 함께) — 결과는 nodes/006-N10.md, 토큰 시크릿 이름 `UPDATE_TEST_TOKEN` | 그 노드 |
 | 5 | 006-N13 | 시험 판 정보 서명·공개 | 완료(2026-11-25 원장님 — nodes/006-N13.md) | 그 노드 |
 | 6 | 006-N12 | 원내 실사용 확인 | 미답 — 실환경 확인 | 그 노드 |
-| 7 | 006-N16 | 로컬 main의 미푸시 8커밋(문서 7개 + 006-N15 구현 커밋)을 `git push origin main`(fast-forward)으로 비공개 원격 klarjk/yakdong-rx에 올리고 006-N16 러너 재실측(windows-build·update-journey 손 실행)을 시작해도 되는가 | 미답 | 그 노드 |
+| 7 | 006-N16 | 로컬 main의 미푸시 8커밋(문서 7개 + 006-N15 구현 커밋)을 `git push origin main`(fast-forward)으로 비공개 원격 klarjk/yakdong-rx에 올리고 006-N16 러너 재실측(windows-build·update-journey 손 실행)을 시작해도 되는가 | 승인(2026-11-25 17:43 원장님 "푸시하고 진행해줘") | 그 노드 |
