@@ -122,14 +122,11 @@ flowchart TD
 | 006-N8 | 설계 | 메인 | 006-N6·006-N7 | — | — | 완료 | docs/adr/ADR-006-auto-update.md · docs/dev/plan/nodes/006-N8.md |
 | 006-N9 | 구현 | 서브 | 006-N8·006-N5 | — | src/yakdong_rx/update.py(신설) · update_channel.txt(신설) · desktop.py · opener.py · config.py · settings.py · 설정 화면 · pyproject.toml · uv.lock · tools/update_keys.py(신설) · tools/make_update_info.py(신설) · docs/dev/research/legal-positioning.md · tests | 완료 | docs/dev/plan/nodes/006-N9.md |
 | 006-N10 | 실행 | 사용자 | 006-N9 | ADR-006이 자체 서명 열쇠를 택함(충족) | — | 완료 | docs/dev/plan/nodes/006-N10.md |
-| 006-N11 | 구현 | 서브 | 006-N10 | — | packaging/yakdong-rx.iss · packaging/yakdong-rx.spec · .github/workflows/windows-build.yml · src/yakdong_rx/update.py(열쇠 표·채널 주소 표 값만) | 진행 · 위임처 메인 · 워크트리 없음(메인 워킹트리) | — |
+| 006-N11 | 구현 | 서브 | 006-N10 | — | packaging/yakdong-rx.iss · packaging/yakdong-rx.spec · .github/workflows/windows-build.yml · src/yakdong_rx/update.py(열쇠 표·채널 주소 표 값만) | 완료 | docs/dev/plan/nodes/006-N11.md · 시험 저장소 초안 v0.1.0·v0.3.0 |
 | 006-N13 | 실행 | 사용자 | 006-N11 | — | — | 대기 | — |
 | 006-N14 | 연구 | 서브 | 006-N13 | — | 러너 여정 파일(N11이 만든 것) | 대기 | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N14 | — | — | 대기 | — |
 
-- 006-N9: 성공 조건 9·10·11 — ADR-006 결정 1~9·11·14·15와 10-1의 열쇠 도구(`tools/update_keys.py`), 12-5의 판 정보 생성 도구(`tools/make_update_info.py`)
-- 006-N10: ADR-006 10-1·10-2(열쇠 `k1`·`k2`·`t1` 생성·보관)와 8-4(시험 게시 공개 저장소 만들기·이름 정하기), 12-5(시험 저장소 `contents: write` 세분 토큰을 본 저장소 시크릿으로 등록). 산출은 공개 열쇠 세 줄(base64)과 시험 저장소 이름을 `nodes/006-N10.md`에 적는 것 — 비밀 열쇠·토큰 값은 적지 않는다
-- 006-N11: ADR-006 12-1~12-6(.iss 지시어·적용 모드 [Code]·게시 작업), 8-4의 시험 채널 빌드 입력(`update_channel=test`)과 채널 파일을 묶음에 싣기, 6-5의 `cryptography` 묶음 판정(설치본 빌드에서 서명 검증 한 번)과 필요 시 `hiddenimports`, `nodes/006-N10.md`의 공개 열쇠·시험 저장소 주소를 `update.py`의 표에 심기, 12-7 러너 여정 워크플로·스크립트 작성. 끝에 시험 채널의 대상 판(높은 판)·낮은 판을 빌드해 시험 저장소에 **초안**으로 올린다
 - 006-N13: 원장님이 N11이 올린 초안 두 개(대상 판·낮은 판)의 판 정보를 ADR-006 10-3 2~4단계대로 `t1`으로 서명하고 `.sig`를 올려 공개한다
 - 006-N14: 성공 조건 9·11(설치본에서 실제로 바뀌는지) — ADR-006 12-7 ①~⑨를 러너에서 돌리고 「확정하지 않은 것」 1·2·9의 결과를 노드 기록에 남긴다
 - 006-N12: 전체 — 원장님이 원내 화면·윈도우 PC에서 확인
@@ -137,7 +134,9 @@ flowchart TD
 
 ## 대기 노드 실행 지시
 
-**006-N11** — 공개 열쇠 세 줄과 시험 저장소 주소는 `nodes/006-N10.md`에 있다. 시험 저장소에 올리는 토큰은 본 저장소 시크릿 `UPDATE_TEST_TOKEN`이다. spec의 묶음 자료에 `src/yakdong_rx/update_channel.txt`를 넣는다(006-N9가 만든 채널 파일, 기본 `stable`). 시험 채널 빌드는 이 파일을 `test`로 바꾼 뒤 묶는다. 러너 여정(12-7)에 사용자 폴더 경로에 공백이 든 경우의 `/YRXEXE=`·`/LOG=` 전달 확인을 더한다(006-N9 리뷰 C6). 열쇠 표·게시 주소 표는 `update.py`의 `TRUSTED_KEYS`·`PUBLISH_REPOS`다.
+**006-N13** — 시험 판 번호는 낮은 판 0.1.0·옛 판 0.2.0·대상 판 0.3.0이다(nodes/006-N11.md). 시험 저장소 초안 `v0.1.0`·`v0.3.0` 둘 다 서명·공개한다. 시험 채널에 한해 서명이 러너 여정보다 앞선다(여정이 서명된 판을 쓴다).
+
+**006-N14** — windows-build 손 실행(`update_channel=test`·`version=0.2.0`·`publish=false`)이 성공한 뒤 같은 커밋에서 update-journey를 그 실행 번호(`build_run`)로 손 실행한다. 결과물의 `results.json`을 읽어 ADR-006 「확정하지 않은 것」 1·2·9와 nodes/006-N11.md 「판단 기록」 첫째(09b)를 노드 기록에 남긴다. 판정 칸이 거짓인 장면은 원인을 가린 뒤 고칠 노드를 제안한다.
 
 **006-N12** — 원장님 확인: 비교 탭으로 실제 처방을 한 번 정해 본다 · 대기실 목록↔정보판 전환 · 원내 윈도우 PC에서 옛 판이 다음 기동에 새 판으로 바뀐다(공개 전이면 ADR-006의 시험용 게시 자리로) · 그 PC의 Smart App Control 상태를 확인하고, 켜져 있으면 갱신 때 막힘·경고가 뜨는지 본다(006-N6 제안, 러너로는 재현 못 함) · 일반 사용자 계정·백신 실시간 감시가 켜진 PC에서 갱신에 걸리는 시간과 창이 뜨는지 본다(006-N7 제안 — 러너는 관리자 권한·감시 꺼짐이었다).
 
