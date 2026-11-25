@@ -13,3 +13,4 @@ collected: 2026-11-25 12:07
 | 6 | 006-N12 | 원내 실사용 확인 | 미답 — 실환경 확인 | 그 노드 |
 | 7 | 006-N16 | 로컬 main의 미푸시 8커밋(문서 7개 + 006-N15 구현 커밋)을 `git push origin main`(fast-forward)으로 비공개 원격 klarjk/yakdong-rx에 올리고 006-N16 러너 재실측(windows-build·update-journey 손 실행)을 시작해도 되는가 | 승인(2026-11-25 17:43 원장님 "푸시하고 진행해줘") | 그 노드 |
 | 8 | 006-N18 | 006-N18 구현 커밋을 origin/main에 push(fast-forward)하고 006-N19 러너 재실측을 돌려도 되는가 | 승인(2026-11-26 05:40 원장님) | 그 노드 |
+| 9 | 006-N19 | 로컬 main의 미푸시 커밋(문서 3개 + 006-N20 시험 틀 수정, 제품 코드 변경 없음)을 비공개 원격 main에 push(fast-forward)해 자동 windows-build(stable) 한 번을 띄우고 006-N19 러너 재실측을 이어가도 되는가 | 미답 | 그 노드 |

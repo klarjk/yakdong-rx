@@ -135,8 +135,8 @@ flowchart TD
 | 006-N16 | 연구 | 서브 | 006-N15 | — | — | 완료(③·④·⑧ 거짓 — 진행 중 대기가 실행 파일을 쥠, 006-N17~N19 추가) | docs/dev/plan/nodes/006-N16.md |
 | 006-N17 | 설계 | 메인 | 006-N16 | — | docs/adr/ADR-006-auto-update.md | 완료 | docs/adr/ADR-006-auto-update.md(개정 회차 1) · docs/dev/plan/nodes/006-N17.md |
 | 006-N18 | 구현 | 서브 | 006-N17 | — | src/yakdong_rx/desktop.py · packaging/yakdong-rx.iss · CLAUDE.md(설치기 규칙의 불변 이름 목록) · tools/update_journey/journey.py · tests | 완료 | docs/dev/plan/nodes/006-N18.md |
-| 006-N20 | 구현 | 메인 | 006-N18 | — | tests/test_desktop_update.py(필요하면 tests 안 다른 윈도우 분기 시험) | 진행(위임처: 메인) | — |
-| 006-N19 | 연구 | 서브 | 006-N20 | — | — | 대기(1차 시도: windows-build 시험 2건 실패로 여정 미실행) | docs/dev/plan/nodes/006-N19.md(1차) |
+| 006-N20 | 구현 | 메인 | 006-N18 | — | tests/test_desktop_update.py(필요하면 tests 안 다른 윈도우 분기 시험) | 완료(push는 DECISIONS-006 9번 미답) | docs/dev/plan/nodes/006-N20.md |
+| 006-N19 | 연구 | 서브 | 006-N20 | — | — | 대기(1차 시도: windows-build 시험 2건 실패로 여정 미실행 · 선행 push가 DECISIONS-006 9번 미답) | docs/dev/plan/nodes/006-N19.md(1차) |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N19 | — | — | 대기 | — |
 
 - 006-N19: 성공 조건 9·11(설치본에서 실제로 바뀌는지) — ADR-006 12-7 ③·④·⑧ 재실측
@@ -144,8 +144,6 @@ flowchart TD
 - 유인 구간: 006-N1·006-N2·006-N6·006-N7·006-N8. 구현 노드는 직렬로 돈다((가)와 (나)가 서버 등록·설정 화면에서 겹칠 수 있어 병렬로 두지 않았다)
 
 ## 대기 노드 실행 지시
-
-**006-N20** — nodes/006-N19.md 「계획 변경 제안」 1·2. 윈도우 러너에서 실패한 `tests/test_desktop_update.py` 2건(`test_apply_hands_off_in_order_handoff_then_release_then_start`·`test_apply_spawn_error_counts_failure_and_continues`)은 `apply_env` 틀이 006-N18의 `_apply_pending_update` 맨 앞 진행 중 판정을 막지 못한 것이다. 디버깅 절차(재현 먼저) — 맥에서 그 실패를 재현하는 방법(플랫폼 분기를 바꿔 끼우기 등)으로 RED를 본 뒤 틀을 고치고, `_win_mutex_exists` 기준으로 같은 종류 시험을 훑는다. 제품 코드는 고치지 않는다. 고친 커밋을 origin/main에 push해야 006-N19가 돈다 — DECISIONS-006 8번 승인은 006-N18 커밋까지라 이 push는 덮지 않는다(선택지 처분으로 간다). 결과는 nodes/006-N20.md.
 
 **006-N19** — (재실행, 1차는 nodes/006-N19.md) 006-N16과 같은 절차(nodes/006-N16.md 「계획서에서 옮긴 실행 지시」)를 006-N18·006-N20을 담은 origin/main 최신 커밋에서 돈다. ③·④·⑧을 다시 재고 나머지 장면이 그대로 참인지 본다. ADR-006 12-7 ⑧·⑨의 「개정 회차 1로 더 재는 것」도 잰다(여정에 없으면 006-N18이 넣는다). 결과는 nodes/006-N19.md에 2차로 덧붙인다.
 
