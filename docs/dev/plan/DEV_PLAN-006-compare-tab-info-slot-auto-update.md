@@ -123,18 +123,15 @@ flowchart TD
 | 006-N9 | 구현 | 서브 | 006-N8·006-N5 | — | src/yakdong_rx/update.py(신설) · update_channel.txt(신설) · desktop.py · opener.py · config.py · settings.py · 설정 화면 · pyproject.toml · uv.lock · tools/update_keys.py(신설) · tools/make_update_info.py(신설) · docs/dev/research/legal-positioning.md · tests | 완료 | docs/dev/plan/nodes/006-N9.md |
 | 006-N10 | 실행 | 사용자 | 006-N9 | ADR-006이 자체 서명 열쇠를 택함(충족) | — | 완료 | docs/dev/plan/nodes/006-N10.md |
 | 006-N11 | 구현 | 서브 | 006-N10 | — | packaging/yakdong-rx.iss · packaging/yakdong-rx.spec · .github/workflows/windows-build.yml · src/yakdong_rx/update.py(열쇠 표·채널 주소 표 값만) | 완료 | docs/dev/plan/nodes/006-N11.md · 시험 저장소 초안 v0.1.0·v0.3.0 |
-| 006-N13 | 실행 | 사용자 | 006-N11 | — | — | 진행 | — |
+| 006-N13 | 실행 | 사용자 | 006-N11 | — | — | 완료 | docs/dev/plan/nodes/006-N13.md · 시험 저장소 v0.1.0·v0.3.0 공개 |
 | 006-N14 | 연구 | 서브 | 006-N13 | — | 러너 여정 파일(N11이 만든 것) | 대기 | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N14 | — | — | 대기 | — |
 
-- 006-N13: 원장님이 N11이 올린 초안 두 개(대상 판·낮은 판)의 판 정보를 ADR-006 10-3 2~4단계대로 `t1`으로 서명하고 `.sig`를 올려 공개한다
 - 006-N14: 성공 조건 9·11(설치본에서 실제로 바뀌는지) — ADR-006 12-7 ①~⑨를 러너에서 돌리고 「확정하지 않은 것」 1·2·9의 결과를 노드 기록에 남긴다
 - 006-N12: 전체 — 원장님이 원내 화면·윈도우 PC에서 확인
 - 유인 구간: 006-N1·006-N2·006-N6·006-N7·006-N8. 구현 노드는 직렬로 돈다((가)와 (나)가 서버 등록·설정 화면에서 겹칠 수 있어 병렬로 두지 않았다)
 
 ## 대기 노드 실행 지시
-
-**006-N13** — 시험 판 번호는 낮은 판 0.1.0·옛 판 0.2.0·대상 판 0.3.0이다(nodes/006-N11.md). 시험 저장소 초안 `v0.1.0`·`v0.3.0` 둘 다 서명·공개한다. 시험 채널에 한해 서명이 러너 여정보다 앞선다(여정이 서명된 판을 쓴다).
 
 **006-N14** — windows-build 손 실행(`update_channel=test`·`version=0.2.0`·`publish=false`)이 성공한 뒤 같은 커밋에서 update-journey를 그 실행 번호(`build_run`)로 손 실행한다. 결과물의 `results.json`을 읽어 ADR-006 「확정하지 않은 것」 1·2·9와 nodes/006-N11.md 「판단 기록」 첫째(09b)를 노드 기록에 남긴다. 판정 칸이 거짓인 장면은 원인을 가린 뒤 고칠 노드를 제안한다.
 
