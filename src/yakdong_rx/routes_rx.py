@@ -12,7 +12,9 @@
 """
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Coroutine
+from dataclasses import dataclass, replace
 from datetime import date
 from typing import Annotated, Any, Literal
 
@@ -25,9 +27,12 @@ from starlette.concurrency import run_in_threadpool
 
 from yakdong_rx import extension as ext
 from yakdong_rx import (
+    compare,
     db,
     exthost,
+    formulary,
     herbs,
+    infoboard,
     numfmt,
     patients,
     prescriptions,
@@ -36,6 +41,7 @@ from yakdong_rx import (
     settings,
     sheetmap,
     textnorm,
+    userformula,
 )
 from yakdong_rx.routes_patient import MAX_ROW_ID, PatientRef, to_ref
 
@@ -292,6 +298,156 @@ class ExportOut(BaseModel):
     missing_highlights: int
 
 
+class AppliedItemOut(BaseModel):
+    herb_name: str
+    processing: str
+    don: str | None
+
+
+class AppliedFormulaOut(BaseModel):
+    """화면 계약 ``AppliedFormula``. ``caution_tags``: ``[]`` = 전부 해제, ``null`` = 건드리지 않음."""
+
+    formula_name: str
+    formula_source: str | None
+    chub_count: str | None
+    dose_cc: str | None
+    po_count: str | None
+    don_to_gram: str | None
+    caution_tags: list[str] | None
+    items: list[AppliedItemOut]
+
+
+# ── 비교(ADR-005 결정 2) ──
+
+#: 담는 수 상한(ADR-005 결정 1-3). 화면의 한도와 따로 지킨다.
+MAX_COMPARE_PICKS = 3
+#: 확장 서식 칸을 기다리는 상한(초, 결정 3-2) — 서식 찾기와 같다. 얹기의 5초가 아니다.
+COMPARE_SOURCE_TIMEOUT = 1.0
+
+_GONE_FORMULA = "그 서식을 찾지 못했습니다 — 다시 찾아 담아 주세요"
+_GONE_PRESCRIPTION = "그 처방이 지워져 불러오지 못했습니다"
+APPLY_NOTE_FORMULA = "처방명·약재만 얹습니다 — 첩수·용량·결제·복용주의·메모는 옮기지 않습니다"
+
+
+class PickUser(BaseModel):
+    kind: Literal["user"]
+    id: RowId
+
+
+class PickTemplate(BaseModel):
+    kind: Literal["template"]
+    id: RowId
+
+
+class PickPrescription(BaseModel):
+    kind: Literal["prescription"]
+    id: RowId
+
+
+class PickExt(BaseModel):
+    kind: Literal["ext"]
+    ext_id: str = Field(pattern=ext.ID_PATTERN.pattern)
+    ref: str = Field(min_length=1, max_length=ext.MAX_REF)
+
+
+ComparePick = Annotated[
+    PickUser | PickTemplate | PickPrescription | PickExt, Field(discriminator="kind")
+]
+
+
+class CompareIn(BaseModel):
+    """작성 중 초안(없으면 ``null``)과 담은 참조. 판 번호는 싣지 않는다 — 대조는 화면 열쇠가 한다(결정 2-5)."""
+
+    draft: DraftIn | None = None
+    #: 처방전의 지금 환자 — 과거 처방 칸의 얹기 갈래(``apply_as``) 판정에만 쓴다.
+    patient_id: RowId | None = None
+    picks: list[ComparePick] = Field(default_factory=list, max_length=MAX_COMPARE_PICKS)
+
+
+class CompareCounts(BaseModel):
+    same: int
+    diff: int
+    extra: int
+    missing: int
+
+
+class CompareItemOut(BaseModel):
+    """칸의 약재 한 줄. 수치(법제)는 싣지 않는다(결정 2-3)."""
+
+    no: int
+    herb_name: str
+    don: str
+    gram: str
+    mark: Literal["extra", "more", "less", "diff"] | None
+
+
+class CompareColumnOut(BaseModel):
+    status: Literal["ok"]
+    title: str
+    badge: str
+    #: 담은 칸은 ``같음 a · 다름 b · 더 있음 c · 없음 d``(작성 중이 없으면 ``null``), 작성 중 칸은 ``약재 n종 · m첩``.
+    summary: str | None
+    counts: CompareCounts | None
+    chub_count: str
+    herb_count: str
+    total_herb_g: str
+    #: 과거 처방 칸만 값이 있다(결정 4-4).
+    apply_as: Literal["copy", "formula"] | None
+    apply_note: str | None
+    items: list[CompareItemOut]
+
+
+class CompareUnreadableOut(BaseModel):
+    status: Literal["unreadable"]
+    reason: Literal["busy", "gone", "invalid"]
+    message: str
+    retry: bool
+
+
+class AlignedRowOut(BaseModel):
+    """``cells[0]``은 작성 중 칸, ``cells[i+1]``은 ``columns[i]``의 ``no``. 그 칸에 없으면 ``null``."""
+
+    cells: list[int | None]
+    all_same: bool
+
+
+class CompareOut(BaseModel):
+    draft: CompareColumnOut | None
+    columns: list[Annotated[CompareColumnOut | CompareUnreadableOut, Field(discriminator="status")]]
+    #: 「같은 약재 같은 줄」. 원래 순서는 각 칸의 ``items`` 순서 그대로다.
+    rows: list[AlignedRowOut]
+    #: 용량까지 같은 줄 수 — [차이 나는 줄만]의 「같은 약재 N줄 숨김」.
+    same_rows: int
+
+
+# ── 정보판(ADR-005 결정 5) ──
+
+
+class InfoHerbOut(BaseModel):
+    name: str
+    count: str
+    bar: int
+
+
+class InfoFormulaOut(BaseModel):
+    name: str
+    badge: str | None
+    count: str
+
+
+class InfoBoardOut(BaseModel):
+    """숫자는 천 단위 쉼표 문자열이다. 환자 이름·차트번호를 싣지 않는다."""
+
+    patients: str
+    prescriptions: str
+    user_formulas: str
+    this_month: str
+    herbs_caption: str
+    herbs: list[InfoHerbOut]
+    formulas_caption: str
+    formulas: list[InfoFormulaOut]
+
+
 # --------------------------------------------------------------------------- 변환
 
 
@@ -371,8 +527,161 @@ def _message(status: int, text: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"message": text})
 
 
+def applied_out(found: formulary.Applied) -> AppliedFormulaOut:
+    return AppliedFormulaOut(
+        formula_name=found.formula_name,
+        formula_source=found.formula_source,
+        chub_count=found.chub_count,
+        dose_cc=found.dose_cc,
+        po_count=found.po_count,
+        don_to_gram=found.don_to_gram,
+        caution_tags=None if found.caution_tags is None else list(found.caution_tags),
+        items=[
+            AppliedItemOut(herb_name=i.herb_name, processing=i.processing, don=i.don)
+            for i in found.items
+        ],
+    )
+
+
+@dataclass(frozen=True)
+class _Read:
+    """비교 칸 하나를 읽은 것. ``full``이 있으면 그 편집 상태를 그대로 미리보기한다(같은 환자 과거 처방).
+    없으면 약재 줄에 첩수·환산(``None`` = 작성 중 값)을 끼운다(결정 2-2)."""
+
+    title: str
+    badge: str
+    items: tuple[tuple[str, str, str | None], ...] = ()
+    chub_count: str | None = None
+    don_to_gram: str | None = None
+    full: prescriptions.Draft | None = None
+    apply_as: Literal["copy", "formula"] | None = None
+
+
+def _unreadable(reason: Literal["busy", "gone", "invalid"], message: str) -> CompareUnreadableOut:
+    return CompareUnreadableOut(status="unreadable", reason=reason, message=message, retry=reason == "busy")
+
+
+def _title(name: str) -> str:
+    return textnorm.clean(name) or "이름 없는 처방"
+
+
+def _from_applied(found: formulary.Applied, badge: str, apply_as=None) -> _Read:
+    return _Read(
+        title=_title(found.formula_name),
+        badge=badge,
+        items=tuple((i.herb_name, i.processing, i.don) for i in found.items),
+        chub_count=found.chub_count,
+        don_to_gram=found.don_to_gram,
+        apply_as=apply_as,
+    )
+
+
+def _read_pick(conn, pick, patient_id: int | None) -> _Read | CompareUnreadableOut:
+    """DB 칸 하나 — 얹기와 같은 읽기 함수를 지난다. 확장 칸은 여기 오지 않는다."""
+    if isinstance(pick, PickUser):
+        found = userformula.applied(conn, pick.id)
+        return _unreadable("gone", _GONE_FORMULA) if found is None else _from_applied(found, "내 서식")
+    if isinstance(pick, PickTemplate):
+        found = formulary.applied_template(conn, pick.id)
+        return _unreadable("gone", _GONE_FORMULA) if found is None else _from_applied(found, "기본 서식")
+    loaded = prescriptions.load(conn, pick.id)
+    if loaded is None or loaded.deleted:
+        return _unreadable("gone", _GONE_PRESCRIPTION)
+    badge = f"과거 처방 {loaded.draft.pres_date}"
+    if patient_id is not None and loaded.patient.id == patient_id:
+        return _Read(title=_title(loaded.draft.formula_name), badge=badge, full=loaded.draft, apply_as="copy")
+    found = prescriptions.applied_from(conn, pick.id)
+    if found is None:  # 두 읽기 사이에 지워졌다
+        return _unreadable("gone", _GONE_PRESCRIPTION)
+    return _from_applied(found, badge, apply_as="formula")
+
+
+async def _read_ext(registry: exthost.Registry, pick: PickExt) -> _Read | CompareUnreadableOut:
+    """확장 서식 칸 — 볼 때마다 ``get``을 다시 부른다(결정 3). 늦은 결과는 버린다."""
+    # 확장 라우터가 이 모듈을 읽으므로 여기서 늦게 읽는다 — 얹기와 같은 다시 만들기 함수를 지난다.
+    from yakdong_rx import routes_ext
+
+    reg = registry.get(pick.ext_id)
+    if reg is None or reg.formula_source is None:
+        return _unreadable("gone", _GONE_FORMULA)
+    label = textnorm.clean(reg.formula_source.label)
+    busy = _unreadable("busy", f"{label} 서식을 지금 불러오지 못했습니다")
+    try:
+        found = await registry.call(reg, reg.formula_source.get, pick.ref, timeout=COMPARE_SOURCE_TIMEOUT)
+    except (ext.FormulaSourceNotReady, exthost.Busy, TimeoutError):
+        return busy
+    except Exception as exc:  # noqa: BLE001 - 확장 예외는 무엇이든 그 칸만 못 읽은 칸이다
+        registry.log_failure(reg, "formula_compare", exc)
+        return busy
+    if found is None:
+        return _unreadable("gone", _GONE_FORMULA)
+    try:
+        rebuilt = routes_ext.rebuild(found, "")
+    except routes_ext._NotApplied as exc:
+        registry.log_failure(reg, "formula_compare", TypeError("bad formula"))
+        return _unreadable("invalid", exc.message)
+    formula = rebuilt.formula
+    return _Read(
+        title=_title(formula.formula_name),
+        badge=label,
+        items=tuple((i.herb_name, i.processing, i.don) for i in formula.items),
+    )
+
+
+def _column_draft(read: _Read, fallback: prescriptions.Draft, base: prescriptions.Draft) -> prescriptions.Draft:
+    if read.full is not None:
+        return read.full
+    return replace(
+        fallback,
+        items=tuple(
+            prescriptions.DraftItem(herb_name=name, processing=processing, don=don or "")
+            for name, processing, don in read.items
+        ),
+        chub_count=base.chub_count if read.chub_count is None else read.chub_count,
+        don_to_gram=base.don_to_gram if read.don_to_gram is None else read.don_to_gram,
+    )
+
+
+def _measured(draft: prescriptions.Draft, snapshot: settings.Settings) -> tuple[list[compare.Herb], str]:
+    result = prescriptions.preview(draft, snapshot)
+    named = compare.herbs([(item.herb_name, item.don) for item in draft.items], result.grams)
+    return named, result.total_herb_g
+
+
+def _column_out(
+    *,
+    title: str,
+    badge: str,
+    summary: str | None,
+    counts: compare.Counts | None,
+    draft: prescriptions.Draft,
+    named: list[compare.Herb],
+    total: str,
+    marks: list[str | None],
+    apply_as: Literal["copy", "formula"] | None,
+) -> CompareColumnOut:
+    return CompareColumnOut(
+        status="ok",
+        title=title,
+        badge=badge,
+        summary=summary,
+        counts=None if counts is None else CompareCounts(**counts.__dict__),
+        chub_count=compare.display_number(textnorm.clean(draft.chub_count)),
+        herb_count=str(len(named)),
+        total_herb_g=total,
+        apply_as=apply_as,
+        apply_note=APPLY_NOTE_FORMULA if apply_as == "formula" else None,
+        items=[
+            CompareItemOut(
+                no=h.no, herb_name=h.herb_name, don=compare.display_number(h.don), gram=h.gram, mark=mark  # type: ignore[arg-type]
+            )
+            for h, mark in zip(named, marks)
+        ],
+    )
+
+
 # --------------------------------------------------------------------------- 라우트
-# 고정 경로(`/options`·`/preview`·`/deleted`·`/herbs`)를 번호 경로(`/{prescription_id}`)보다 먼저 둔다.
+# 고정 경로(`/options`·`/preview`·`/deleted`·`/herbs`·`/info-board`)를 번호 경로(`/{prescription_id}`)보다 먼저 둔다.
 
 
 @router.get("/options")
@@ -448,6 +757,102 @@ def herb_suggestions(q: str = "") -> HerbSuggestions:
     with db.connect() as conn:
         found = herbs.search_herbs(conn, q)
     return HerbSuggestions(names=[s.name for s in found])
+
+
+@router.get("/info-board")
+def info_board() -> InfoBoardOut:
+    """정보판 집계 — 읽기만 한다. 오늘은 서버의 날짜다(ADR-005 결정 5)."""
+    with db.connect() as conn:
+        found = infoboard.board(conn, date.today())
+    return InfoBoardOut(
+        patients=found.patients,
+        prescriptions=found.prescriptions,
+        user_formulas=found.user_formulas,
+        this_month=found.this_month,
+        herbs_caption=found.herbs_caption,
+        herbs=[InfoHerbOut(**h.__dict__) for h in found.herbs],
+        formulas_caption=found.formulas_caption,
+        formulas=[InfoFormulaOut(**f.__dict__) for f in found.formulas],
+    )
+
+
+@router.post("/compare")
+async def compare_picks(body: CompareIn, request: Request, snapshot: SettingsSnapshot) -> CompareOut:
+    """담은 처방과 작성 중 처방을 견준다(ADR-005 결정 2). 아무것도 쓰지 않는다.
+
+    DB 칸은 공용 풀에서, 확장 칸은 그 확장의 일꾼에서 **동시에** 읽는다. 확장 칸이 늦거나 죽어도 그 칸만
+    못 읽은 칸이고 나머지는 견준다.
+    """
+    registry: exthost.Registry = request.app.state.ext
+
+    def from_db() -> list[_Read | CompareUnreadableOut | None]:
+        with db.connect() as conn:
+            return [
+                None if isinstance(pick, PickExt) else _read_pick(conn, pick, body.patient_id)
+                for pick in body.picks
+            ]
+
+    ext_picks = [(n, pick) for n, pick in enumerate(body.picks) if isinstance(pick, PickExt)]
+    db_reads, *ext_reads = await asyncio.gather(
+        run_in_threadpool(from_db), *(_read_ext(registry, pick) for _, pick in ext_picks)
+    )
+    reads = list(db_reads)
+    for (n, _), read in zip(ext_picks, ext_reads):
+        reads[n] = read
+
+    fallback = prescriptions.new_draft(snapshot)
+    base = None if body.draft is None else _to_draft(body.draft)
+    draft_named, draft_total = ([], "") if base is None else _measured(base, snapshot)
+    measured: list[tuple[prescriptions.Draft, list[compare.Herb], str] | None] = []
+    for read in reads:
+        if isinstance(read, _Read):
+            column = _column_draft(read, fallback, base or fallback)
+            measured.append((column, *_measured(column, snapshot)))
+        else:
+            measured.append(None)
+    aligned = compare.align(draft_named or None, [None if m is None else m[1] for m in measured])
+
+    draft_out = None
+    if base is not None and draft_named:
+        chub = compare.display_number(textnorm.clean(base.chub_count))
+        draft_out = _column_out(
+            title=_title(base.formula_name),
+            badge="작성 중 · 기준",
+            summary=f"약재 {len(draft_named)}종 · {chub}첩" if chub else f"약재 {len(draft_named)}종",
+            counts=None,
+            draft=base,
+            named=draft_named,
+            total=draft_total,
+            marks=[None] * len(draft_named),
+            apply_as=None,
+        )
+    columns: list[CompareColumnOut | CompareUnreadableOut] = []
+    for read, m, marks, counts in zip(reads, measured, aligned.marks, aligned.counts):
+        if not isinstance(read, _Read) or m is None:
+            columns.append(read)  # type: ignore[arg-type]
+            continue
+        column, named, total = m
+        columns.append(
+            _column_out(
+                title=read.title,
+                badge=read.badge,
+                summary=None
+                if counts is None
+                else f"같음 {counts.same} · 다름 {counts.diff} · 더 있음 {counts.extra} · 없음 {counts.missing}",
+                counts=counts,
+                draft=column,
+                named=named,
+                total=total,
+                marks=marks,
+                apply_as=read.apply_as,
+            )
+        )
+    return CompareOut(
+        draft=draft_out,
+        columns=columns,
+        rows=[AlignedRowOut(cells=cells, all_same=same) for cells, same in aligned.rows],
+        same_rows=aligned.same_rows,
+    )
 
 
 def _threshold_reasons(exc: RequestValidationError) -> list[str] | None:
@@ -572,6 +977,19 @@ def copy_prescription(prescription_id: RowIdPath, patient_id: RowIdQuery) -> Cop
         return _message(404, "그 처방을 찾지 못했습니다.")  # type: ignore[return-value]
     patient, draft = copied
     return CopyOut(patient=to_ref(patient), draft=_draft_out(draft))
+
+
+@router.get("/{prescription_id}/applied", responses={404: {"model": MessageOut}})
+def applied_prescription(prescription_id: RowIdPath) -> AppliedFormulaOut:
+    """과거 처방의 처방명·출전·약재 줄만 서식 얹기 모양으로(ADR-005 결정 4-4). 쓰지 않는다.
+
+    환자 대조가 없다 — 그 처방의 첩수·용량·결제·복용주의·메모·환자 칸을 애초에 싣지 않는다.
+    """
+    with db.connect() as conn:
+        found = prescriptions.applied_from(conn, prescription_id)
+    if found is None:
+        return _message(404, "그 처방을 찾지 못했습니다.")  # type: ignore[return-value]
+    return applied_out(found)
 
 
 @router.post("/{prescription_id}/delete", responses={409: {"model": MessageOut}})

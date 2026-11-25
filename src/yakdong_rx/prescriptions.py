@@ -25,7 +25,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 
-from yakdong_rx import numfmt, patients, rules, sheetmap, textnorm
+from yakdong_rx import formulary, numfmt, patients, rules, sheetmap, textnorm
 from yakdong_rx.settings import MedicineKind, Settings
 
 #: ``prescription_history.snapshot_json``의 포맷 버전. 스냅샷 구조를 바꾸면 올린다.
@@ -769,6 +769,33 @@ def copy_draft(
     if loaded is None or loaded.deleted or loaded.patient.id != patient_id:
         return None
     return loaded.patient, replace(loaded.draft, pres_date=_today_pres_date(today))
+
+
+def applied_from(conn: sqlite3.Connection, prescription_id: int) -> formulary.Applied | None:
+    """과거 처방을 서식 얹기 모양으로 — 처방명·출전·약재 줄만(ADR-005 결정 4-4).
+
+    다른 환자의 처방을 얹는 길이다. 첩수·용량·포수·환산·복용주의는 ``None``(화면 값을 건드리지 않음)이고
+    결제·메모·환자 칸은 모양에 없다 — 그 환자의 고유 내용이 지금 환자의 종이로 넘어가지 않는다.
+    없거나 지운 처방은 ``None``. 아무것도 쓰지 않는다.
+    """
+    loaded = load(conn, prescription_id)
+    if loaded is None or loaded.deleted:
+        return None
+    draft = loaded.draft
+    return formulary.Applied(
+        formula_name=draft.formula_name,
+        formula_source=draft.formula_source or None,
+        chub_count=None,
+        dose_cc=None,
+        po_count=None,
+        don_to_gram=None,
+        caution_tags=None,
+        items=tuple(
+            formulary.AppliedItem(herb_name=item.herb_name, processing=item.processing, don=item.don or None)
+            for item in draft.items
+            if textnorm.clean(item.herb_name)
+        ),
+    )
 
 
 def new_draft(settings: Settings, today: date | None = None) -> Draft:

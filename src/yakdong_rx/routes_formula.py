@@ -21,7 +21,10 @@ from starlette.concurrency import run_in_threadpool
 from yakdong_rx import db, exthost, formulary, routes_common, settings, sheetmap, textnorm, userformula
 from yakdong_rx import extension as ext
 from yakdong_rx.prescriptions import DraftItem as ItemDraft
-from yakdong_rx.routes_rx import DraftItem, MessageOut, RowIdPath, Text
+# 얹기 모양은 처방전 라우터가 갖는다 — 과거 처방의 약재만 얹기(ADR-005 결정 4-4)가 같은 모양을 쓰고,
+# 이 모듈이 처방전 라우터를 읽으므로 거꾸로 읽으면 순환한다.
+from yakdong_rx.routes_rx import AppliedFormulaOut, AppliedItemOut, DraftItem, MessageOut, RowIdPath, Text
+from yakdong_rx.routes_rx import applied_out as _applied_out
 
 logger = logging.getLogger(__name__)
 
@@ -73,25 +76,6 @@ class SearchOut(BaseModel):
     unavailable: list[str]
 
 
-class AppliedItemOut(BaseModel):
-    herb_name: str
-    processing: str
-    don: str | None
-
-
-class AppliedFormulaOut(BaseModel):
-    """화면 계약 ``AppliedFormula``. ``caution_tags``: ``[]`` = 전부 해제, ``null`` = 건드리지 않음."""
-
-    formula_name: str
-    formula_source: str | None
-    chub_count: str | None
-    dose_cc: str | None
-    po_count: str | None
-    don_to_gram: str | None
-    caution_tags: list[str] | None
-    items: list[AppliedItemOut]
-
-
 class FormulaDraftIn(BaseModel):
     """서식으로 저장할 처방전 칸 — 사람이 친 문자열 그대로. 그램 칸이 없다(서버가 다시 계산한다)."""
 
@@ -122,22 +106,6 @@ class SaveUserBlockedOut(BaseModel):
 
 
 # --------------------------------------------------------------------------- 변환
-
-
-def _applied_out(found: formulary.Applied) -> AppliedFormulaOut:
-    return AppliedFormulaOut(
-        formula_name=found.formula_name,
-        formula_source=found.formula_source,
-        chub_count=found.chub_count,
-        dose_cc=found.dose_cc,
-        po_count=found.po_count,
-        don_to_gram=found.don_to_gram,
-        caution_tags=None if found.caution_tags is None else list(found.caution_tags),
-        items=[
-            AppliedItemOut(herb_name=i.herb_name, processing=i.processing, don=i.don)
-            for i in found.items
-        ],
-    )
 
 
 def _not_found() -> JSONResponse:

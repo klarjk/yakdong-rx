@@ -114,7 +114,7 @@ flowchart TD
 |----|------|------|------|------|----------|------|------|
 | 006-N1 | 디자인 | 메인 | — | — | — | 완료 | docs/dev/design/compare-info/spec.md · docs/dev/plan/nodes/006-N1.md |
 | 006-N2 | 설계 | 메인 | 006-N1 | — | — | 완료 | docs/adr/ADR-005-compare-tab-info-board.md · docs/dev/plan/nodes/006-N2.md |
-| 006-N3 | 구현 | 서브 | 006-N2 | — | — | 진행(위임처: 메인 · 메인 워킹트리) | — |
+| 006-N3 | 구현 | 서브 | 006-N2 | — | — | 완료 | docs/dev/plan/nodes/006-N3.md |
 | 006-N4 | 구현 | 서브 | 006-N3 | — | — | 대기 | — |
 | 006-N5 | 구현 | 서브 | 006-N4 | — | — | 대기 | — |
 | 006-N6 | 조사 | 서브 | — | — | — | 완료 | docs/dev/research/auto-update.md · docs/dev/plan/nodes/006-N6.md |
@@ -127,8 +127,6 @@ flowchart TD
 | 006-N14 | 연구 | 서브 | 006-N13 | — | 러너 여정 파일(N11이 만든 것) | 대기 | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N14 | — | — | 대기 | — |
 
-- 006-N3: 성공 조건 4·7의 서버 몫(줄 맞춤·차이 판정·집계는 서버가 계산) — ADR-005 결정 2·3·4-4(새 읽기 경로)·5와 결정 8의 서버 시험
-  사양서: docs/dev/design/compare-info/spec.md (5-2 줄 놓기와 표시 · 6 정보판)
 - 006-N4: 성공 조건 1~6 — ADR-005 결정 1·2-5·4·7(경로표·메뉴 예외)
   사양서: docs/dev/design/compare-info/spec.md
 - 006-N5: 성공 조건 7·8 — ADR-005 결정 5-4·6
