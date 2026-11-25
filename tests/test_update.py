@@ -531,10 +531,18 @@ def test_enabled_here_only_on_windows_installer(monkeypatch):
     assert not update.enabled_here()
 
 
-def test_bundled_channel_is_stable_and_tables_ship_empty():
+def test_bundled_channel_is_stable_and_tables_hold_each_channels_keys():
     assert update.read_channel() == "stable"
-    assert all(not keys for keys in update.TRUSTED_KEYS.values())
-    assert all(not repo for repo in update.PUBLISH_REPOS.values())
+    # 채널마다 열쇠가 따로다 — 시험 열쇠의 서명이 stable 앱에 통하지 않는다(결정 6-2·8-4).
+    assert set(update.TRUSTED_KEYS) == {"stable", "test"}
+    assert set(update.TRUSTED_KEYS["stable"]) == {"k1", "k2"}
+    assert set(update.TRUSTED_KEYS["test"]) == {"t1"}
+    stable = set(update.TRUSTED_KEYS["stable"].values())
+    assert not stable & set(update.TRUSTED_KEYS["test"].values())
+    for keys in update.TRUSTED_KEYS.values():
+        for public in keys.values():
+            assert len(base64.b64decode(public, validate=True)) == 32
+    assert update.PUBLISH_REPOS == {"stable": "klarjk/yakdong-rx", "test": "klarjk/yakdong-rx-update-test"}
 
 
 def test_log_lines_carry_no_url_or_path(env, caplog):

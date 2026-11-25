@@ -2,6 +2,9 @@
 ;
 ;   ISCC /DAppVersion=<판 번호> packaging\yakdong-rx.iss
 ;
+; 적용 모드(자동 업데이트, ADR-006 3·12): 앱이 /YRXAPPLY=1 /YRXEXE=<앱 실행 파일> 과 /SILENT 등으로 띄운다.
+; 앱 뮤텍스가 풀리기를 최대 30초 기다리고, 끝날 때 앱을 한 번 다시 띄운다. 그 밖의 설치는 이전과 같다.
+;
 ; 입력: packaging\dist\yakdong-rx\(PyInstaller onedir 산출) · packaging\MicrosoftEdgeWebview2Setup.exe(빌드가 내려받음)
 ;
 ; ⚠ 이 설치기는 자료 폴더(%LOCALAPPDATA%\yakdong-rx)를 모른다. 제거해도 처방 자료가 남아야 한다.
@@ -25,6 +28,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; ⚠ 실행기의 단일 실행 뮤텍스와 같은 이름. 앱이 돌고 있으면 설치·제거를 멈춘다. 바꾸지 않는다.
 AppMutex=yakdong-rx-single-instance
+; ⚠ 자동 업데이트(ADR-006 3-6) — 설치기가 도는 동안 있는 뮤텍스. 앱이 이것을 보면 기동을 미룬다. 바꾸지 않는다.
+SetupMutex=yakdong-rx-setup-running
+; 남의 프로세스를 닫거나 다시 띄우지 않는다(ADR-006 12-4). 앱이 떠 있으면 위 AppMutex가 먼저 막는다.
+CloseApplications=no
+RestartApplications=no
 SetupIconFile=yakdong-rx.ico
 UninstallDisplayIcon={app}\yakdong-rx.exe
 OutputDir=Output
@@ -53,6 +61,75 @@ Filename: "{app}\yakdong-rx.exe"; Description: "{cm:LaunchProgram,약동 처방�
 [Code]
 const
   WebView2Client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  { 앱 단일 실행 뮤텍스 — 위 AppMutex와 같은 이름. }
+  AppMutexName = 'yakdong-rx-single-instance';
+  { 적용 모드에서 앱 뮤텍스를 기다리는 횟수(0.5초 간격 → 30초, ADR-006 12-2). }
+  ApplyWaitTurns = 60;
+
+var
+  { 다시 띄우기는 한 번뿐이다. InitializeSetup이 앱이 떠 있어 그만둘 때는 띄우지 않는다. }
+  RelaunchDone: Boolean;
+
+function ApplyMode(): Boolean;
+begin
+  Result := ExpandConstant('{param:YRXAPPLY|0}') = '1';
+end;
+
+{ 적용 모드에서 앱이 넘긴 실행 파일을 기다리지 않고 한 번 띄운다(ADR-006 3-5·12-3).
+  설치 폴더 상수(app)를 쓰지 않는다 — 설치 폴더가 정해지기 전에 끝난 갈래에서 펼치면 예외가 난다.
+  기록의 'YRX' 줄은 러너 여정(12-7 ⑨)이 어느 갈래에서 돌았는지 읽는 자리다. }
+procedure RelaunchApp(Where: String);
+var
+  Exe: String;
+  ResultCode: Integer;
+begin
+  if RelaunchDone or not ApplyMode() then
+    exit;
+  RelaunchDone := True;
+  Exe := ExpandConstant('{param:YRXEXE|}');
+  if Exe = '' then
+  begin
+    Log('YRX relaunch skipped: no YRXEXE (' + Where + ')');
+    exit;
+  end;
+  if Exec(Exe, '', '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
+    Log('YRX relaunch (' + Where + ')')
+  else
+    Log('YRX relaunch failed (' + Where + ') code ' + IntToStr(ResultCode));
+end;
+
+{ 적용 모드: 앱 뮤텍스가 풀리기를 기다린다. AppMutex 검사는 /SUPPRESSMSGBOXES에서 기다리지 않고 실패한다.
+  30초가 지나도 잡혀 있으면 앱이 떠 있는 것이므로 설치하지 않고, 다시 띄우지도 않는다(떠 있는 앱이 있다). }
+function InitializeSetup(): Boolean;
+var
+  Turn: Integer;
+begin
+  Result := True;
+  if not ApplyMode() then
+    exit;
+  Log('YRX apply mode: InitializeSetup');
+  Turn := 0;
+  while CheckForMutexes(AppMutexName) do
+  begin
+    if Turn >= ApplyWaitTurns then
+    begin
+      Log('YRX app mutex still held after 30 s: not installing');
+      RelaunchDone := True;
+      Result := False;
+      exit;
+    end;
+    Sleep(500);
+    Turn := Turn + 1;
+  end;
+  Log('YRX app mutex free after ' + IntToStr(Turn * 500) + ' ms');
+end;
+
+procedure DeinitializeSetup();
+begin
+  if ApplyMode() then
+    Log('YRX DeinitializeSetup');
+  RelaunchApp('DeinitializeSetup');
+end;
 
 function HasVersion(Root: Integer; SubKey: String): Boolean;
 var

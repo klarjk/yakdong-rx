@@ -1,0 +1,100 @@
+# 자동 업데이트 러너 갱신 여정(ADR-006 12-7, 006-N14). 손 실행 전용 — 릴리스를 만들지 않고 이 저장소에 쓰지 않는다.
+#
+# 먼저 같은 커밋에서 windows-build를 손으로 돌려 옛 판(시험 채널·판 번호 덮어쓰기)을 만든다:
+#   update_channel=test · version=<옛 판> · publish=false
+# 그 실행 번호를 build_run에 넣어 이 작업을 돌린다. 시험 게시 저장소에는 낮은 판·대상 판이 서명·공개돼 있어야 한다(006-N13).
+# 여정은 시험 저장소의 "최신 릴리스" 표시를 바꾼다(낮은 판 ↔ 대상 판) — 그 토큰은 시험 저장소 하나에 Contents 쓰기만 있다.
+name: update-journey
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: "옛 판을 만든 windows-build 실행 번호(같은 커밋·시험 채널·성공)"
+        type: string
+        required: true
+      old_version:
+        description: "옛 판(설치해 두고 갱신을 기다리는 판)"
+        type: string
+        default: "0.2.0"
+      low_version:
+        description: "옛 판보다 낮은 시험 판(판 내림 거부 확인)"
+        type: string
+        default: "0.1.0"
+      target_version:
+        description: "옛 판보다 높은 시험 판(갱신 대상)"
+        type: string
+        default: "0.3.0"
+
+permissions:
+  contents: read
+  actions: read # 옛 판 설치기 결과물을 앞 실행에서 받는다
+
+jobs:
+  journey:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      BUILD_RUN: ${{ inputs.build_run }}
+      OLD_VERSION: ${{ inputs.old_version }}
+      LOW_VERSION: ${{ inputs.low_version }}
+      TARGET_VERSION: ${{ inputs.target_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12.10"
+
+      # 입력은 환경 변수로만 받는다. 옛 판이 이 커밋·시험 채널 빌드인지 확인한 뒤 받는다(ADR-006 10-3 0단계).
+      - name: Fetch the old installer from the build run
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          foreach ($v in $env:OLD_VERSION, $env:LOW_VERSION, $env:TARGET_VERSION) {
+            if ($v -cnotmatch '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}\z') { throw "version must look like X.Y.Z" }
+          }
+          if ($env:BUILD_RUN -cnotmatch '^[0-9]+\z') { throw "build_run must be a run number" }
+          $run = gh run view $env:BUILD_RUN --repo $env:GITHUB_REPOSITORY --json headSha,conclusion,workflowName | ConvertFrom-Json
+          if ($run.workflowName -ne "windows-build" -or $run.conclusion -ne "success") { throw "build run is not a successful windows-build" }
+          if ($run.headSha -ne $env:GITHUB_SHA) { throw "build run is from another commit ($($run.headSha))" }
+          gh run download $env:BUILD_RUN --repo $env:GITHUB_REPOSITORY --name yakdong-rx-setup --dir packaging/journey-in
+          if ($LASTEXITCODE -ne 0) { throw "download failed" }
+          $info = Get-Content packaging/journey-in/yakdong-rx-update.json -Raw | ConvertFrom-Json
+          if ($info.channel -ne "test" -or $info.version -ne $env:OLD_VERSION) { throw "build run is not the test-channel old version" }
+
+      - name: Set display resolution
+        shell: pwsh
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: Run update journey
+        shell: pwsh
+        timeout-minutes: 70
+        env:
+          TEST_REPO_TOKEN: ${{ secrets.UPDATE_TEST_TOKEN }}
+        run: |
+          python -I tools/update_journey/journey.py --old "packaging/journey-in/yakdong-rx-setup-$env:OLD_VERSION.exe" --old-version $env:OLD_VERSION --low-version $env:LOW_VERSION --target-version $env:TARGET_VERSION --repo klarjk/yakdong-rx-update-test --out "$env:RUNNER_TEMP/update-journey"
+          if ($LASTEXITCODE -ne 0) { throw "journey failed" }
+
+      # 환자 등록을 하지 않는 여정이다. 앱 로그에는 환자 정보가 실리지 않는다(설계 규칙). 설치 기록에는 러너 사용자 이름이 든다.
+      - name: Collect app logs
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $logs = Join-Path $env:LOCALAPPDATA "yakdong-rx/logs"
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/update-journey" | Out-Null
+          if (Test-Path $logs) { Copy-Item $logs "$env:RUNNER_TEMP/update-journey/app-logs" -Recurse }
+          $inst = Join-Path $env:LOCALAPPDATA "yakdong-rx/update/install.log"
+          if (Test-Path $inst) { Copy-Item $inst "$env:RUNNER_TEMP/update-journey/update-install.log" }
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() }}
+        with:
+          name: update-journey-results
+          path: ${{ runner.temp }}/update-journey
+          if-no-files-found: warn
+          retention-days: 7

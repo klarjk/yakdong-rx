@@ -5,7 +5,7 @@
 `subprocess`·`ctypes`를 들이지 않는다.
 
 신뢰의 뿌리는 아래 :data:`TRUSTED_KEYS`의 공개 열쇠다. 표가 비어 있으면 모든 판 정보가 서명 검증에서
-거절된다 — 업데이트가 없는 쪽이 안전한 쪽이다. 실제 값은 006-N11이 심는다.
+거절된다 — 업데이트가 없는 쪽이 안전한 쪽이다.
 
 로그에는 단계·판 번호·결과 코드·HTTP 상태 번호·예외 종류만 싣는다. 주소·경로·판 정보 원문·해시 값은
 싣지 않는다(결정 11).
@@ -36,11 +36,20 @@ logger = logging.getLogger(__name__)
 # ── 코드 상수 ────────────────────────────────────────────────────────────────
 
 #: 채널별 공개 열쇠 `{key_id: 원본 32바이트의 base64}`. 채널마다 지금 열쇠·다음 열쇠 최대 둘(결정 6-2·10-4).
-#: **비어 있으면 모든 판 정보를 거절한다.** 값은 006-N11이 원장님이 만든 공개 열쇠로 채운다.
-TRUSTED_KEYS: dict[str, dict[str, str]] = {"stable": {}, "test": {}}
+#: **비어 있으면 모든 판 정보를 거절한다.** 값은 006-N10에서 원장님이 만든 공개 열쇠다(비밀 열쇠는 GitHub 밖).
+TRUSTED_KEYS: dict[str, dict[str, str]] = {
+    "stable": {
+        "k1": "qLtrvRXMlMWxH/RKB1iHngmxq3pY/dCmnP5SPFUn4rA=",
+        "k2": "yscHBpFCMxK+l/eOqSBcnXamTvAK0Fgb3O81+e1eGQ8=",
+    },
+    "test": {
+        "t1": "5LAnRnjKmR8INTOxEN2x+i7u2XgxuvJEUsr3gtTpHQY=",
+    },
+}
 
-#: 채널별 게시 저장소(`<소유자>/<이름>`). 비어 있으면 확인하지 않는다(접속 0건). 값은 006-N11이 심는다.
-PUBLISH_REPOS: dict[str, str] = {"stable": "", "test": ""}
+#: 채널별 게시 저장소(`<소유자>/<이름>`). 비어 있으면 확인하지 않는다(접속 0건). `stable`은 본 저장소라
+#: 공개 전에는 판 정보가 404(`not_found`)다(결정 8-4). `test`는 공개 전 시험용 게시 저장소다.
+PUBLISH_REPOS: dict[str, str] = {"stable": "klarjk/yakdong-rx", "test": "klarjk/yakdong-rx-update-test"}
 
 #: 고정 이름 판 정보와 서명 파일(결정 8-1·12-6).
 INFO_NAME = "yakdong-rx-update.json"
