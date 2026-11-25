@@ -114,7 +114,7 @@ flowchart TD
 |----|------|------|------|------|----------|------|------|
 | 006-N1 | 디자인 | 메인 | — | — | — | 완료 | docs/dev/design/compare-info/spec.md · docs/dev/plan/nodes/006-N1.md |
 | 006-N2 | 설계 | 메인 | 006-N1 | — | — | 완료 | docs/adr/ADR-005-compare-tab-info-board.md · docs/dev/plan/nodes/006-N2.md |
-| 006-N3 | 구현 | 서브 | 006-N2 | — | — | 대기 | — |
+| 006-N3 | 구현 | 서브 | 006-N2 | — | — | 진행(위임처: 메인 · 메인 워킹트리) | — |
 | 006-N4 | 구현 | 서브 | 006-N3 | — | — | 대기 | — |
 | 006-N5 | 구현 | 서브 | 006-N4 | — | — | 대기 | — |
 | 006-N6 | 조사 | 서브 | — | — | — | 완료 | docs/dev/research/auto-update.md · docs/dev/plan/nodes/006-N6.md |
