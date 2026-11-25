@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -69,7 +70,8 @@ def test_genkey_prints_only_public_key_and_writes_encrypted_pem(tmp_path, capsys
     pem = secret.read_bytes()
     assert b"ENCRYPTED PRIVATE KEY" in pem
     assert len(public) == 44 and "PRIVATE" not in public
-    assert (secret.stat().st_mode & 0o777) == 0o600
+    if os.name != "nt":  # 윈도우에는 POSIX 권한 칸이 없다 — 열쇠 도구는 원장님 맥에서 돈다(ADR-006 10-1)
+        assert (secret.stat().st_mode & 0o777) == 0o600
 
 
 def test_genkey_refuses_path_inside_repository(capsys):
