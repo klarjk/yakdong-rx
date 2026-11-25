@@ -137,13 +137,14 @@ async function renderPage() {
 }
 
 describe("확장이 없을 때", () => {
-  it("목록 단추·커스텀 단추가 없고 빈 자리 장식이 있다", async () => {
+  it("목록 단추·커스텀 단추가 없고 목록 자리에는 전환 없이 정보판만 있다", async () => {
     await renderPage();
 
-    expect(screen.getByTestId("herb-filler")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByRole("heading", { name: "정보판" })).toBeInTheDocument();
+    expect(screen.queryByRole("tablist", { name: "목록 자리 보기" })).toBeNull();
     expect(screen.queryByText("목록A")).toBeNull();
     expect(screen.queryByRole("button", { name: "단추A" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "목록A" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: /목록A/ })).toBeNull();
   });
 });
 
@@ -154,8 +155,7 @@ describe("확장이 있을 때", () => {
     await renderPage();
 
     // 환자 없는 새 처방 — 목록 자리가 보이고 장식은 없다
-    expect(await screen.findByRole("heading", { name: "목록A" })).toBeInTheDocument();
-    expect(screen.queryByTestId("herb-filler")).toBeNull();
+    expect(await screen.findByRole("tab", { name: /목록A/ })).toBeInTheDocument();
 
     await user.click(await screen.findByRole("button", { name: "딱지A, 줄A" }));
 
@@ -163,7 +163,7 @@ describe("확장이 있을 때", () => {
     // 차트번호는 입력칸이 아니라 글자, 이름만 입력칸이다.
     const band = (await screen.findAllByText(/등록 전/)).map((node) => node.closest('[role="status"]')).find(Boolean);
     expect(band).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "목록A" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /목록A/ })).toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "차트번호" })).toBeNull();
     expect(screen.getAllByText("0001").length).toBeGreaterThan(0);
     expect(screen.getByRole("textbox", { name: "이름" })).toHaveValue("홍길동");
@@ -239,7 +239,7 @@ describe("목록 자리는 언제나 3열에 펼쳐져 있다", () => {
     const row = await screen.findByRole("button", { name: "딱지A, 줄A" });
     await user.click(row);
 
-    await screen.findByRole("heading", { name: "목록A" });
+    await screen.findByRole("tab", { name: /목록A/ });
     expect(await screen.findByRole("button", { name: "딱지A, 줄A" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { expanded: false })).toBeNull();
     expect(screen.queryByRole("button", { expanded: true })).toBeNull();

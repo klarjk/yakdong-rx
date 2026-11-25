@@ -20,7 +20,7 @@ import type { components } from "@/api/schema";
 import { useBoot, useEditStatus, useExtTarget } from "@/app/session";
 import { Button, ConfirmDialog, Notice } from "@/components/ui";
 import { ExtActions } from "@/features/ext/ExtActions";
-import { ListPanel, useListRows, type PanelNotice } from "@/features/ext/ListSlot";
+import { useListRows, type PanelNotice } from "@/features/ext/ListSlot";
 import { useSlots, type ExtRow } from "@/features/ext/slots";
 import { requestApplied, type FormulaSource } from "@/features/formula/applyRequest";
 import FormulaPanel, { MEMO_CHANGED, type PanelResult } from "@/features/formula/FormulaPanel";
@@ -38,6 +38,7 @@ import {
   type TidyField,
 } from "./draft";
 import { HistoryPanel, type HistoryEntry, type HistoryList } from "./HistoryPanel";
+import { ListSlotArea } from "./ListSlotArea";
 import { Paper } from "./Paper";
 import { PatientCard } from "./PatientCard";
 import { PatientDialog, type PatientPreset } from "./PatientDialog";
@@ -842,31 +843,21 @@ function Editor({ options }: { options: Options }) {
                 endActions={<ExtActions needs="none" onBlocked={blockedExt} />}
               />
             </div>
-            {/* 목록 자리 — 목록 확장이 없으면 장식만 그린다 */}
-            {listSlot ? (
-              <ListPanel
-                title={listSlot.title}
-                view={listView}
-                notice={listNotice}
-                pendingRef={pickingRef}
-                disabled={busy !== null}
-                onPick={(row) => guard(() => void pickRow(row))}
-              />
-            ) : (
-              <div className="flex min-h-0 flex-1 flex-col">
-                {/* 빈 자리 장식 — 요소 하나의 배경. 글자·단추 모양이 없고 포인터를 받지 않는다. */}
-                <div
-                  aria-hidden="true"
-                  data-testid="herb-filler"
-                  className="pointer-events-none min-h-0 flex-1"
-                  style={{
-                    backgroundImage:
-                      "repeating-linear-gradient(to bottom, transparent 0 45px, var(--color-line) 45px 46px)",
-                    maskImage: "linear-gradient(to bottom, #000, transparent 92%)",
-                  }}
-                />
-              </div>
-            )}
+            {/* 목록 자리 — 목록 확장이 없으면 정보판만, 있으면 [목록 | 정보판] 전환(ADR-005 결정 6) */}
+            <ListSlotArea
+              list={
+                listSlot
+                  ? {
+                      title: listSlot.title,
+                      view: listView,
+                      notice: listNotice,
+                      pendingRef: pickingRef,
+                      disabled: busy !== null,
+                      onPick: (row) => guard(() => void pickRow(row)),
+                    }
+                  : null
+              }
+            />
           </div>
         </div>
       </div>

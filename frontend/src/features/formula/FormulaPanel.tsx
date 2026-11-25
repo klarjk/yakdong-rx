@@ -19,6 +19,7 @@ import type { components } from "@/api/schema";
 import { Badge, Button, ListRow, Notice, RowAction, TextField, type NoticeTone } from "@/components/ui";
 import type { FormulaPanelProps } from "@/contracts/formula";
 import { CompareToggle } from "@/features/compare/CompareToggle";
+import { INFO_BOARD_KEY } from "@/features/prescription/InfoBoard";
 import { requestApplied, UNREACHABLE } from "./applyRequest";
 import type { ComparePick } from "@/features/compare/state";
 
@@ -168,6 +169,8 @@ export default function FormulaPanel({
           title: `${data.replaced ? "덮어썼습니다" : "서식으로 저장했습니다"} — ${data.formula_name}`,
         });
         void queryClient.invalidateQueries({ queryKey: ["formula"] });
+        // 정보판의 내 서식 숫자가 같은 화면에서 낡지 않게(ADR-005 5-4).
+        void queryClient.invalidateQueries({ queryKey: INFO_BOARD_KEY });
       } else if (response.status === 409) {
         onResult({
           tone: "manual",
@@ -205,6 +208,7 @@ export default function FormulaPanel({
       );
       if (data) setListed(false);
       void queryClient.invalidateQueries({ queryKey: ["formula"] });
+      void queryClient.invalidateQueries({ queryKey: INFO_BOARD_KEY });
     } catch {
       onResult({ tone: "error", title: "서식을 지우지 못했습니다.", items: [UNREACHABLE] });
     } finally {

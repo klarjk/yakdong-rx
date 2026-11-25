@@ -116,7 +116,7 @@ flowchart TD
 | 006-N2 | 설계 | 메인 | 006-N1 | — | — | 완료 | docs/adr/ADR-005-compare-tab-info-board.md · docs/dev/plan/nodes/006-N2.md |
 | 006-N3 | 구현 | 서브 | 006-N2 | — | — | 완료 | docs/dev/plan/nodes/006-N3.md |
 | 006-N4 | 구현 | 서브 | 006-N3 | — | — | 완료 | docs/dev/plan/nodes/006-N4.md |
-| 006-N5 | 구현 | 서브(위임처: 메인) | 006-N4 | — | — | 진행 | — |
+| 006-N5 | 구현 | 서브 | 006-N4 | — | — | 완료 | docs/dev/plan/nodes/006-N5.md |
 | 006-N6 | 조사 | 서브 | — | — | — | 완료 | docs/dev/research/auto-update.md · docs/dev/plan/nodes/006-N6.md |
 | 006-N7 | 연구 | 서브 | 006-N6 | — | — | 완료 | docs/dev/plan/nodes/006-N7.md · 실측 파일은 브랜치 node/006-n7(origin에 있음, main에 머지하지 않음) |
 | 006-N8 | 설계 | 메인 | 006-N6·006-N7 | — | — | 완료 | docs/adr/ADR-006-auto-update.md · docs/dev/plan/nodes/006-N8.md |
@@ -127,8 +127,6 @@ flowchart TD
 | 006-N14 | 연구 | 서브 | 006-N13 | — | 러너 여정 파일(N11이 만든 것) | 대기 | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N14 | — | — | 대기 | — |
 
-- 006-N5: 성공 조건 7·8 — ADR-005 결정 5-4·6
-  사양서: docs/dev/design/compare-info/spec.md
 - 006-N9: 성공 조건 9·10·11 — ADR-006 결정 1~9·11·14·15와 10-1의 열쇠 도구(`tools/update_keys.py`), 12-5의 판 정보 생성 도구(`tools/make_update_info.py`)
 - 006-N10: ADR-006 10-1·10-2(열쇠 `k1`·`k2`·`t1` 생성·보관)와 8-4(시험 게시 공개 저장소 만들기·이름 정하기), 12-5(시험 저장소 `contents: write` 세분 토큰을 본 저장소 시크릿으로 등록). 산출은 공개 열쇠 세 줄(base64)과 시험 저장소 이름을 `nodes/006-N10.md`에 적는 것 — 비밀 열쇠·토큰 값은 적지 않는다
 - 006-N11: ADR-006 12-1~12-6(.iss 지시어·적용 모드 [Code]·게시 작업), 8-4의 시험 채널 빌드 입력(`update_channel=test`)과 채널 파일을 묶음에 싣기, 6-5의 `cryptography` 묶음 판정(설치본 빌드에서 서명 검증 한 번)과 필요 시 `hiddenimports`, `nodes/006-N10.md`의 공개 열쇠·시험 저장소 주소를 `update.py`의 표에 심기, 12-7 러너 여정 워크플로·스크립트 작성. 끝에 시험 채널의 대상 판(높은 판)·낮은 판을 빌드해 시험 저장소에 **초안**으로 올린다
@@ -148,7 +146,7 @@ flowchart TD
 ## 후속 작업
 
 - [ ] ADR-005 결정 2-4의 "돈은 읽히면 `numfmt.format_display`"를 `format_exact`로 정정(006-N4가 코드를 고침 — 0.75가 0.8로 보이던 결함, nodes/006-N4.md)
-- [ ] 006-N4 시안 대조의 `design:design-critique`·`design:accessibility-review` 스킬 점검(직접 확인만 했다) — 006-N5 회수 때 정보판과 함께 돌려도 된다
+<!-- 2026-11-25 닫힌 항목 1건 제거 -->
 - [ ] FOLLOWUP 대장 #4(자동 업데이트, 보류)를 이 계획서가 가져갔다 — 다음 재수확 때 대장의 그 줄을 이 계획서로 잇는다
 
 ## 유보 작업

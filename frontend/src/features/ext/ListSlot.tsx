@@ -120,7 +120,7 @@ function stateText(view: ListView): { title: string; detail: string } | null {
   }
 }
 
-function Freshness({ view }: { view: ListView }) {
+export function Freshness({ view }: { view: ListView }) {
   const [dot, text] =
     view.state === "ok"
       ? ["bg-primary", `${view.updatedAt ?? ""} 갱신`]
@@ -156,19 +156,18 @@ function groups(rows: ReadonlyArray<ExtRow>): Array<{ name: string; rows: ExtRow
 export type PanelNotice = { tone: NoticeTone; title: string; action?: ReactNode };
 
 /**
- * 목록 자리(결정 16-1). 머리 = 목록 이름 · 줄 수 · 갱신 시각/상태, 줄 = 첫 딱지 + 이름 한 줄. 남는 높이를 다 쓰고
+ * 목록 자리의 몸(결정 16-1). 줄 = 첫 딱지 + 이름 한 줄. 머리(목록 이름 · 줄 수 · 갱신 시각/상태)는 목록 자리 전환이 그린다
+ * (ADR-005 결정 6). 남는 높이를 다 쓰고
  * 안에서 스크롤한다 — 줄은 ref로 그대로 남아 갱신 때 스크롤 위치가 지켜진다. 고를 수 없는 줄은 누를 수 없고 사유 딱지가
  * 붙는다(결정 14-4). 처방전 화면은 언제나 3열이라 접지 않는다(계획서 005 전제 17).
  */
 export function ListPanel({
-  title,
   view,
   notice,
   pendingRef,
   disabled,
   onPick,
 }: {
-  title: string;
   view: ListView;
   notice: PanelNotice | null;
   /** 판정 요청 중인 줄 — 그 줄만 막는다. */
@@ -179,29 +178,14 @@ export function ListPanel({
 }) {
   const text = stateText(view);
   const sections = groups(view.rows);
-  const head = (
-    <>
-      <h2 id="ext-list-title" className="m-0 min-w-0 truncate text-strong font-bold">
-        {title}
-      </h2>
-      {view.state === "ok" ? <span className="text-body text-muted tabular">{view.rows.length}</span> : null}
-      <span className="ml-auto">
-        <Freshness view={view} />
-      </span>
-    </>
-  );
   return (
-    <section
-      aria-labelledby="ext-list-title"
-      className="flex min-h-0 flex-1 flex-col rounded-field bg-surface px-5 py-4"
-    >
-      <div className="flex items-center gap-3">{head}</div>
+    <div className="flex min-h-0 flex-1 flex-col rounded-field bg-surface px-5 py-4">
       {notice ? (
-        <div className="mt-3">
+        <div className="mb-3">
           <Notice tone={notice.tone} title={notice.title} action={notice.action} />
         </div>
       ) : null}
-      <div className="mt-2 min-h-0 flex-1 overflow-y-auto">
+      <div data-testid="ext-list-scroll" className="min-h-0 flex-1 overflow-y-auto">
         {text ? (
           <div className="flex flex-col gap-1 py-4">
             <p className="m-0 text-body font-bold text-ink">{text.title}</p>
@@ -254,6 +238,6 @@ export function ListPanel({
           </div>
         )}
       </div>
-    </section>
+    </div>
   );
 }

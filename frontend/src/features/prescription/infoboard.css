@@ -1,0 +1,123 @@
+/*
+ * 정보판 — docs/dev/design/compare-info/mockup-prescription.html 의 .ip-* 를 옮긴 것이다(치수의 정본은 시안).
+ * 폭 규칙은 자리 폭 기준(사양서 6절): 620px 이상 두 단, 380px 이하 숫자 2×2·막대 숨김.
+ */
+.ib-wrap {
+  container-type: inline-size;
+}
+.ib {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 10px 12px;
+}
+.ib-nums {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--color-line);
+  border-radius: var(--radius-chip);
+  overflow: hidden;
+}
+.ib-nums > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 12px 10px;
+  background: var(--color-surface-soft);
+}
+.ib-n {
+  font-family: var(--font-mono);
+  font-size: 21px;
+  line-height: 26px;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+.ib-l {
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+.ib-two {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.ib-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--color-line);
+  margin-bottom: 2px;
+}
+.ib-h h3 {
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.ib-sub {
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+.ib-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  font-size: var(--text-small);
+}
+.ib-rk {
+  width: 16px;
+  flex: none;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--color-faint);
+}
+.ib-nm {
+  width: 6.5em;
+  flex: none;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ib-bar {
+  flex: 1;
+  height: 6px;
+  background: var(--color-surface-soft);
+  border-radius: 1px;
+  overflow: hidden;
+}
+.ib-bar i {
+  display: block;
+  height: 100%;
+  background: var(--color-wood);
+}
+.ib-ct {
+  width: 52px;
+  flex: none;
+  margin-left: auto;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+@container (min-width: 620px) {
+  .ib-two {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+  }
+}
+@container (max-width: 380px) {
+  .ib-nums {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .ib-bar {
+    display: none;
+  }
+  .ib-nm {
+    flex: 1;
+  }
+}
