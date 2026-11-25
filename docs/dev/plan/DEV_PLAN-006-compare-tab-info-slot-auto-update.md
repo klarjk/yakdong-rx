@@ -138,7 +138,7 @@ flowchart TD
 | 006-N18 | 구현 | 서브 | 006-N17 | — | src/yakdong_rx/desktop.py · packaging/yakdong-rx.iss · CLAUDE.md(설치기 규칙의 불변 이름 목록) · tools/update_journey/journey.py · tests | 완료 | docs/dev/plan/nodes/006-N18.md |
 | 006-N20 | 구현 | 메인 | 006-N18 | — | tests/test_desktop_update.py(필요하면 tests 안 다른 윈도우 분기 시험) | 완료(push는 DECISIONS-006 9번 미답) | docs/dev/plan/nodes/006-N20.md |
 | 006-N19 | 연구 | 서브 | 006-N20 | — | — | 완료(2차 — ③·④·⑧ 참, 11번·09d는 여정 결함으로 미측정) | docs/dev/plan/nodes/006-N19.md |
-| 006-N21 | 구현 | 서브 | 006-N19 | — | tools/update_journey/journey.py | 대기 | — |
+| 006-N21 | 구현 | 서브 | 006-N19 | — | tools/update_journey/journey.py | 진행(위임처: 메인 · 워크트리 없음, 메인 워킹트리) | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N19 | — | — | 대기 | — |
 
 - 006-N19: 성공 조건 9·11(설치본에서 실제로 바뀌는지) — ADR-006 12-7 ③·④·⑧ 재실측
