@@ -1009,12 +1009,14 @@ def main() -> int:
 
     guarded("branches", s_branches)
 
-    # 공백 경로(10)보다 먼저 돈다 — 10이 개정 전 대상 판을 다른 위치에 깔아 두면, 등록 위치를 따르는 띄운 실행이
-    # 이 커밋 코드가 아닌 옛 코드가 된다(006-N19 2차 11번). 지금 깔린 것은 09f가 남긴 이 커밋 옛 판이다.
+    # 공백 경로(10)보다 먼저 돌고, 시작 때 이 커밋 옛 판을 기본 위치에 조용히 다시 깐다 — 등록 위치에 개정 전 대상 판이
+    # 남아 있으면(10이 깔았거나 앞 장면이 실패해 09f가 돌지 않았을 때) 띄운 실행이 옛 코드가 된다(006-N19 2차·006-N21 1차)
     # ⑨ 추가 측정(개정 회차 1) — 손 설치 마법사를 시작 페이지에 띄워 둔 채와 복사 중에 띄운 실행이 마법사를 앞으로
     # 올리고 1초 안에 0으로 끝나는가, 손 설치가 0으로 깔리는가, 마지막 페이지 "실행"이 --from-setup으로 뜨는가(3-6 넷째 항)
     def s_manual_wizard() -> None:
         kill_all()
+        reinstall = subprocess.run([str(old), *SILENT_INSTALL, f"/LOG={OUT / '11-reinstall-old.inno.log'}"], timeout=600)
+        reinstalled = {"exit_code": reinstall.returncode, "reg_version": reg()[0], "location": reg()[1]}
         log = OUT / "11-manual-wizard.inno.log"
         watch = Watch()
         t0 = time.monotonic()
@@ -1073,7 +1075,7 @@ def main() -> int:
             screenshot("11-wizard-timeout")
             kill_all()
         boot = wait_ready(timeout=120)
-        emit({"scenario": "11-manual-wizard", "exit_code": proc.poll(), "timed_out": timed_out,
+        emit({"scenario": "11-manual-wizard", "reinstalled_old": reinstalled, "exit_code": proc.poll(), "timed_out": timed_out,
               "seconds": round(time.monotonic() - t0, 1), "clicked": pages,
               "launch_at_start_page": at_start.report() if at_start else None, "foreground_at_start": start_fg,
               "wizard_still_minimized_after_start_launch": start_iconic,
