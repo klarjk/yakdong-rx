@@ -134,7 +134,7 @@ flowchart TD
 | 006-N16 | 연구 | 서브 | 006-N15 | — | — | 완료(③·④·⑧ 거짓 — 진행 중 대기가 실행 파일을 쥠, 006-N17~N19 추가) | docs/dev/plan/nodes/006-N16.md |
 | 006-N17 | 설계 | 메인 | 006-N16 | — | docs/adr/ADR-006-auto-update.md | 완료 | docs/adr/ADR-006-auto-update.md(개정 회차 1) · docs/dev/plan/nodes/006-N17.md |
 | 006-N18 | 구현 | 서브 | 006-N17 | — | src/yakdong_rx/desktop.py · packaging/yakdong-rx.iss · CLAUDE.md(설치기 규칙의 불변 이름 목록) · tools/update_journey/journey.py · tests | 완료 | docs/dev/plan/nodes/006-N18.md |
-| 006-N19 | 연구 | 서브 | 006-N18 | — | — | 대기 | — |
+| 006-N19 | 연구 | 서브 | 006-N18 | — | — | 진행(위임처: 서브에이전트) | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N19 | — | — | 대기 | — |
 
 - 006-N19: 성공 조건 9·11(설치본에서 실제로 바뀌는지) — ADR-006 12-7 ③·④·⑧ 재실측
