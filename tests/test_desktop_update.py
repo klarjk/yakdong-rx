@@ -159,6 +159,10 @@ def test_raise_installer_window_does_nothing_on_mac(monkeypatch):
 
 @pytest.fixture
 def apply_env(monkeypatch, tmp_path):
+    # 맥에서도 윈도우 분기로 돈다 — 윈도우 러너에서만 드러나던 실패를 맥 pytest가 잡게 한다(006-N20)
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+    # 맨 앞 진행 중 판정(006-N18)은 기본으로 "진행 중 아님" — 뒤의 설치기 뮤텍스 바꿔 끼우기가 이 판정에 새지 않게 한다
+    monkeypatch.setattr(desktop, "_update_in_progress", lambda: False)
     rec: dict = {"calls": [], "failures": [], "closed": [], "released": []}
     plan = update.Plan(version="0.20.0", path=tmp_path / "yakdong-rx-setup-0.20.0.exe")
     monkeypatch.setattr(update, "settle_previous", lambda: rec["calls"].append("settle"))
