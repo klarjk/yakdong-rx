@@ -189,7 +189,8 @@ jobs:
         shell: pwsh
         run: |
           $keyId = if ($env:YRX_CHANNEL -eq "test") { "t1" } else { "k1" }
-          uv run python -I tools/make_update_info.py --installer "packaging/Output/yakdong-rx-setup-$env:YRX_VERSION.exe" --version $env:YRX_VERSION --channel $env:YRX_CHANNEL --key-id $keyId --out packaging/Output/yakdong-rx-update.json
+          # -X utf8: 러너 표준 출력은 cp1252라 도구의 한글 안내 줄이 죽는다(-I는 PYTHONIOENCODING을 무시한다).
+          uv run python -I -X utf8 tools/make_update_info.py --installer "packaging/Output/yakdong-rx-setup-$env:YRX_VERSION.exe" --version $env:YRX_VERSION --channel $env:YRX_CHANNEL --key-id $keyId --out packaging/Output/yakdong-rx-update.json
           if ($LASTEXITCODE -ne 0) { throw "update info failed" }
           $repo = uv run python -I -c "import os; from yakdong_rx import update; print(update.PUBLISH_REPOS[os.environ['YRX_CHANNEL']])"
           if ($LASTEXITCODE -ne 0 -or -not $repo) { throw "publish repo not found" }
