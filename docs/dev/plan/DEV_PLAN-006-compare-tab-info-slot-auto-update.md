@@ -1,7 +1,7 @@
 ---
 title: 처방 비교 탭·빈 자리 정보판·자동 업데이트
 status: in-progress
-stage: attended
+stage: unattended
 created: 2026-11-24
 project: yakdong-rx
 tags: [dev-plan]
