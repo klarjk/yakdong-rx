@@ -122,7 +122,7 @@ flowchart TD
 | 006-N8 | 설계 | 메인 | 006-N6·006-N7 | — | — | 완료 | docs/adr/ADR-006-auto-update.md · docs/dev/plan/nodes/006-N8.md |
 | 006-N9 | 구현 | 서브 | 006-N8·006-N5 | — | src/yakdong_rx/update.py(신설) · update_channel.txt(신설) · desktop.py · opener.py · config.py · settings.py · 설정 화면 · pyproject.toml · uv.lock · tools/update_keys.py(신설) · tools/make_update_info.py(신설) · docs/dev/research/legal-positioning.md · tests | 완료 | docs/dev/plan/nodes/006-N9.md |
 | 006-N10 | 실행 | 사용자 | 006-N9 | ADR-006이 자체 서명 열쇠를 택함(충족) | — | 완료 | docs/dev/plan/nodes/006-N10.md |
-| 006-N11 | 구현 | 서브 | 006-N10 | — | packaging/yakdong-rx.iss · packaging/yakdong-rx.spec · .github/workflows/windows-build.yml · src/yakdong_rx/update.py(열쇠 표·채널 주소 표 값만) | 대기 | — |
+| 006-N11 | 구현 | 서브 | 006-N10 | — | packaging/yakdong-rx.iss · packaging/yakdong-rx.spec · .github/workflows/windows-build.yml · src/yakdong_rx/update.py(열쇠 표·채널 주소 표 값만) | 진행 · 위임처 메인 · 워크트리 없음(메인 워킹트리) | — |
 | 006-N13 | 실행 | 사용자 | 006-N11 | — | — | 대기 | — |
 | 006-N14 | 연구 | 서브 | 006-N13 | — | 러너 여정 파일(N11이 만든 것) | 대기 | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N14 | — | — | 대기 | — |
