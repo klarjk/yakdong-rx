@@ -121,7 +121,7 @@ flowchart TD
 | 006-N7 | 연구 | 서브 | 006-N6 | — | — | 완료 | docs/dev/plan/nodes/006-N7.md · 실측 파일은 브랜치 node/006-n7(origin에 있음, main에 머지하지 않음) |
 | 006-N8 | 설계 | 메인 | 006-N6·006-N7 | — | — | 완료 | docs/adr/ADR-006-auto-update.md · docs/dev/plan/nodes/006-N8.md |
 | 006-N9 | 구현 | 서브 | 006-N8·006-N5 | — | src/yakdong_rx/update.py(신설) · update_channel.txt(신설) · desktop.py · opener.py · config.py · settings.py · 설정 화면 · pyproject.toml · uv.lock · tools/update_keys.py(신설) · tools/make_update_info.py(신설) · docs/dev/research/legal-positioning.md · tests | 완료 | docs/dev/plan/nodes/006-N9.md |
-| 006-N10 | 실행 | 사용자 | 006-N9 | ADR-006이 자체 서명 열쇠를 택함(충족) | — | 진행 | — |
+| 006-N10 | 실행 | 사용자 | 006-N9 | ADR-006이 자체 서명 열쇠를 택함(충족) | — | 완료 | docs/dev/plan/nodes/006-N10.md |
 | 006-N11 | 구현 | 서브 | 006-N10 | — | packaging/yakdong-rx.iss · packaging/yakdong-rx.spec · .github/workflows/windows-build.yml · src/yakdong_rx/update.py(열쇠 표·채널 주소 표 값만) | 대기 | — |
 | 006-N13 | 실행 | 사용자 | 006-N11 | — | — | 대기 | — |
 | 006-N14 | 연구 | 서브 | 006-N13 | — | 러너 여정 파일(N11이 만든 것) | 대기 | — |
@@ -137,9 +137,7 @@ flowchart TD
 
 ## 대기 노드 실행 지시
 
-**006-N11** — spec의 묶음 자료에 `src/yakdong_rx/update_channel.txt`를 넣는다(006-N9가 만든 채널 파일, 기본 `stable`). 시험 채널 빌드는 이 파일을 `test`로 바꾼 뒤 묶는다. 러너 여정(12-7)에 사용자 폴더 경로에 공백이 든 경우의 `/YRXEXE=`·`/LOG=` 전달 확인을 더한다(006-N9 리뷰 C6). 열쇠 표·게시 주소 표는 `update.py`의 `TRUSTED_KEYS`·`PUBLISH_REPOS`다.
-
-**006-N10** — 비밀 열쇠는 원장님이 만들고 보관한다 — 저장소·대화·로그에 싣지 않는다. 절차는 ADR-006 10절이다.
+**006-N11** — 공개 열쇠 세 줄과 시험 저장소 주소는 `nodes/006-N10.md`에 있다. 시험 저장소에 올리는 토큰은 본 저장소 시크릿 `UPDATE_TEST_TOKEN`이다. spec의 묶음 자료에 `src/yakdong_rx/update_channel.txt`를 넣는다(006-N9가 만든 채널 파일, 기본 `stable`). 시험 채널 빌드는 이 파일을 `test`로 바꾼 뒤 묶는다. 러너 여정(12-7)에 사용자 폴더 경로에 공백이 든 경우의 `/YRXEXE=`·`/LOG=` 전달 확인을 더한다(006-N9 리뷰 C6). 열쇠 표·게시 주소 표는 `update.py`의 `TRUSTED_KEYS`·`PUBLISH_REPOS`다.
 
 **006-N12** — 원장님 확인: 비교 탭으로 실제 처방을 한 번 정해 본다 · 대기실 목록↔정보판 전환 · 원내 윈도우 PC에서 옛 판이 다음 기동에 새 판으로 바뀐다(공개 전이면 ADR-006의 시험용 게시 자리로) · 그 PC의 Smart App Control 상태를 확인하고, 켜져 있으면 갱신 때 막힘·경고가 뜨는지 본다(006-N6 제안, 러너로는 재현 못 함) · 일반 사용자 계정·백신 실시간 감시가 켜진 PC에서 갱신에 걸리는 시간과 창이 뜨는지 본다(006-N7 제안 — 러너는 관리자 권한·감시 꺼짐이었다).
 
