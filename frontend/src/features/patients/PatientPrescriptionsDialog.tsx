@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import { Button, ConfirmDialog, Notice } from "@/components/ui";
+import { CompareToggle } from "@/features/compare/CompareToggle";
 
 import type { PatientRef } from "./types";
 
@@ -65,7 +66,11 @@ export function PatientPrescriptionsDialog({
                   <tr key={entry.id} className="h-13 hover:bg-surface-soft">
                     <td className="rounded-l-chip pl-3.5 font-mono text-muted">{entry.date}</td>
                     <td>{entry.formula_name || <span className="text-muted">—</span>}</td>
-                    <td className="rounded-r-chip pr-2 text-right">
+                    <td className="rounded-r-chip pr-2 text-right whitespace-nowrap">
+                      <CompareToggle
+                        pick={{ kind: "prescription", id: entry.id }}
+                        name={[entry.date, entry.formula_name].filter(Boolean).join(" ")}
+                      />
                       <Button
                         variant="soft"
                         aria-label={`${[entry.date, entry.formula_name].filter(Boolean).join(" ")} 처방 열기`}

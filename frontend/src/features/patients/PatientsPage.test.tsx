@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+
 // jsdom의 Request는 상대 주소를 풀지 못한다 — 기준 주소를 둔 클라이언트로 바꿔 낀다. 토큰 다리는 뺀다.
 vi.mock("@/api/client", async () => {
   const createClient = (await import("openapi-fetch")).default;
@@ -87,15 +88,18 @@ async function renderPage() {
   // openapi-fetch는 클라이언트를 만들 때의 fetch를 붙든다 — 흉내 낸 fetch를 건 뒤에 모듈을 새로 읽는다.
   vi.resetModules();
   const { default: PatientsPage } = await import("./PatientsPage");
+  const { CompareProvider } = await import("@/features/compare/state");
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/patients"]}>
-        <Routes>
-          <Route path="/patients" element={<PatientsPage />} />
-          <Route path="/prescription" element={<Where />} />
-        </Routes>
-      </MemoryRouter>
+      <CompareProvider>
+        <MemoryRouter initialEntries={["/patients"]}>
+          <Routes>
+            <Route path="/patients" element={<PatientsPage />} />
+            <Route path="/prescription" element={<Where />} />
+          </Routes>
+        </MemoryRouter>
+      </CompareProvider>
     </QueryClientProvider>,
   );
 }

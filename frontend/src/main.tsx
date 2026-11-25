@@ -6,6 +6,7 @@ import { RouterProvider } from "react-router";
 
 import { createAppRouter } from "@/app/routes";
 import { SessionProvider } from "@/app/session";
+import { CompareProvider } from "@/features/compare/state";
 import "@/styles/index.css";
 
 const queryClient = new QueryClient({
@@ -24,7 +25,9 @@ createRoot(root).render(
     <CSPProvider disableStyleElements>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
-          <RouterProvider router={createAppRouter()} />
+          <CompareProvider>
+            <RouterProvider router={createAppRouter()} />
+          </CompareProvider>
         </SessionProvider>
       </QueryClientProvider>
     </CSPProvider>

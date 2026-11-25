@@ -22,7 +22,9 @@ import { Button, ConfirmDialog, Notice } from "@/components/ui";
 import { ExtActions } from "@/features/ext/ExtActions";
 import { ListPanel, useListRows, type PanelNotice } from "@/features/ext/ListSlot";
 import { useSlots, type ExtRow } from "@/features/ext/slots";
-import FormulaPanel, { type PanelResult } from "@/features/formula/FormulaPanel";
+import { requestApplied, type FormulaSource } from "@/features/formula/applyRequest";
+import FormulaPanel, { MEMO_CHANGED, type PanelResult } from "@/features/formula/FormulaPanel";
+import { useCompare, type PendingApply } from "@/features/compare/state";
 
 import {
   initialState,
@@ -473,7 +475,7 @@ function Editor({ options }: { options: Options }) {
 
   // ── 과거 처방: 복사해 새 처방 쓰기(ADR-004 결정 17-1) ─────────────────────
   const copySeq = useRef(0);
-  const copyFrom = async (entry: HistoryEntry) => {
+  const copyFrom = async (entry: Pick<HistoryEntry, "id">) => {
     const patient = stateRef.current.patient;
     if (patient === null) return;
     // 마지막에 누른 줄만 반영한다. 기다리는 사이에 더 친 글자가 있으면 덮지 않는다.
@@ -500,6 +502,63 @@ function Editor({ options }: { options: Options }) {
       if (mine === copySeq.current) setResult({ tone: "error", title: UNREACHABLE });
     }
   };
+
+  // ── 비교 탭에서 온 얹기(ADR-005 결정 4) ───────────────────────────────────
+  // 비교 탭의 [얹기]는 참조를 맡기고 이 화면으로 온다. 화면이 열릴 때 한 번만 꺼내고(먼저 비운 뒤 실행 — 다시 그리기로
+  // 두 번 얹히지 않게), 출처와 무관하게 저장 안 한 편집 확인(guard)을 지난다(4-3). 길은 출처별 기존 경로 그대로이고,
+  // 다른 환자의 과거 처방만 처방명·출전·약재 줄을 얹는 읽기 경로를 쓴다(4-4). 안내는 결과 자리에 한 줄이다.
+  const { takePending } = useCompare();
+  const applyPicked = async ({ pick, applyAs }: PendingApply) => {
+    setResult(null);
+    if (pick.kind === "prescription") {
+      if (applyAs === "copy") {
+        await copyFrom({ id: pick.id });
+        return;
+      }
+      try {
+        const { data, error } = await api.GET("/api/prescription/{prescription_id}/applied", {
+          params: { path: { prescription_id: pick.id } },
+        });
+        if (data) {
+          dispatch({ type: "apply", formula: data });
+          setResult({ tone: "success", title: `${data.formula_name} 처방을 얹었습니다` });
+        } else {
+          setResult({
+            tone: "error",
+            title: error && "message" in error ? error.message : "그 처방을 찾지 못했습니다.",
+          });
+        }
+      } catch {
+        setResult({ tone: "error", title: UNREACHABLE });
+      }
+      return;
+    }
+    const source: FormulaSource =
+      pick.kind === "ext" ? { origin: "ext", ext_id: pick.ext_id, ref: pick.ref } : { origin: pick.kind, id: pick.id };
+    const sent = stateRef.current.draft.memo;
+    const applied = await requestApplied(source, sent);
+    if (!applied.ok) {
+      setResult({ tone: "error", title: applied.title });
+      return;
+    }
+    // 확장 서식의 합친 메모는 응답 순간의 메모 칸이 보낸 값과 같을 때만 넣는다(ADR-004 11-6).
+    const memoKept = applied.memo !== null && stateRef.current.draft.memo === sent;
+    dispatch({ type: "apply", formula: applied.formula, memo: memoKept ? (applied.memo ?? undefined) : undefined });
+    const notes = [
+      applied.unfamiliar.length > 0 ? `평소 쓰지 않는 약재: ${applied.unfamiliar.join("·")}` : null,
+      applied.memo !== null && !memoKept ? MEMO_CHANGED : null,
+    ].filter((note) => note !== null);
+    setResult({
+      tone: applied.unfamiliar.length > 0 ? "manual" : notes.length > 0 ? "info" : "success",
+      title: [`${applied.formula.formula_name} 처방을 얹었습니다`, ...notes].join(" — "),
+    });
+  };
+  const applyPickedRef = useRef(applyPicked);
+  applyPickedRef.current = applyPicked;
+  useEffect(() => {
+    const pending = takePending();
+    if (pending !== null) guard(() => void applyPickedRef.current(pending));
+  }, [takePending, guard]);
 
   // ── 과거 처방: 지우기(P29) ────────────────────────────────────────────────
   const remove = async (entry: HistoryEntry) => {

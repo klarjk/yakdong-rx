@@ -4,6 +4,8 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CompareProvider } from "@/features/compare/state";
+
 import type { AppliedFormula, PrescriptionDraft } from "@/contracts/formula";
 
 import FormulaPanel, { NO_UNDO, type PanelResult } from "./FormulaPanel";
@@ -116,7 +118,9 @@ function renderPanel(draft: PrescriptionDraft = DRAFT) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const tree = (d: PrescriptionDraft) => (
     <QueryClientProvider client={client}>
-      <FormulaPanel draft={d} onApply={onApply} onResult={onResult} />
+      <CompareProvider>
+        <FormulaPanel draft={d} onApply={onApply} onResult={onResult} />
+      </CompareProvider>
     </QueryClientProvider>
   );
   const view = render(tree(draft));

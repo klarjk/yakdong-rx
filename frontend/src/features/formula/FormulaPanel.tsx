@@ -18,6 +18,9 @@ import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { Badge, Button, ListRow, Notice, RowAction, TextField, type NoticeTone } from "@/components/ui";
 import type { FormulaPanelProps } from "@/contracts/formula";
+import { CompareToggle } from "@/features/compare/CompareToggle";
+import { requestApplied, UNREACHABLE } from "./applyRequest";
+import type { ComparePick } from "@/features/compare/state";
 
 type Candidate = components["schemas"]["SearchOut"]["candidates"][number];
 
@@ -30,7 +33,6 @@ export const SEARCH_DELAY_MS = 200;
 /** 덮어쓰기·지우기 확인에 싣는 문장(P25). */
 export const NO_UNDO = "되돌릴 수 없습니다 — 옛 내용이 사라지고 다시 불러올 수 없습니다.";
 
-const UNREACHABLE = "서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.";
 
 /** 결과 자리에 낼 줄글. `action`이 있으면 그 단추를 눌러야 실행한다(확인). */
 export type PanelResult = {
@@ -49,6 +51,13 @@ function useDebounced(value: string): string {
     return () => clearTimeout(timer);
   }, [value]);
   return settled;
+}
+
+/** 비교에 담는 참조(ADR-005 결정 1-2) — 확장 서식은 서버가 준 값 그대로. */
+function pickOf(candidate: Candidate): ComparePick {
+  return candidate.origin === "ext"
+    ? { kind: "ext", ext_id: candidate.ext_id, ref: candidate.ref }
+    : { kind: candidate.origin, id: candidate.id };
 }
 
 function originOf(candidate: Candidate): string {
@@ -96,32 +105,24 @@ export default function FormulaPanel({
     const ticket = ++lastApply.current;
     const sent = draft.memo;
     setNotice(null);
-    try {
-      const { data, error } = await api.POST("/api/ext/{ext_id}/formula/apply", {
-        params: { path: { ext_id: candidate.ext_id } },
-        body: { ref: candidate.ref, memo: sent },
-      });
-      if (ticket !== lastApply.current) return; // 뒤에 누른 얹기가 있다
-      if (!data) {
-        const message = error && "message" in error ? error.message : null;
-        setNotice({ tone: "error", title: message ?? "확장 서식을 얹지 못했습니다" });
-        return;
-      }
-      const memoKept = data.memo !== null && draftNow.current.memo === sent;
-      if (memoKept) onApply(data.formula, data.memo ?? undefined);
-      else onApply(data.formula);
-      setListed(false);
-      const notes = [
-        data.unfamiliar.length > 0
-          ? `${data.formula.formula_name} 처방을 얹었습니다 — 평소 쓰지 않는 약재: ${data.unfamiliar.join("·")}`
-          : null,
-        data.memo !== null && !memoKept ? MEMO_CHANGED : null,
-      ].filter((note) => note !== null);
-      if (notes.length > 0)
-        setNotice({ tone: data.unfamiliar.length > 0 ? "manual" : "info", title: notes.join(" · ") });
-    } catch {
-      if (ticket === lastApply.current) setNotice({ tone: "error", title: UNREACHABLE });
+    const result = await requestApplied(candidate, sent);
+    if (ticket !== lastApply.current) return; // 뒤에 누른 얹기가 있다
+    if (!result.ok) {
+      setNotice({ tone: "error", title: result.title });
+      return;
     }
+    const memoKept = result.memo !== null && draftNow.current.memo === sent;
+    if (memoKept) onApply(result.formula, result.memo ?? undefined);
+    else onApply(result.formula);
+    setListed(false);
+    const notes = [
+      result.unfamiliar.length > 0
+        ? `${result.formula.formula_name} 처방을 얹었습니다 — 평소 쓰지 않는 약재: ${result.unfamiliar.join("·")}`
+        : null,
+      result.memo !== null && !memoKept ? MEMO_CHANGED : null,
+    ].filter((note) => note !== null);
+    if (notes.length > 0)
+      setNotice({ tone: result.unfamiliar.length > 0 ? "manual" : "info", title: notes.join(" · ") });
   };
 
   const apply = async (candidate: Candidate) => {
@@ -132,24 +133,12 @@ export default function FormulaPanel({
     lastApply.current++; // 앞서 보낸 확장 얹기 응답을 버린다
     setBusy(true);
     setNotice(null);
-    try {
-      const { data } =
-        candidate.origin === "user"
-          ? await api.GET("/api/formula/user/{formula_id}", {
-              params: { path: { formula_id: candidate.id } },
-            })
-          : await api.GET("/api/formula/template/{template_id}", {
-              params: { path: { template_id: candidate.id } },
-            });
-      if (data) {
-        onApply(data);
-        setListed(false);
-      } else setNotice({ tone: "error", title: "서식을 찾지 못했습니다. 다시 찾아 주세요." });
-    } catch {
-      setNotice({ tone: "error", title: UNREACHABLE });
-    } finally {
-      setBusy(false);
-    }
+    const result = await requestApplied(candidate, draft.memo);
+    if (result.ok) {
+      onApply(result.formula);
+      setListed(false);
+    } else setNotice({ tone: "error", title: result.title });
+    setBusy(false);
   };
 
   const save = async (overwrite: boolean) => {
@@ -276,15 +265,18 @@ export default function FormulaPanel({
                     </>
                   }
                   action={
-                    candidate.origin === "user" ? (
-                      <RowAction
-                        disabled={busy}
-                        aria-label={`${candidate.formula_name} 서식 지우기`}
-                        onClick={() => askRemove(candidate)}
-                      >
-                        지움
-                      </RowAction>
-                    ) : undefined
+                    <>
+                      <CompareToggle pick={pickOf(candidate)} name={candidate.formula_name} />
+                      {candidate.origin === "user" ? (
+                        <RowAction
+                          disabled={busy}
+                          aria-label={`${candidate.formula_name} 서식 지우기`}
+                          onClick={() => askRemove(candidate)}
+                        >
+                          지움
+                        </RowAction>
+                      ) : null}
+                    </>
                   }
                 >
                   {candidate.formula_name}

@@ -1,6 +1,8 @@
 // 화면 틀 — 상단 띠 + 화면 자리. 토큰 실패(실패 모드 ⑤)면 화면 대신 다시 시작 안내를 보인다.
 import { Suspense, useEffect } from "react";
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
+
+import { useCompare } from "@/features/compare/state";
 
 import { Nav } from "./Nav";
 import { useAuthFailed } from "./session";
@@ -24,9 +26,22 @@ function usePreventFileNavigation() {
   }, []);
 }
 
+/**
+ * 비교 탭의 [얹기]는 처방전 화면으로 가며 얹을 것을 맡긴다(ADR-005 결정 4-1). 처방전 화면이 꺼내기 전에 다른 화면으로
+ * 옮겼으면 버린다 — 나중에 처방전 화면에 들어올 때 예고 없이 얹히지 않게.
+ */
+function useDropStalePendingApply() {
+  const { pathname } = useLocation();
+  const { takePending } = useCompare();
+  useEffect(() => {
+    if (pathname !== "/prescription") takePending();
+  }, [pathname, takePending]);
+}
+
 export function AppLayout() {
   const authFailed = useAuthFailed();
   usePreventFileNavigation();
+  useDropStalePendingApply();
   return (
     <div className="flex h-full flex-col">
       <Nav />

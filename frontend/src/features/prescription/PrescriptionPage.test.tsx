@@ -154,16 +154,19 @@ async function renderPage(entry = "/") {
   vi.resetModules();
   const { default: PrescriptionPage } = await import("./PrescriptionPage");
   const { SessionProvider, useEditStatus } = await import("@/app/session");
+  const { CompareProvider } = await import("@/features/compare/state");
   const StatusProbe = statusProbe(useEditStatus);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <SessionProvider>
-        <MemoryRouter initialEntries={[entry]}>
-          <StatusProbe />
-          <PrescriptionPage />
-        </MemoryRouter>
-      </SessionProvider>
+      <CompareProvider>
+        <SessionProvider>
+          <MemoryRouter initialEntries={[entry]}>
+            <StatusProbe />
+            <PrescriptionPage />
+          </MemoryRouter>
+        </SessionProvider>
+      </CompareProvider>
     </QueryClientProvider>,
   );
   return screen.findByRole("button", { name: "총물량 직접 입력" });

@@ -291,6 +291,18 @@ def test_compare_aligns_same_name_synonym_nfd_and_hides_processing(make_client):
     assert [r["cells"] for r in body["rows"]] == [[1, 1], [2, 2], [3, None], [None, 3]]
 
 
+def test_compare_shows_don_without_display_rounding(make_client):
+    # 돈은 사람이 친 값 그대로 견준다 — 0.75를 그램 표시처럼 0.8로 반올림하면 다른 용량으로 보인다
+    found = _formula(("계피", "0.75"), ("감초", "1.50"))
+    client = make_client(_sample(lambda ref: found))
+    draft = _draft(("계피", "0.75"), ("감초", "0.125"))
+
+    body = _compare(client, [_ext_pick()], draft=draft).json()
+
+    assert [(i["herb_name"], i["don"]) for i in body["draft"]["items"]] == [("계피", "0.75"), ("감초", "0.125")]
+    assert [(i["herb_name"], i["don"]) for i in body["columns"][0]["items"]] == [("계피", "0.75"), ("감초", "1.5")]
+
+
 def test_compare_rows_cells_and_same_rows_follow_draft_order(make_client):
     found = _formula(("황기", "3"), ("감초", "2"), ("육계", "1"))
     client = make_client(_sample(lambda ref: found))

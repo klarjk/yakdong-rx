@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CompareProvider } from "@/features/compare/state";
+
 import { Nav } from "./Nav";
 import { SessionProvider, useEditStatus, type EditStatus } from "./session";
 
@@ -41,12 +43,14 @@ function renderNav(status?: EditStatus) {
   const client = new QueryClient();
   return render(
     <QueryClientProvider client={client}>
-      <SessionProvider>
-        <MemoryRouter initialEntries={["/prescription"]}>
-          <Nav />
-          {status ? <SetStatus status={status} /> : null}
-        </MemoryRouter>
-      </SessionProvider>
+      <CompareProvider>
+        <SessionProvider>
+          <MemoryRouter initialEntries={["/prescription"]}>
+            <Nav />
+            {status ? <SetStatus status={status} /> : null}
+          </MemoryRouter>
+        </SessionProvider>
+      </CompareProvider>
     </QueryClientProvider>,
   );
 }
@@ -56,7 +60,7 @@ describe("Nav", () => {
     renderNav();
 
     const labels = screen.getAllByRole("link").map((a) => a.textContent);
-    expect(labels).toEqual(["처방전", "불러오기", "설정"]);
+    expect(labels).toEqual(["처방전", "비교0/3", "불러오기", "설정"]);
   });
 
   it("편집 상태가 none이면 저장 표시가 없고 set_dirty(false)가 불린다", async () => {

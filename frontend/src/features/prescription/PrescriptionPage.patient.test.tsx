@@ -97,13 +97,16 @@ async function renderPage() {
   vi.resetModules();
   const { default: PrescriptionPage } = await import("./PrescriptionPage");
   const { SessionProvider } = await import("@/app/session");
+  const { CompareProvider } = await import("@/features/compare/state");
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <SessionProvider>
-        <MemoryRouter initialEntries={["/prescription"]}>
-          <PrescriptionPage />
-        </MemoryRouter>
-      </SessionProvider>
+      <CompareProvider>
+        <SessionProvider>
+          <MemoryRouter initialEntries={["/prescription"]}>
+            <PrescriptionPage />
+          </MemoryRouter>
+        </SessionProvider>
+      </CompareProvider>
     </QueryClientProvider>,
   );
   await screen.findByText("환자 미지정");

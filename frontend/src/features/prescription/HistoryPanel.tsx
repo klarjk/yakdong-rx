@@ -7,6 +7,7 @@ import { Link } from "react-router";
 
 import type { components } from "@/api/schema";
 import { Badge, ListRow, RowAction } from "@/components/ui";
+import { CompareToggle } from "@/features/compare/CompareToggle";
 
 export type HistoryList = components["schemas"]["PatientListOut"];
 export type HistoryEntry = components["schemas"]["PatientEntryOut"];
@@ -72,13 +73,19 @@ export function HistoryPanel({
                 aria-label={`${entry.date} ${entry.formula_name} 복사해 새 처방 쓰기`}
                 trailing={entry.unexported ? <Badge tone="warn">미발행</Badge> : undefined}
                 action={
-                  <RowAction
-                    disabled={disabled}
-                    aria-label={`${entry.date} ${entry.formula_name} 삭제`}
-                    onClick={() => onDelete(entry)}
-                  >
-                    삭제
-                  </RowAction>
+                  <>
+                    <CompareToggle
+                      pick={{ kind: "prescription", id: entry.id }}
+                      name={`${entry.date} ${entry.formula_name}`}
+                    />
+                    <RowAction
+                      disabled={disabled}
+                      aria-label={`${entry.date} ${entry.formula_name} 삭제`}
+                      onClick={() => onDelete(entry)}
+                    >
+                      삭제
+                    </RowAction>
+                  </>
                 }
               >
                 {entry.formula_name}

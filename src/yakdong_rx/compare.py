@@ -57,9 +57,12 @@ def herbs(items: Sequence[tuple[str, str | None]], grams: Sequence[str | None]) 
 
 
 def display_number(text: str) -> str:
-    """돈·첩수 표시 — 숫자로 읽히면 ``format_display``, 안 읽히면 원문."""
+    """돈·첩수 표시 — 숫자로 읽히면 ``format_exact``(사람이 친 자릿수 그대로, ``"1.50"``→``"1.5"``), 안 읽히면 원문.
+
+    ``format_display``(그램 표시용 소수 첫째 자리 반올림)를 쓰지 않는다 — 0.75돈이 0.8로 보이면 다른 용량으로 읽힌다.
+    """
     number = rules.parse_number(text)
-    return text if number is None else numfmt.format_display(number)
+    return text if number is None else numfmt.format_exact(number)
 
 
 def don_mark(base: str, other: str) -> str | None:
