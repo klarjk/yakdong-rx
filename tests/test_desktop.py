@@ -1189,7 +1189,7 @@ def test_shown_failure_exits_one_on_windows(monkeypatch):
 def test_main_second_instance_exits_zero_without_showing_anything(monkeypatch):
     """둘째 실행은 재기동 대상이 아니다 — 0이 아니면 맥 상시 구동이 둘째 실행을 계속 다시 띄운다."""
     shown = []
-    monkeypatch.setattr(desktop, "_claim_single_instance", lambda: (False, None))
+    monkeypatch.setattr(desktop, "_claim_single_instance", lambda after_update=False: (False, None))
     monkeypatch.setattr(desktop, "_show_startup_error", lambda message, log_dir: shown.append(message))
 
     assert desktop.main() == 0
@@ -1206,7 +1206,7 @@ def test_main_shows_single_instance_failure_then_exits_with_platform_code(monkey
     monkeypatch.setattr(desktop.sys, "platform", platform)
     shown = []
 
-    def fail():
+    def fail(after_update=False):
         raise error
 
     monkeypatch.setattr(desktop, "_claim_single_instance", fail)

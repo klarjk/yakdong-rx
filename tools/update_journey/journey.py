@@ -8,7 +8,8 @@ GitHub 윈도우 빌드 기계에서만 돈다(설치본을 깔고 앱·설치�
 시험 저장소 토큰은 환경 변수 `TEST_REPO_TOKEN`으로만 받는다(최신 표시 바꾸기에만 쓴다).
 
 결과는 표준 출력의 RESULT 줄(아스키 JSON)과 <폴더>/results.json, 설치 기록(*.inno.log), 캡처로 남는다.
-판정 칸(`pass`)이 거짓인 장면이 하나라도 있으면 종료 코드 1이다. ⑨는 재기만 하고 판정하지 않는다.
+판정 칸(`pass`)이 거짓인 장면이 하나라도 있으면 종료 코드 1이다. ⑨와 그 추가 측정(08b·09e~09g·11)은 재기만 하고
+판정하지 않는다. ③(더블클릭 없음)과 ⑧(적용 중 더블클릭)은 따로 돈다 — ⑧은 옛 판을 다시 깔고 대상 판을 다시 받아 둔 뒤 잰다.
 """
 from __future__ import annotations
 
@@ -22,12 +23,12 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import traceback
 import urllib.request
 import winreg
 from ctypes import wintypes as wt
-from datetime import datetime
 from pathlib import Path
 
 # 러너 표준 출력은 cp1252다(python -I는 PYTHONIOENCODING을 무시한다).
@@ -170,6 +171,95 @@ def child_texts(hwnd: int) -> list[str]:
 
     user32.EnumChildWindows(hwnd, WNDENUMPROC(each), 0)
     return texts
+
+
+def child_buttons(hwnd: int) -> list[tuple[int, str]]:
+    """창 안의 단추(클래스 이름에 Button이 든 것)와 그 글자."""
+    found: list[tuple[int, str]] = []
+
+    def each(child, _):
+        if "button" in _text(child, user32.GetClassNameW).lower():
+            buf = ctypes.create_unicode_buffer(200)
+            done = ctypes.c_size_t()
+            user32.SendMessageTimeoutW(child, 0x000D, 199, buf, 0x0002, 300, ctypes.byref(done))
+            found.append((child, buf.value.strip()))
+        return True
+
+    user32.EnumChildWindows(hwnd, WNDENUMPROC(each), 0)
+    return found
+
+
+def click(hwnd: int) -> None:
+    """단추를 누른다(BM_CLICK). 보내고 기다리지 않는다."""
+    user32.PostMessageW(hwnd, 0x00F5, 0, 0)
+
+
+def setup_windows() -> list[dict]:
+    """설치기 프로세스(받은 .exe·임시 .tmp)의 보이는 최상위 창."""
+    names = {pid: name for pid, name in processes()}
+    return [w for w in visible_windows() if names.get(w["pid"], "").lower().startswith(SETUP_PREFIX)]
+
+
+def foreground() -> dict:
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return {}
+    pid = wt.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    names = {p: name for p, name in processes()}
+    return {"proc": names.get(pid.value, "?"), "class": _text(hwnd, user32.GetClassNameW),
+            "title": _text(hwnd, user32.GetWindowTextW)}
+
+
+def app_cmdlines() -> list[str]:
+    """떠 있는 앱 프로세스의 명령행 — 설치기가 --from-setup을 붙였는지 본다(12-7 ⑨, 개정 회차 1)."""
+    done = subprocess.run(["powershell.exe", "-NoProfile", "-Command",
+                           f"Get-CimInstance Win32_Process -Filter \"Name='{APP_EXE}'\" | "
+                           "ForEach-Object { $_.CommandLine }"], capture_output=True, text=True, timeout=60)
+    return [line.strip()[:300] for line in done.stdout.splitlines() if line.strip()]
+
+
+#: 질문 창으로 보는 단추 글자. 진행 페이지("설치 중")의 "취소"는 질문이 아니다(006-N16 계획 변경 제안 2).
+_QUESTION_BUTTONS = ("예(&Y)", "아니요(&N)", "&Yes", "&No", "확인", "OK", "취소")
+
+
+def is_question(window: dict) -> bool:
+    texts = [t.split(": ", 1)[-1] for t in window["texts"]]
+    progress = window["class"] == "TWizardForm" and any("설치 중" in t for t in texts)
+    words = [w for w in _QUESTION_BUTTONS if not (progress and w == "취소")]
+    return any(t in words for t in texts)
+
+
+class Run:
+    """띄운 앱 실행 하나 — 종료 코드와 종료 시각을 끝까지 잰다(③·⑧을 따로 가른다)."""
+
+    def __init__(self, t0: float, exe: Path | None = None) -> None:
+        self.t0 = t0
+        self.started = time.monotonic()
+        self.error: str | None = None
+        self.ended: float | None = None
+        try:
+            self.proc: subprocess.Popen | None = launch(exe)
+        except OSError as exc:  # 설치기가 실행 파일을 바꾸는 순간이면 뜨지 못할 수 있다 — 그것도 잰다
+            self.proc, self.error, self.ended = None, repr(exc)[:200], self.started
+            return
+        # 종료 시각은 따로 기다리는 실이 잰다 — 부르는 쪽 고리의 창 조사 시간이 섞이지 않게(1초 판정, 12-7 ⑧)
+        threading.Thread(target=self._watch_exit, daemon=True).start()
+
+    def _watch_exit(self) -> None:
+        self.proc.wait()
+        self.ended = time.monotonic()
+
+    def wait(self, limit: float) -> None:
+        deadline = time.monotonic() + limit
+        while self.ended is None and time.monotonic() < deadline:
+            time.sleep(0.05)
+
+    def report(self) -> dict:
+        return {"launched_at_s": round(self.started - self.t0, 2),
+                "exit_code": self.proc.poll() if self.proc else None, "error": self.error,
+                "ended_at_s": round(self.ended - self.t0, 2) if self.ended else None,
+                "seconds": round(self.ended - self.started, 2) if self.ended else None}
 
 
 class Watch:
@@ -365,8 +455,13 @@ def apply_args(exe: Path, log: Path) -> list[str]:
             f"/LOG={log}", "/YRXAPPLY=1", f"/YRXEXE={exe}"]
 
 
-def run_apply_setup(label: str, setup: Path, exe: Path, log: Path, timeout: float = 150.0) -> dict:
-    """적용 모드 설치기를 앱처럼 띄우고 끝날 때까지 잰다. 설치기 뮤텍스가 언제 보이는지, 앱이 다시 뜨는지 본다."""
+def run_apply_setup(label: str, setup: Path, exe: Path, log: Path, timeout: float = 150.0,
+                    during=None, after_end=None) -> dict:
+    """적용 모드 설치기를 앱처럼 띄우고 끝날 때까지 잰다. 설치기 뮤텍스가 언제 보이는지, 앱이 다시 뜨는지 본다.
+
+    ``during(t0, setup_mutex_at)``은 설치기가 도는 동안 매 고리에서, ``after_end()``는 설치기가 끝난 직후
+    (다시 뜬 앱을 기다리기 전) 한 번 불린다.
+    """
     watch = Watch()
     apps_before = set(app_pids())
     t0 = time.monotonic()
@@ -376,12 +471,16 @@ def run_apply_setup(label: str, setup: Path, exe: Path, log: Path, timeout: floa
         watch.poll()
         if setup_mutex_at is None and mutex(SETUP_MUTEX):
             setup_mutex_at = round(time.monotonic() - t0, 2)
+        if during:
+            during(t0, setup_mutex_at)
         time.sleep(0.05)
     timed_out = proc.poll() is None
     if timed_out:
         screenshot(label + "-timeout")
         kill_all()
     seconds = round(time.monotonic() - t0, 1)
+    if after_end:
+        after_end()
     t1 = time.monotonic()
     while time.monotonic() - t1 < 15 and relaunched_at is None:
         if set(app_pids()) - apps_before:
@@ -390,6 +489,7 @@ def run_apply_setup(label: str, setup: Path, exe: Path, log: Path, timeout: floa
     watch.poll()
     return {"scenario": label, "exit_code": proc.poll(), "seconds": seconds, "timed_out": timed_out,
             "setup_mutex_seen_at_s": setup_mutex_at, "app_relaunched_at_s": relaunched_at,
+            "relaunched_cmdlines": app_cmdlines() if relaunched_at is not None else [],
             "reg_version": reg()[0], **watch.report(), **inno_log(log)}
 
 
@@ -672,26 +772,24 @@ def main() -> int:
 
     guarded("tamper", s_tamper)
 
-    # ③④⑧ 켤 때 깔기 — 진행 창 하나·질문 0개, 다시 뜬 앱이 대상 판, 자료 폴더 불변, 적용 중 더블클릭
-    def s_apply() -> None:
+    def real_apply(label: str, during=None) -> dict:
+        """받아 둔 새 판을 앱 기동으로 깐다(켤 때 깔기). ``during(t0, now, setup_seen)``은 매 고리에서 불린다."""
         time.sleep(5)  # WebView2 자식 프로세스가 프로필 파일을 놓을 틈
         before = data_tree()
         offset = len(app_log())
         watch = Watch()
         t0 = time.monotonic()
-        first = launch()
-        first_exit = setup_seen = setup_gone = None
-        second: subprocess.Popen | None = None
+        first = Run(t0)
+        setup_seen = setup_gone = None
         handoff_seen = False
         while time.monotonic() - t0 < 300:
             watch.poll()
             now = round(time.monotonic() - t0, 2)
             handoff_seen = handoff_seen or mutex(HANDOFF_MUTEX)
-            if first_exit is None and first.poll() is not None:
-                first_exit = {"at_s": now, "code": first.returncode, "wall": datetime.now().isoformat(sep=" ")[:23]}
             if setup_seen is None and setup_pids():
                 setup_seen = now
-                second = launch()  # ⑧ 적용 중 더블클릭
+            if during:
+                during(t0, now, setup_seen)
             if setup_seen is not None and setup_gone is None and not setup_pids():
                 setup_gone = now
             if setup_gone is not None and mutex(APP_MUTEX) and not mutex(SETUP_MUTEX):
@@ -704,24 +802,93 @@ def main() -> int:
         kept = set(before) <= set(after) and before.get("settings.json") == after.get("settings.json")
         log = app_log()[offset:]
         summary = state_summary()
-        questions = [w for w in watch.report()["setup_windows"]
-                     if any(t.split(": ", 1)[-1] in ("예(&Y)", "아니요(&N)", "&Yes", "&No", "확인", "OK", "취소")
-                            for t in w["texts"])]
-        result = {"scenario": "03-apply-on-launch", "first_exit": first_exit, "setup_started_at_s": setup_seen,
+        questions = [w for w in watch.report()["setup_windows"] if is_question(w)]
+        result = {"scenario": label, "first_launch": first.report(), "setup_started_at_s": setup_seen,
                   "setup_ended_at_s": setup_gone, "handoff_mutex_seen": handoff_seen, "boot": boot,
                   "reg_version": reg()[0], **watch.report(), "question_like_windows": questions,
-                  "second_launch": {"exit_code": second.poll() if second else None},
-                  "data_changed": changed[:20], "state": summary,
+                  "relaunched_cmdlines": app_cmdlines(), "data_changed": changed[:20], "state": summary,
                   "result_line": [line[:200] for line in log.splitlines() if "step=result" in line],
                   **inno_log(UPDATE / "install.log")}
         result["pass"] = (boot.get("logged_version") == target_v and reg()[0] == target_v and kept
+                          and first.report()["exit_code"] == 0
                           and watch.max_setups == 1 and not questions and summary["applying"] is None
                           and any("result=ok" in line for line in result["result_line"]))
-        emit(result)
+        return result
+
+    def back_to_old_with_pending(label: str) -> dict:
+        """옛 판을 다시 깔고 대상 판을 다시 받아 둔다 — 켤 때 깔기를 한 번 더 재기 위해."""
+        kill_all()
+        done = subprocess.run([str(old), *SILENT_INSTALL, f"/LOG={OUT / (label + '-reinstall-old.inno.log')}"],
+                              timeout=600)
+        got = download_target(label + "-download")
+        return {"reinstall_exit_code": done.returncode, "reg_version_after_reinstall": reg()[0],
+                "download": got, "ready": done.returncode == 0 and got["pass"]}
+
+    # ③④ 켤 때 깔기 — 더블클릭 없이. 진행 창 하나·질문 0개, 다시 뜬 앱이 대상 판, 자료 폴더 불변
+    def s_apply() -> None:
+        emit(real_apply("03-apply-on-launch"))
         screenshot("after-apply")
         emit({"scenario": "03b-close-new", "close": close_app()})
 
     guarded("apply", s_apply)
+
+    # ⑧ 적용 중 더블클릭(③과 따로) — 설치기 프로세스를 본 순간(그때는 넘김 뮤텍스만 있고 설치기 뮤텍스는 아직 없다.
+    # 설치기 뮤텍스 갈래는 09f 연타와 11 손 설치가 잰다) 띄운 실행이 창·상자 없이 1초 안에 0으로 끝나고, 설치는 그대로 깔린다.
+    # 이어서 설치가 끝난 뒤 한 번 더 띄운 실행이 다시 뜬 앱을 앞으로 올리고 끝나는지(진행 중이 남지 않음)
+    def s_apply_doubleclick() -> None:
+        prep = back_to_old_with_pending("08")
+        if not prep["ready"]:
+            emit({"scenario": "08-doubleclick-during-apply", "pass": False, "prep": prep})
+            return
+        clicks: list[Run] = []
+
+        def during(t0: float, now: float, setup_seen) -> None:
+            if setup_seen is not None and not clicks:
+                clicks.append(Run(t0))
+
+        result = real_apply("08-doubleclick-during-apply", during)
+        for run in clicks:
+            run.wait(60)  # 종료 코드·시각을 끝까지 기다려 남긴다
+        second = clicks[0].report() if clicks else None
+        apps_before = len(app_pids())
+        later = Run(time.monotonic())
+        later.wait(60)
+        time.sleep(1)
+        result.update({"prep": prep, "second_launch": second, "after_setup_launch": later.report(),
+                       "foreground_after": foreground(), "app_processes_before_after": [apps_before, len(app_pids())]})
+        result["pass"] = bool(result["pass"] and second and second["exit_code"] == 0
+                              and second["seconds"] is not None and second["seconds"] <= 1.0
+                              and later.report()["exit_code"] == 0 and len(app_pids()) == apps_before)
+        emit(result)
+        emit({"scenario": "08c-close-new", "close": close_app()})
+
+    guarded("apply-doubleclick", s_apply_doubleclick)
+
+    # ⑨ 추가 측정(개정 회차 1) — 앱 뮤텍스를 20초 쥔 갈래에서 넘기는 실행이 35초 안에 설치기 뮤텍스를 보고
+    # 넘김으로 끝나 실패를 세지 않는가(3-7). 넘김 뮤텍스를 본 순간 보조 프로세스가 앱 뮤텍스를 20초 쥔다.
+    def s_apply_mutex_20s() -> None:
+        prep = back_to_old_with_pending("08b")
+        if not prep["ready"]:
+            emit({"scenario": "08b-app-mutex-held-20s", "skipped": "prep failed", "prep": prep})
+            return
+        holder: list = []
+
+        def during(t0: float, now: float, setup_seen) -> None:
+            if not holder and mutex(HANDOFF_MUTEX):
+                holder.append((helper("--hold-mutex", APP_MUTEX, "20"), now))
+
+        try:
+            result = real_apply("08b-app-mutex-held-20s", during)
+        finally:
+            for proc, _ in holder:
+                proc.kill()
+        result.pop("pass", None)  # 재기만 한다
+        result.update({"prep": prep, "holder_started_at_s": holder[0][1] if holder else None,
+                       "failures_after": state_summary()["failures"]})
+        emit(result)
+        close_app()
+
+    guarded("apply-mutex-20s", s_apply_mutex_20s)
 
     # ⑦ 끄기 — auto_update=false로 기동하면 확인 줄이 하나도 없다(바깥 접속 0건)
     def s_off() -> None:
@@ -766,9 +933,61 @@ def main() -> int:
         locked = next((p for p in (exe.parent / "_internal").glob("*.zip")), None) or exe.parent / "_internal" / "base_library.zip"
         holder = helper("--hold-file", str(locked), "120")
         try:
-            emit(run_apply_setup("09d-file-locked", target_copy, exe, OUT / "09d.inno.log", timeout=150))
+            # 파일 쥠은 설치기가 끝난 직후 푼다 — 다시 뜬 앱의 기동을 같이 본다(006-N16 계획 변경 제안 2)
+            result = run_apply_setup("09d-file-locked", target_copy, exe, OUT / "09d.inno.log", timeout=150,
+                                     after_end=holder.kill)
         finally:
             holder.kill()
+        result["relaunched_boot"] = wait_ready(timeout=120) if result["app_relaunched_at_s"] is not None else None
+        emit(result)
+        kill_all()
+        # 아래 갈래는 이 커밋의 설치 스크립트(--from-setup)를 재야 하므로 옛 판(이 커밋 빌드) 설치기를 쓴다.
+        # 시험 저장소의 대상 판은 개정 전 빌드라 다시 띄울 때 표지를 붙이지 않는다.
+        exe = installed_exe()
+        # 마. 표지 — 다시 띄운 실행의 명령행에 --from-setup이 실리고, 진행 중 판정에 걸려도 끝나지 않고 뜨는가
+        result = run_apply_setup("09g-from-setup-relaunch", old, exe, OUT / "09g.inno.log")
+        result["relaunched_boot"] = wait_ready(timeout=120) if result["app_relaunched_at_s"] is not None else None
+        emit(result)
+        close_app()
+        kill_all()
+        # 바. 진행 창의 "취소"를 누른 갈래 — DeinitializeSetup이 옛 판을 다시 띄우는가(「확정하지 않은 것」 10)
+        pressed: dict = {}
+
+        def press_cancel(t0: float, _seen) -> None:
+            for window in setup_windows():
+                for button, text in child_buttons(window["hwnd"]):
+                    if "cancel" not in pressed and window["class"] == "TWizardForm" and text == "취소":
+                        click(button)
+                        pressed["cancel"] = round(time.monotonic() - t0, 2)
+                    elif "cancel" in pressed and "confirm" not in pressed and window["class"] != "TWizardForm" \
+                            and text in ("예(&Y)", "&Yes"):
+                        click(button)
+                        pressed["confirm"] = {"at_s": round(time.monotonic() - t0, 2), "class": window["class"],
+                                              "title": window["title"]}
+
+        result = run_apply_setup("09e-cancel-progress", old, exe, OUT / "09e.inno.log", during=press_cancel)
+        result["pressed"] = pressed
+        emit(result)
+        close_app()
+        kill_all()
+        # 사. 파일 복사 구간의 연타 — 1초 간격 5번 띄운 실행이 각각 1초 안에 끝나고 설치가 0으로 깔리는가(3-6 첫째 항)
+        burst: list[Run] = []
+        burst_t0: list[float] = []
+
+        def press_burst(t0: float, seen) -> None:
+            if seen is None or len(burst) >= 5:
+                return
+            if not burst_t0:
+                burst_t0.append(time.monotonic())
+            if time.monotonic() - burst_t0[0] >= len(burst):
+                burst.append(Run(t0))
+
+        result = run_apply_setup("09f-burst-during-copy", old, exe, OUT / "09f.inno.log", during=press_burst)
+        for run in burst:
+            run.wait(60)
+        result["burst"] = [run.report() for run in burst]
+        emit(result)
+        close_app()
         kill_all()
 
     guarded("branches", s_branches)
@@ -792,6 +1011,65 @@ def main() -> int:
         close_app()
 
     guarded("spaces", s_spaces)
+
+    # ⑨ 추가 측정(개정 회차 1) — 손 설치 마법사를 시작 페이지에 띄워 둔 채와 복사 중에 띄운 실행이 마법사를 앞으로
+    # 올리고 1초 안에 0으로 끝나는가, 손 설치가 0으로 깔리는가, 마지막 페이지 "실행"이 --from-setup으로 뜨는가(3-6 넷째 항)
+    def s_manual_wizard() -> None:
+        kill_all()
+        log = OUT / "11-manual-wizard.inno.log"
+        watch = Watch()
+        t0 = time.monotonic()
+        proc = subprocess.Popen([str(old), f"/LOG={log}"], creationflags=DETACHED, close_fds=True)
+        at_start: Run | None = None
+        at_copy: Run | None = None
+        start_fg = copy_fg = None
+        pages: list[str] = []
+        last_click = 0.0
+        while proc.poll() is None and time.monotonic() - t0 < 240:
+            watch.poll()
+            wizard = next((w for w in setup_windows() if w["class"] == "TWizardForm"), None)
+            if wizard is None:
+                time.sleep(0.1)
+                continue
+            texts = [t.split(": ", 1)[-1] for t in child_texts(wizard["hwnd"])]
+            buttons = child_buttons(wizard["hwnd"])
+            copying = any("설치 중" in t for t in texts)
+            if at_start is None:
+                user32.ShowWindow(wizard["hwnd"], 6)  # 최소화해 두고, 띄운 실행이 앞으로 올리는지 본다
+                time.sleep(0.5)
+                at_start = Run(t0)
+                at_start.wait(30)
+                time.sleep(0.5)
+                start_fg = foreground()
+                continue
+            if copying and at_copy is None:
+                at_copy = Run(t0)
+                at_copy.wait(30)
+                copy_fg = foreground()
+                continue
+            if time.monotonic() - last_click >= 1.5:
+                target = next(((b, t) for b, t in buttons
+                               if t.startswith(("다음", "설치", "마침", "완료", "종료", "Next", "Install", "Finish"))
+                               and "취소" not in t), None)
+                if target and not copying:
+                    pages.append(target[1])
+                    click(target[0])
+                    last_click = time.monotonic()
+            time.sleep(0.1)
+        timed_out = proc.poll() is None
+        if timed_out:
+            screenshot("11-wizard-timeout")
+            kill_all()
+        boot = wait_ready(timeout=120)
+        emit({"scenario": "11-manual-wizard", "exit_code": proc.poll(), "timed_out": timed_out,
+              "seconds": round(time.monotonic() - t0, 1), "clicked": pages,
+              "launch_at_start_page": at_start.report() if at_start else None, "foreground_at_start": start_fg,
+              "launch_during_copy": at_copy.report() if at_copy else None, "foreground_during_copy": copy_fg,
+              "run_after_finish_boot": boot, "cmdlines": app_cmdlines(), "reg_version": reg()[0],
+              **watch.report(), **inno_log(log)})
+        close_app()
+
+    guarded("manual-wizard", s_manual_wizard)
 
     failed = [r["scenario"] for r in RESULTS if r.get("pass") is False]
     print("FAILED: " + ", ".join(failed) if failed else "ALL JUDGED SCENARIOS PASSED", flush=True)

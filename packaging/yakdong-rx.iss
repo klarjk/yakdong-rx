@@ -3,7 +3,7 @@
 ;   ISCC /DAppVersion=<판 번호> packaging\yakdong-rx.iss
 ;
 ; 적용 모드(자동 업데이트, ADR-006 3·12): 앱이 /YRXAPPLY=1 /YRXEXE=<앱 실행 파일> 과 /SILENT 등으로 띄운다.
-; 앱 뮤텍스가 풀리기를 최대 30초 기다리고, 끝날 때 앱을 한 번 다시 띄운다. 그 밖의 설치는 이전과 같다.
+; 앱 뮤텍스가 풀리기를 최대 30초 기다리고, 끝날 때 앱을 --from-setup 표지를 붙여 한 번 다시 띄운다. 그 밖의 설치는 이전과 같다.
 ;
 ; 입력: packaging\dist\yakdong-rx\(PyInstaller onedir 산출) · packaging\MicrosoftEdgeWebview2Setup.exe(빌드가 내려받음)
 ;
@@ -28,7 +28,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; ⚠ 실행기의 단일 실행 뮤텍스와 같은 이름. 앱이 돌고 있으면 설치·제거를 멈춘다. 바꾸지 않는다.
 AppMutex=yakdong-rx-single-instance
-; ⚠ 자동 업데이트(ADR-006 3-6) — 설치기가 도는 동안 있는 뮤텍스. 앱이 이것을 보면 기동을 미룬다. 바꾸지 않는다.
+; ⚠ 자동 업데이트(ADR-006 3-6) — 설치기가 도는 동안 있는 뮤텍스. 앱이 이것을 보면 기동하지 않고 끝낸다. 바꾸지 않는다.
 SetupMutex=yakdong-rx-setup-running
 ; 남의 프로세스를 닫거나 다시 띄우지 않는다(ADR-006 12-4). 앱이 떠 있으면 위 AppMutex가 먼저 막는다.
 CloseApplications=no
@@ -56,13 +56,16 @@ Name: "{userprograms}\약동 처방전"; Filename: "{app}\yakdong-rx.exe"
 Name: "{userdesktop}\약동 처방전"; Filename: "{app}\yakdong-rx.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\yakdong-rx.exe"; Description: "{cm:LaunchProgram,약동 처방전}"; Flags: nowait postinstall skipifsilent
+; --from-setup: 설치기가 끝에 띄운 실행의 표지(ADR-006 3-6·12-3). 설치기 뮤텍스가 남은 채 떠도 앱이 끝나지 않는다. 바꾸지 않는다.
+Filename: "{app}\yakdong-rx.exe"; Parameters: "--from-setup"; Description: "{cm:LaunchProgram,약동 처방전}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
   WebView2Client = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
   { 앱 단일 실행 뮤텍스 — 위 AppMutex와 같은 이름. }
   AppMutexName = 'yakdong-rx-single-instance';
+  { 다시 띄운 실행의 표지 — 앱(desktop.FROM_SETUP_ARG)과 같은 글자. 바꾸지 않는다(ADR-006 3-6). }
+  FromSetupArg = '--from-setup';
   { 적용 모드에서 앱 뮤텍스를 기다리는 횟수(0.5초 간격 → 30초, ADR-006 12-2). }
   ApplyWaitTurns = 60;
 
@@ -77,6 +80,7 @@ end;
 
 { 적용 모드에서 앱이 넘긴 실행 파일을 기다리지 않고 한 번 띄운다(ADR-006 3-5·12-3).
   설치 폴더 상수(app)를 쓰지 않는다 — 설치 폴더가 정해지기 전에 끝난 갈래에서 펼치면 예외가 난다.
+  표지 인자를 붙인다 — 이 실행이 볼 때 설치기 뮤텍스가 아직 있어, 표지가 없으면 앱이 조용히 끝난다(3-6).
   기록의 'YRX' 줄은 러너 여정(12-7 ⑨)이 어느 갈래에서 돌았는지 읽는 자리다. }
 procedure RelaunchApp(Where: String);
 var
@@ -92,7 +96,7 @@ begin
     Log('YRX relaunch skipped: no YRXEXE (' + Where + ')');
     exit;
   end;
-  if Exec(Exe, '', '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
+  if Exec(Exe, FromSetupArg, '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
     Log('YRX relaunch (' + Where + ')')
   else
     Log('YRX relaunch failed (' + Where + ') code ' + IntToStr(ResultCode));

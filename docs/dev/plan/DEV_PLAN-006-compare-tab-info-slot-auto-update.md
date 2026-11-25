@@ -133,7 +133,7 @@ flowchart TD
 | 006-N15 | 구현 | 서브 | 006-N14 | — | tools/update_journey/journey.py · src/yakdong_rx/update.py(sig 거절 로그의 종류 코드만) · tests | 완료 | docs/dev/plan/nodes/006-N15.md |
 | 006-N16 | 연구 | 서브 | 006-N15 | — | — | 완료(③·④·⑧ 거짓 — 진행 중 대기가 실행 파일을 쥠, 006-N17~N19 추가) | docs/dev/plan/nodes/006-N16.md |
 | 006-N17 | 설계 | 메인 | 006-N16 | — | docs/adr/ADR-006-auto-update.md | 완료 | docs/adr/ADR-006-auto-update.md(개정 회차 1) · docs/dev/plan/nodes/006-N17.md |
-| 006-N18 | 구현 | 서브 | 006-N17 | — | src/yakdong_rx/desktop.py · packaging/yakdong-rx.iss · CLAUDE.md(설치기 규칙의 불변 이름 목록) · tools/update_journey/journey.py · tests | 진행(위임처: 메인, 워크트리 없음 — 메인 워킹트리) | — |
+| 006-N18 | 구현 | 서브 | 006-N17 | — | src/yakdong_rx/desktop.py · packaging/yakdong-rx.iss · CLAUDE.md(설치기 규칙의 불변 이름 목록) · tools/update_journey/journey.py · tests | 완료 | docs/dev/plan/nodes/006-N18.md |
 | 006-N19 | 연구 | 서브 | 006-N18 | — | — | 대기 | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N19 | — | — | 대기 | — |
 
@@ -142,8 +142,6 @@ flowchart TD
 - 유인 구간: 006-N1·006-N2·006-N6·006-N7·006-N8. 구현 노드는 직렬로 돈다((가)와 (나)가 서버 등록·설정 화면에서 겹칠 수 있어 병렬로 두지 않았다)
 
 ## 대기 노드 실행 지시
-
-**006-N18** — ADR-006 개정 회차 1의 Status 「후속」 목록대로 `desktop.py`(진행 중 즉시 종료·`--from-setup`·설치기 창 올리기·35초)·`.iss`·`CLAUDE.md` 불변 이름 목록·시험(3-6 「시험(006-N18)」)을 고치고, 여정(`tools/update_journey/journey.py`)을 nodes/006-N16.md 「계획 변경 제안」 2번대로 손질한다(진행 페이지 "취소" 단추를 질문으로 세지 않기 · ③과 ⑧을 따로 재고 둘째 실행의 종료 코드·시각을 끝까지 기다려 남기기 · 09d의 파일 쥠을 설치기 끝난 뒤 풀기). CI 실행은 하지 않는다(006-N19 몫). 커밋은 origin/main에 올린다(DECISIONS-006 8번).
 
 **006-N19** — 006-N16과 같은 절차(nodes/006-N16.md 「계획서에서 옮긴 실행 지시」)를 006-N18을 담은 origin/main 최신 커밋에서 돈다. ③·④·⑧을 다시 재고 나머지 장면이 그대로 참인지 본다. ADR-006 12-7 ⑧·⑨의 「개정 회차 1로 더 재는 것」도 잰다(여정에 없으면 006-N18이 넣는다). 결과는 nodes/006-N19.md.
 

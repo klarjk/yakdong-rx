@@ -1,6 +1,7 @@
 """업데이트 적용의 기동 쪽(ADR-006 3-1·3-6) — 뮤텍스·설치기는 가짜로 바꿔 끼운다. 실제 창·프로세스는 없다."""
 from __future__ import annotations
 
+import functools
 import subprocess
 import sys
 from pathlib import Path
@@ -23,61 +24,134 @@ class FakeClock:
         self.now += seconds
 
 
-# ── 진행 중 대기 ─────────────────────────────────────────────────────────────
+# ── 진행 중이면 곧바로 끝냄(ADR-006 3-6, 개정 회차 1) ─────────────────────────────
 
 
-def test_busy_wait_returns_at_once_when_no_update_runs():
-    fake = FakeClock()
-    busy = desktop.UpdateBusyWait(lambda: False, clock=fake.clock, sleep=fake.sleep)
-    busy.wait()
-    assert fake.sleeps == [] and busy.paused == 0 and not busy.expired
-
-
-def test_busy_wait_waits_until_installer_ends_and_counts_paused_time():
-    fake = FakeClock()
-    states = iter([True, True, False])
-    busy = desktop.UpdateBusyWait(lambda: next(states), poll=0.5, clock=fake.clock, sleep=fake.sleep)
-    busy.wait()
-    assert fake.sleeps == [0.5, 0.5]
-    assert busy.paused == 1.0 and not busy.expired
-
-
-def test_busy_wait_gives_up_after_shared_budget():
-    fake = FakeClock()
-    busy = desktop.UpdateBusyWait(lambda: True, timeout=2, poll=0.5, clock=fake.clock, sleep=fake.sleep)
-    busy.wait()
-    assert busy.expired
-    slept = len(fake.sleeps)
-    busy.wait()  # 예산을 다 썼으면 더 기다리지 않는다
-    assert len(fake.sleeps) == slept
+TRUE_RAISE = desktop._raise_installer_window
 
 
 def _stub_windows(monkeypatch, *, claims, in_progress):
+    """윈도우 갈래를 가짜로 바꾼다. 잡기 횟수·놓은 핸들·창 올리기 횟수·잠든 시간을 기록한다.
+
+    ``in_progress``는 함수이거나, 판정 결과를 차례로 내는 목록이다.
+    """
     monkeypatch.setattr(desktop.sys, "platform", "win32")
+    rec: dict = {"claims": 0, "released": [], "raised": 0}
     attempts = iter(claims)
-    released: list[object] = []
-    monkeypatch.setattr(desktop, "_win_try_claim_mutex", lambda: next(attempts))
+
+    def claim():
+        rec["claims"] += 1
+        return next(attempts)
+
+    if callable(in_progress):
+        progress = in_progress
+    else:
+        states = iter(in_progress)
+        progress = lambda: next(states)  # noqa: E731
+    monkeypatch.setattr(desktop, "_win_try_claim_mutex", claim)
     monkeypatch.setattr(desktop, "_win_focus_first_window", lambda: False)
-    monkeypatch.setattr(desktop, "_update_in_progress", lambda: next(in_progress))
-    monkeypatch.setattr(desktop, "_release_single_instance", released.append)
+    monkeypatch.setattr(desktop, "_update_in_progress", progress)
+    monkeypatch.setattr(desktop, "_release_single_instance", rec["released"].append)
+    monkeypatch.setattr(desktop, "_raise_installer_window",
+                        lambda: rec.__setitem__("raised", rec["raised"] + 1))
     monkeypatch.setattr(desktop, "_show_startup_error", lambda *a: pytest.fail("상자를 띄웠다"))
-    monkeypatch.setattr(desktop.time, "sleep", lambda s: None)
-    return released
+    fake = FakeClock()
+    for name in ("_wait_until", "wait_for_first_instance"):
+        monkeypatch.setattr(desktop, name, functools.partial(getattr(desktop, name), clock=fake.clock, sleep=fake.sleep))
+    rec["fake"] = fake
+    return rec
 
 
-def test_claim_waits_for_running_update_before_taking_app_mutex(monkeypatch):
-    # 진행 중 → 진행 중 → 끝남, 그 뒤 잡고, 잡은 직후 재확인도 끝남
-    released = _stub_windows(monkeypatch, claims=["APP"], in_progress=iter([True, True, False, False]))
+def test_claim_ends_at_once_without_trying_mutex_when_update_in_progress(monkeypatch):
+    # (가) 잡기 전에 진행 중 — 한 번도 잡지 않고, 기다리지 않고, 설치기 창을 한 번 올리고 끝난다
+    rec = _stub_windows(monkeypatch, claims=[], in_progress=lambda: True)
+    assert desktop._claim_single_instance() == (False, None)
+    assert rec["claims"] == 0 and rec["raised"] == 1 and rec["fake"].sleeps == []
+
+
+def test_claim_ends_in_second_run_loop_when_update_starts_meanwhile(monkeypatch):
+    # (나) 둘째 실행이 40초 고리를 돌다 진행 중이 되면 그 반복 첫머리(창 찾기 전)에서 끝난다.
+    # 판정 순서: (가) 거짓 → 고리 1회차 첫머리 거짓 → 1회차 잡기 전 거짓 → 2회차 첫머리 참
+    rec = _stub_windows(monkeypatch, claims=[None, None], in_progress=[False, False, False, True])
+    assert desktop._claim_single_instance() == (False, None)
+    assert rec["claims"] == 2 and rec["raised"] == 1
+    assert rec["fake"].sleeps == [desktop.SECOND_INSTANCE_POLL_SECONDS]  # 40초를 다 기다리지 않았다
+
+
+def test_claim_releases_and_ends_when_update_appears_right_after_claim(monkeypatch):
+    # (다) 잡은 직후 진행 중 — 놓고 끝난다. 다시 잡지 않는다
+    rec = _stub_windows(monkeypatch, claims=["APP"], in_progress=[False, True])
+    assert desktop._claim_single_instance() == (False, None)
+    assert rec["released"] == ["APP"] and rec["claims"] == 1 and rec["raised"] == 1
+
+
+def test_claim_takes_mutex_normally_when_no_update(monkeypatch):
+    rec = _stub_windows(monkeypatch, claims=["APP"], in_progress=lambda: False)
     assert desktop._claim_single_instance() == (True, "APP")
-    assert released == []
+    assert rec["raised"] == 0 and rec["released"] == []
 
 
-def test_claim_releases_and_retries_when_update_started_right_after_claim(monkeypatch):
-    # 잡기 전엔 없었는데 잡은 직후 보니 진행 중 — 놓고 기다렸다가 다시 잡는다
-    progress = iter([False, True, True, False, False])
-    released = _stub_windows(monkeypatch, claims=["APP1", "APP2"], in_progress=progress)
-    assert desktop._claim_single_instance() == (True, "APP2")
-    assert released == ["APP1"]
+def test_from_setup_run_waits_until_update_ends_then_claims(monkeypatch):
+    # 표지 실행은 진행 중이어도 끝나지 않는다 — 풀릴 때까지 0.5초마다 보고 잡는다
+    rec = _stub_windows(monkeypatch, claims=["APP"], in_progress=[True, True, False])
+    assert desktop._claim_single_instance(after_update=True) == (True, "APP")
+    assert rec["fake"].sleeps == [0.5, 0.5] and rec["raised"] == 0
+
+
+def test_from_setup_run_goes_to_normal_claim_after_30_seconds(monkeypatch):
+    # 30초가 지나도 안 풀리면 평소 판정으로 간다 — (가)·(다)의 끝내기 없이 잡는다
+    rec = _stub_windows(monkeypatch, claims=["APP"], in_progress=lambda: True)
+    assert desktop._claim_single_instance(after_update=True) == (True, "APP")
+    assert desktop.FROM_SETUP_WAIT_SECONDS <= rec["fake"].now < desktop.FROM_SETUP_WAIT_SECONDS + 1
+    assert rec["released"] == [] and rec["raised"] == 0
+
+
+def test_mac_ignores_update_in_progress_and_does_not_raise_installer(monkeypatch):
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    monkeypatch.setattr(desktop, "_posix_try_claim_lock", lambda: "LOCK")
+    monkeypatch.setattr(desktop, "_update_in_progress", lambda: pytest.fail("맥에서 진행 중 판정"))
+    monkeypatch.setattr(desktop, "_raise_installer_window", lambda: pytest.fail("맥에서 창 올리기"))
+    assert desktop._claim_single_instance(after_update=True) == (True, "LOCK")
+
+
+def test_claim_still_ends_quietly_when_installer_window_lookup_fails(monkeypatch):
+    # 창 올리기를 바꿔 끼우지 않은 채, 창 찾기만 실패해도 (가) 갈래가 기다리지 않고 끝난다
+    rec = _stub_windows(monkeypatch, claims=[], in_progress=lambda: True)
+
+    def broken():
+        raise OSError("user32")
+
+    monkeypatch.setattr(desktop, "_raise_installer_window", TRUE_RAISE)
+    monkeypatch.setattr(desktop, "_win_find_installer_window", broken)
+    assert desktop._claim_single_instance() == (False, None)
+    assert rec["claims"] == 0 and rec["fake"].sleeps == []
+
+
+def test_raise_installer_window_brings_found_window_forward_once(monkeypatch):
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+    brought: list[int] = []
+    monkeypatch.setattr(desktop, "_win_find_installer_window", lambda: 77)
+    monkeypatch.setattr(desktop, "_win_bring_forward", brought.append)
+    desktop._raise_installer_window()
+    assert brought == [77]
+
+
+@pytest.mark.parametrize("finder", [lambda: None, "raise"])
+def test_raise_installer_window_is_quiet_when_no_window_or_failure(monkeypatch, finder):
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+
+    def broken():
+        raise OSError("user32")
+
+    monkeypatch.setattr(desktop, "_win_find_installer_window", broken if finder == "raise" else finder)
+    monkeypatch.setattr(desktop, "_win_bring_forward", lambda h: pytest.fail("창이 없는데 올렸다"))
+    desktop._raise_installer_window()  # 예외 없이 곧바로 돌아온다
+
+
+def test_raise_installer_window_does_nothing_on_mac(monkeypatch):
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    monkeypatch.setattr(desktop, "_win_find_installer_window", lambda: pytest.fail("맥에서 창 찾기"))
+    desktop._raise_installer_window()
 
 
 # ── 설치기에 넘기기 ──────────────────────────────────────────────────────────
@@ -176,6 +250,31 @@ def test_apply_when_handoff_mutex_already_exists_does_not_count_failure(apply_en
     assert apply_env["failures"] == [] and cancelled == [True]
 
 
+def test_apply_skips_settle_and_apply_while_update_in_progress(apply_env, monkeypatch):
+    # 옛 설치기가 살아 있으면 성공·적용 판정을 부르지 않고 넘김 뮤텍스도 만들지 않는다(3-6 다섯째 항)
+    monkeypatch.setattr(desktop, "_update_in_progress", lambda: True)
+    monkeypatch.setattr(desktop, "_win_create_mutex", lambda name: pytest.fail("뮤텍스를 만들었다"))
+    assert desktop._apply_pending_update("APP") == ("continue", "APP")
+    assert apply_env["calls"] == [] and apply_env["failures"] == []
+
+
+def test_apply_waits_up_to_35_seconds_for_installer_mutex(apply_env, monkeypatch):
+    seen: list[float] = []
+
+    def fake_wait(condition, timeout, poll, **kw):
+        seen.append(timeout)
+        return True
+
+    monkeypatch.setattr(desktop, "_wait_until", fake_wait)
+    assert desktop._apply_pending_update("APP") == ("handed_off", None)
+    assert seen == [desktop.INSTALLER_APPEAR_TIMEOUT_SECONDS]
+
+
+def test_installer_mutex_wait_outlasts_installer_app_mutex_wait():
+    # 설치기의 앱 뮤텍스 대기 30초 + 시작 지연 여유 5초(ADR-006 3-1의 7단계·3-7)
+    assert desktop.INSTALLER_APPEAR_TIMEOUT_SECONDS == 35.0
+
+
 def test_update_in_progress_check_failure_counts_as_not_in_progress(monkeypatch):
     def broken(name):
         raise OSError("ctypes")
@@ -204,7 +303,9 @@ def main_env(monkeypatch):
     from yakdong_rx import app, logsetup
 
     rec: dict = {"checked_after_failure": 0}
-    monkeypatch.setattr(desktop, "_claim_single_instance", lambda: (True, "APP"))
+    monkeypatch.setattr(desktop, "_claim_single_instance",
+                        lambda after_update=False: rec.setdefault("after_update", []).append(after_update)
+                        or (True, "APP"))
     monkeypatch.setattr(logsetup, "configure", lambda log_dir: None)
     monkeypatch.setattr(desktop, "_show_startup_error", lambda *a: rec.setdefault("shown", []).append(a))
     monkeypatch.setattr(desktop, "_check_update_after_failure",
@@ -267,3 +368,29 @@ def test_only_opener_imports_subprocess():
         if path.name != "opener.py" and "import subprocess" in path.read_text(encoding="utf-8")
     ]
     assert offenders == []
+
+
+@pytest.mark.parametrize(("platform", "argv", "expected"), [
+    ("win32", ["yakdong-rx.exe", "--from-setup"], True),
+    ("win32", ["yakdong-rx.exe"], False),
+    ("win32", ["yakdong-rx.exe", "--from-setupx"], False),
+    ("win32", ["yakdong-rx.exe", "-from-setup"], False),
+    ("darwin", ["yakdong-rx", "--from-setup"], False),
+])
+def test_main_reads_from_setup_marker_only_on_windows(main_env, monkeypatch, platform, argv, expected):
+    monkeypatch.setattr(desktop.sys, "platform", platform)
+    monkeypatch.setattr(desktop.sys, "argv", argv)
+    monkeypatch.setattr(desktop, "_apply_pending_update", lambda handle: ("handed_off", None))
+    assert desktop.main() == 0
+    assert main_env["after_update"] == [expected]
+
+
+def test_installer_script_uses_same_unchanging_names_as_app():
+    # 설치기와 앱이 같은 글자를 봐야 서로 막는다 — 표지·뮤텍스 이름은 판이 바뀌어도 바꾸지 않는다(ADR-006 3-6)
+    iss = (Path(__file__).resolve().parents[1] / "packaging" / "yakdong-rx.iss").read_text(encoding="utf-8-sig")
+    assert f"AppMutex={desktop.MUTEX_NAME}" in iss
+    assert f"SetupMutex={desktop.SETUP_MUTEX_NAME}" in iss
+    assert f"FromSetupArg = '{desktop.FROM_SETUP_ARG}';" in iss
+    assert f'Parameters: "{desktop.FROM_SETUP_ARG}"' in iss
+    assert "Exec(Exe, FromSetupArg," in iss
+    assert f"AppName={desktop.INSTALLER_WINDOW_TITLE_PART}" in iss  # 설치기 창 찾기의 제목 조건

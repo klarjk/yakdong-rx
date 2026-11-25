@@ -58,11 +58,15 @@ MUTEX_NAME = "yakdong-rx-single-instance"
 HANDOFF_MUTEX_NAME = "yakdong-rx-update-handoff"
 SETUP_MUTEX_NAME = "yakdong-rx-setup-running"
 
-#: 업데이트 진행 중이면 앱 뮤텍스를 잡지 않고 기다린다. 둘째 실행의 40초와 따로 센다(ADR-006 3-6).
-UPDATE_BUSY_WAIT_SECONDS = 120.0
+#: 설치기가 끝에 띄운 실행의 표지(ADR-006 3-6·12-3). ``.iss``가 같은 글자를 붙인다 — **판이 바뀌어도 바꾸지 않는다.**
+FROM_SETUP_ARG = "--from-setup"
+#: 표지 실행이 업데이트 진행 중 판정이 풀리기를 기다리는 상한과 간격(ADR-006 3-6 셋째 항).
+#: 사람이 누른 실행은 진행 중이면 기다리지 않고 곧바로 끝난다.
+FROM_SETUP_WAIT_SECONDS = 30.0
 UPDATE_BUSY_POLL_SECONDS = 0.5
-#: 설치기를 띄운 뒤 설치기 뮤텍스가 나타나기를 기다리는 상한(ADR-006 3-1의 7단계).
-INSTALLER_APPEAR_TIMEOUT_SECONDS = 15.0
+#: 설치기를 띄운 뒤 설치기 뮤텍스가 나타나기를 기다리는 상한(ADR-006 3-1의 7단계) — 설치기의 앱 뮤텍스 대기
+#: 30초(12-2)에 시작 지연 여유 5초를 더했다. 설치기 대기보다 먼저 끝나면 안 된다(3-7).
+INSTALLER_APPEAR_TIMEOUT_SECONDS = 35.0
 INSTALLER_APPEAR_POLL_SECONDS = 0.2
 
 #: 둘째 실행이 첫 창·뮤텍스를 기다리는 상한(종료 순서의 서버 합류 상한 30초 + 여유)과 간격.
@@ -235,42 +239,68 @@ def _update_in_progress() -> bool:
         return False
 
 
-class UpdateBusyWait:
-    """업데이트 진행 중 대기(ADR-006 3-6). 한 기동에서 모두 합쳐 ``timeout``까지만 기다린다.
+class _UpdateBusy(Exception):
+    """단일 실행 판정 도중 업데이트 진행 중을 보았다 — 곧바로 끝낸다(ADR-006 3-6)."""
 
-    ``paused``는 기다린 시간의 합이다 — 둘째 실행의 40초 고리가 이 시간을 빼고 센다.
-    ``expired``가 참이 되면 더 기다리지 않고 평소대로 판정한다.
+
+#: 설치기 창을 찾는 조건(ADR-006 3-6 넷째 항). 제목 조건은 ``.iss``의 ``AppName``이다 — 다른 판매자의 Inno 설치기를 거른다.
+INSTALLER_WINDOW_CLASS = "TWizardForm"
+INSTALLER_WINDOW_TITLE_PART = "약동 처방전"
+
+
+def _win_find_installer_window() -> int | None:
+    """보이는 설치기 창(진행 창·손 설치 마법사)의 핸들. 없으면 ``None``."""
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    found: list[int] = []
+    enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows.argtypes = [enum_proc, wintypes.LPARAM]
+    user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+
+    def each(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        cls = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(hwnd, cls, 64)
+        if cls.value != INSTALLER_WINDOW_CLASS:
+            return True
+        title = ctypes.create_unicode_buffer(256)
+        user32.GetWindowTextW(hwnd, title, 256)
+        if INSTALLER_WINDOW_TITLE_PART in title.value:
+            found.append(hwnd)
+            return False
+        return True
+
+    user32.EnumWindows(enum_proc(each), 0)
+    return found[0] if found else None
+
+
+def _win_bring_forward(hwnd: int) -> None:
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.ShowWindow(hwnd, _SW_RESTORE)
+    user32.SetForegroundWindow(hwnd)
+
+
+def _raise_installer_window() -> None:
+    """진행 중으로 끝나는 실행이 설치기 창을 한 번 앞으로 올린다(ADR-006 3-6 넷째 항).
+
+    기다리거나 다시 찾지 않는다. 창이 없거나 올리기가 거절되면 조용히 넘긴다 — 로그 설정 앞이라 남길 자리도 없다.
     """
-
-    def __init__(
-        self,
-        in_progress: Callable[[], bool],
-        *,
-        timeout: float = UPDATE_BUSY_WAIT_SECONDS,
-        poll: float = UPDATE_BUSY_POLL_SECONDS,
-        clock: Callable[[], float] = time.monotonic,
-        sleep: Callable[[float], None] = time.sleep,
-    ) -> None:
-        self._in_progress = in_progress
-        self._remaining = timeout
-        self._poll = poll
-        self._clock = clock
-        self._sleep = sleep
-        self.paused = 0.0
-        self.expired = False
-
-    def wait(self) -> None:
-        if self.expired:
-            return
-        start = self._clock()
-        while self._in_progress():
-            if self._clock() - start >= self._remaining:
-                self.expired = True
-                break
-            self._sleep(self._poll)
-        spent = self._clock() - start
-        self.paused += spent
-        self._remaining -= spent
+    if sys.platform != "win32":
+        return
+    try:
+        hwnd = _win_find_installer_window()
+        if hwnd:
+            _win_bring_forward(hwnd)
+    except Exception:  # noqa: BLE001 — 창 올리기 실패가 끝내기를 막지 않는다
+        pass
 
 
 def _release_single_instance(handle: object) -> None:
@@ -389,11 +419,16 @@ def _mark_window_closed(handle: object | None) -> None:
     handle.flush()  # type: ignore[union-attr]
 
 
-def _claim_single_instance() -> tuple[bool, object | None]:
+def _claim_single_instance(after_update: bool = False) -> tuple[bool, object | None]:
     """1단계. ``(이어서 기동할지, 뮤텍스 핸들 또는 잠금 파일 핸들)``.
 
     윈도우는 이름 붙은 뮤텍스, 맥은 자료 폴더의 잠금 파일이다. 둘째 실행의 갈래는 같다
     (``wait_for_first_instance``).
+
+    윈도우는 업데이트 진행 중(ADR-006 3-6)이면 기다리지 않고 끝낸다 — 기다리는 실행이 설치 폴더의 실행 파일을
+    쥐어 설치를 실패시킨다. 판정 자리는 (가) 잡기 전, (나) 40초 고리의 매 반복 첫머리, (다) 잡은 직후(잡았으면
+    놓는다) 셋이고, 끝날 때 설치기 창을 한 번 올린다. ``after_update``(설치기가 띄운 ``--from-setup`` 실행)는
+    진행 중이 풀리기를 30초까지 기다린 뒤 끝내기 없이 평소 판정으로 간다. 맥은 이 판정을 보지 않는다.
     """
     if sys.platform == "win32":
         try_claim, focus_first = _win_try_claim_mutex, _win_focus_first_window
@@ -401,21 +436,32 @@ def _claim_single_instance() -> tuple[bool, object | None]:
     else:
         try_claim, focus_first = _posix_try_claim_lock, _posix_focus_first_window
         timeout_message = "앱이 이미 실행 중입니다."
-    busy = UpdateBusyWait(_update_in_progress)
+    guard = sys.platform == "win32" and not after_update
+    if sys.platform == "win32" and after_update:
+        _wait_until(lambda: not _update_in_progress(), FROM_SETUP_WAIT_SECONDS, UPDATE_BUSY_POLL_SECONDS)
 
     def claim() -> object | None:
-        # 업데이트 진행 중이면 잡기 전에 기다리고, 잡은 직후에도 한 번 더 본다 — 확인과 잡기 사이 틈 대비.
-        while True:
-            busy.wait()
-            handle = try_claim()
-            if handle is None or busy.expired or not _update_in_progress():
-                return handle
+        if guard and _update_in_progress():  # (가)
+            raise _UpdateBusy
+        handle = try_claim()
+        if handle is not None and guard and _update_in_progress():  # (다) 확인과 잡기 사이 틈
             _release_single_instance(handle)
+            raise _UpdateBusy
+        return handle
 
-    handle = claim()
-    if handle is not None:
-        return True, handle
-    outcome, handle = wait_for_first_instance(claim, focus_first, clock=lambda: time.monotonic() - busy.paused)
+    def focus() -> bool:
+        if guard and _update_in_progress():  # (나) 첫 창 찾기·다시 잡기 전
+            raise _UpdateBusy
+        return focus_first()
+
+    try:
+        handle = claim()
+        if handle is not None:
+            return True, handle
+        outcome, handle = wait_for_first_instance(claim, focus)
+    except _UpdateBusy:
+        _raise_installer_window()
+        return False, None
     if outcome == "claimed":
         return True, handle
     if outcome == "timeout":
@@ -452,6 +498,10 @@ def _apply_pending_update(instance_handle: object) -> tuple[str, object | None]:
     """
     from yakdong_rx import opener, update
 
+    if _update_in_progress():
+        # 옛 설치기가 아직 살아 있다 — 성공·적용 판정을 모두 다음 기동에 미룬다(ADR-006 3-6 다섯째 항).
+        logger.info("업데이트 진행 중 — 이번 기동은 적용 판정을 건너뜀 (step=apply)")
+        return "continue", instance_handle
     try:
         update.settle_previous()
         plan = update.pending_apply()
@@ -1016,7 +1066,9 @@ def main(extensions: Sequence[object] = ()) -> int:
     윈도우 설치본은 인자 없이 부른다 — 공개 설치본에는 확장을 찾는 자리가 아예 없다.
     """
     try:
-        proceed, instance_handle = _claim_single_instance()  # 핸들은 프로세스가 끝날 때까지 쥔다
+        # 설치기가 끝에 띄운 실행만 표지를 단다(ADR-006 3-6). 맥은 명령행을 보지 않는다.
+        from_setup = sys.platform == "win32" and FROM_SETUP_ARG in sys.argv[1:]
+        proceed, instance_handle = _claim_single_instance(after_update=from_setup)  # 핸들은 프로세스가 끝날 때까지 쥔다
     except Exception as exc:
         # 둘째 실행의 정상 종료와 달리 뮤텍스 API·잠금 파일 자체의 실패다 — 조용히 끝내지 않는다.
         # 맥 분기는 여기서 자료 폴더를 정하므로(``config``) 그 예외도 이 자리에서 보인다.
