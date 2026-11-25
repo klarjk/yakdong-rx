@@ -13,7 +13,9 @@ GitHub 윈도우 빌드 기계에서만 돈다(설치본을 깔고 앱·설치�
 from __future__ import annotations
 
 import argparse
+import base64
 import ctypes
+import hashlib
 import json
 import os
 import re
@@ -39,6 +41,10 @@ SETUP_MUTEX = "yakdong-rx-setup-running"
 HANDOFF_MUTEX = "yakdong-rx-update-handoff"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{978E2E98-F4C4-4ADE-9529-726EE0AB9534}_is1"
 INFO_NAME = "yakdong-rx-update.json"
+SIG_NAME = INFO_NAME + ".sig"
+#: 시험 채널 공개 열쇠 `t1`(src/yakdong_rx/update.py TRUSTED_KEYS["test"]와 같아야 한다 — 시험이 견준다).
+#: 러너의 `python -I`에는 cryptography가 없어 아래 순수 파이썬 검증(RFC 8032)으로 대 본다.
+TEST_KEY_T1 = "5LAnRnjKmR8INTOxEN2x+i7u2XgxuvJEUsr3gtTpHQY="
 SILENT_INSTALL = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"]
 DETACHED = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP — 앱 opener와 같다
 SPACED_APP_DIR = Path(r"C:\yrx journey\app dir")
@@ -401,24 +407,133 @@ def gh(*args: str) -> str:
     return done.stdout
 
 
-def served_version(repo: str) -> str | None:
-    """고정 주소(결정 8-1)가 지금 내주는 판 정보의 판."""
-    url = f"https://github.com/{repo}/releases/latest/download/{INFO_NAME}"
-    try:
-        with urllib.request.urlopen(urllib.request.Request(url, headers={"Cache-Control": "no-cache"}), timeout=30) as r:
-            return json.loads(r.read(16 * 1024)).get("version")
-    except Exception:  # noqa: BLE001 — 재는 쪽이다. 못 읽으면 없음으로 본다
+# ── Ed25519 검증(RFC 8032 6절 참조 구현, 검증만) ───────────────────────────────────
+
+_ED_P = 2**255 - 19
+_ED_Q = 2**252 + 27742317777372353535851937790883648493
+_ED_D = -121665 * pow(121666, _ED_P - 2, _ED_P) % _ED_P
+_ED_SQRT_M1 = pow(2, (_ED_P - 1) // 4, _ED_P)
+
+
+def _ed_add(a: tuple, b: tuple) -> tuple:
+    p = _ED_P
+    x = (a[1] - a[0]) * (b[1] - b[0]) % p
+    y = (a[1] + a[0]) * (b[1] + b[0]) % p
+    c = 2 * a[3] * b[3] * _ED_D % p
+    d = 2 * a[2] * b[2] % p
+    e, f, g, h = y - x, d - c, d + c, y + x
+    return e * f, g * h, f * g, e * h
+
+
+def _ed_mul(s: int, point: tuple) -> tuple:
+    acc = (0, 1, 1, 0)
+    while s > 0:
+        if s & 1:
+            acc = _ed_add(acc, point)
+        point = _ed_add(point, point)
+        s >>= 1
+    return acc
+
+
+def _ed_equal(a: tuple, b: tuple) -> bool:
+    p = _ED_P
+    return (a[0] * b[2] - b[0] * a[2]) % p == 0 and (a[1] * b[2] - b[1] * a[2]) % p == 0
+
+
+def _ed_recover_x(y: int, sign: int) -> int | None:
+    p = _ED_P
+    if y >= p:
         return None
+    x2 = (y * y - 1) * pow(_ED_D * y * y + 1, p - 2, p) % p
+    if x2 == 0:
+        return None if sign else 0
+    x = pow(x2, (p + 3) // 8, p)
+    if (x * x - x2) % p != 0:
+        x = x * _ED_SQRT_M1 % p
+    if (x * x - x2) % p != 0:
+        return None
+    if (x & 1) != sign:
+        x = p - x
+    return x
+
+
+def _ed_decompress(raw: bytes) -> tuple | None:
+    if len(raw) != 32:
+        return None
+    y = int.from_bytes(raw, "little")
+    sign = y >> 255
+    y &= (1 << 255) - 1
+    x = _ed_recover_x(y, sign)
+    return None if x is None else (x, y, 1, x * y % _ED_P)
+
+
+def ed25519_ok(public: bytes, message: bytes, signature: bytes) -> bool:
+    if len(public) != 32 or len(signature) != 64:
+        return False
+    a = _ed_decompress(public)
+    r = _ed_decompress(signature[:32])
+    s = int.from_bytes(signature[32:], "little")
+    if a is None or r is None or s >= _ED_Q:
+        return False
+    gy = 4 * pow(5, _ED_P - 2, _ED_P) % _ED_P
+    gx = _ed_recover_x(gy, 0)
+    base = (gx, gy, 1, gx * gy % _ED_P)
+    h = int.from_bytes(hashlib.sha512(signature[:32] + public + message).digest(), "little") % _ED_Q
+    return _ed_equal(_ed_mul(s, base), _ed_add(r, _ed_mul(h, a)))
+
+
+def pair_ok(info: bytes, sig: bytes) -> bool:
+    """판 정보와 서명이 `t1`으로 맞는 한 쌍인가(앱의 _verify_signature와 같은 읽기)."""
+    try:
+        signature = base64.b64decode(sig.strip(), validate=True)
+    except ValueError:
+        return False
+    return ed25519_ok(base64.b64decode(TEST_KEY_T1), info, signature)
+
+
+def _claimed(info: bytes) -> str | None:
+    try:
+        version = json.loads(info).get("version")
+    except (ValueError, AttributeError):
+        return None
+    return version if isinstance(version, str) else None
+
+
+def fetch_latest(repo: str) -> tuple[bytes | None, bytes | None]:
+    """고정 주소(결정 8-1)가 지금 내주는 판 정보와 서명 바이트. 못 읽은 쪽은 없음."""
+    got = []
+    for name, limit in ((INFO_NAME, 16 * 1024), (SIG_NAME, 256)):
+        url = f"https://github.com/{repo}/releases/latest/download/{name}"
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"Cache-Control": "no-cache"}),
+                                        timeout=30) as r:
+                got.append(r.read(limit))
+        except Exception:  # noqa: BLE001 — 재는 쪽이다. 못 읽으면 없음으로 본다
+            got.append(None)
+    return got[0], got[1]
+
+
+def snapshot_latest(repo: str, label: str) -> dict:
+    """지금 고정 주소가 내주는 판 정보·서명 바이트를 결과물에 남기고 쌍 검증 결과를 돌려준다."""
+    info, sig = fetch_latest(repo)
+    for data, suffix in ((info, INFO_NAME), (sig, SIG_NAME)):
+        if data is not None:
+            (OUT / f"{label}-{suffix}").write_bytes(data)
+    return {"label": label, "info_version": _claimed(info) if info is not None else None,
+            "info_bytes": None if info is None else len(info), "sig_bytes": None if sig is None else len(sig),
+            "pair_ok": info is not None and sig is not None and pair_ok(info, sig)}
 
 
 def make_latest(repo: str, version: str) -> dict:
+    """최신 표시를 바꾸고, 고정 주소의 판 정보가 그 판이고 서명과 한 쌍일 때까지 기다린다."""
     gh("release", "edit", f"v{version}", "--repo", repo, "--latest")
     t0 = time.monotonic()
     while time.monotonic() - t0 < 300:
-        if served_version(repo) == version:
+        info, sig = fetch_latest(repo)
+        if info is not None and sig is not None and _claimed(info) == version and pair_ok(info, sig):
             return {"latest": version, "seconds": round(time.monotonic() - t0, 1)}
         time.sleep(5)
-    raise RuntimeError(f"latest/download did not switch to {version} in 300 s")
+    raise RuntimeError(f"latest/download did not serve a signed {version} pair in 300 s")
 
 
 # ── 결과 ──────────────────────────────────────────────────────────────────────
@@ -511,12 +626,15 @@ def main() -> int:
         offset = len(app_log())
         launch()
         boot = wait_ready()
+        before = snapshot_latest(repo, f"{label}-before-check")  # 앱의 첫 확인은 창이 뜬 60초 뒤다
         lines = wait_check(offset, 300)
+        after = snapshot_latest(repo, f"{label}-after-check")
         t0 = time.monotonic()
         while read_state().get("pending") is None and time.monotonic() - t0 < 300:
             time.sleep(2)
         summary = state_summary()
-        return {"scenario": label, "boot": boot, "check": lines, "state": summary, "close": close_app(),
+        return {"scenario": label, "boot": boot, "check": lines, "served": [before, after], "state": summary,
+                "close": close_app(),
                 "pass": summary["pending"] == target_v and f"{SETUP_PREFIX}{target_v}.exe" in summary["update_files"]}
 
     # ② 받기 — 확인을 앞당기는 시험 전용 길 없이 last_check만 비우고 60초 뒤 확인을 기다린다

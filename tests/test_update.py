@@ -213,6 +213,7 @@ def env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, boot_settings, key, key
         dir = update_dir
         boot = staticmethod(boot_settings)
         urls = opened
+        files = served
 
         @staticmethod
         def publish(version="0.20.0", payload=b"installer-bytes", served_payload=None, **override):
@@ -260,6 +261,45 @@ def test_check_records_last_check_and_skips_within_20_hours(env):
     assert update.check_once(now=now + timedelta(hours=19)) == "skip"
     assert env.urls == []
     assert update.check_once(now=now + timedelta(hours=20)) != "skip"
+
+
+SIG_URL = f"https://github.com/{REPO}/releases/latest/download/yakdong-rx-update.json.sig"
+INFO_URL = f"https://github.com/{REPO}/releases/latest/download/yakdong-rx-update.json"
+
+
+def _check_line(caplog) -> str:
+    lines = [r.getMessage() for r in caplog.records if "step=check" in r.getMessage()]
+    assert len(lines) == 1
+    return lines[0]
+
+
+def test_sig_rejection_by_other_key_logs_key_mismatch_and_claimed_version(env, caplog):
+    info = env.publish()
+    env.files[SIG_URL] = _sign(Ed25519PrivateKey.generate(), json.dumps(info).encode())
+    caplog.set_level("INFO", logger="yakdong_rx.update")
+    assert update.check_once() == "sig"
+    line = _check_line(caplog)
+    assert "result=sig" in line and "target=0.20.0" in line and "reason=key_mismatch" in line
+
+
+def test_sig_rejection_of_malformed_signature_logs_sig_shape(env, caplog):
+    env.publish()
+    env.files[SIG_URL] = b"not base64!!"
+    caplog.set_level("INFO", logger="yakdong_rx.update")
+    assert update.check_once() == "sig"
+    line = _check_line(caplog)
+    assert "reason=sig_shape" in line and "target=0.20.0" in line
+
+
+@pytest.mark.parametrize("body", [b"not json", json.dumps({"version": "0.20.0; name"}).encode(),
+                                  json.dumps(["0.20.0"]).encode()])
+def test_sig_rejection_logs_no_target_when_claimed_version_is_not_a_version(env, caplog, body):
+    env.publish()
+    env.files[INFO_URL] = body
+    caplog.set_level("INFO", logger="yakdong_rx.update")
+    assert update.check_once() == "sig"
+    line = _check_line(caplog)
+    assert "target=-" in line and "reason=key_mismatch" in line
 
 
 def test_check_rejects_installer_with_wrong_hash(env):

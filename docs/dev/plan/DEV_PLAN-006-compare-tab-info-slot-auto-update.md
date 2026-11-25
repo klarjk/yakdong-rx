@@ -127,7 +127,7 @@ flowchart TD
 | 006-N11 | 구현 | 서브 | 006-N10 | — | packaging/yakdong-rx.iss · packaging/yakdong-rx.spec · .github/workflows/windows-build.yml · src/yakdong_rx/update.py(열쇠 표·채널 주소 표 값만) | 완료 | docs/dev/plan/nodes/006-N11.md · 시험 저장소 초안 v0.1.0·v0.3.0 |
 | 006-N13 | 실행 | 사용자 | 006-N11 | — | — | 완료 | docs/dev/plan/nodes/006-N13.md · 시험 저장소 v0.1.0·v0.3.0 공개 |
 | 006-N14 | 연구 | 서브 | 006-N13 | — | 러너 여정 파일(N11이 만든 것) | 완료(1차 실측 — ② 받기 서명 거절, ③ 이후 판정 불가) | docs/dev/plan/nodes/006-N14.md |
-| 006-N15 | 구현 | 서브 | 006-N14 | — | tools/update_journey/journey.py · src/yakdong_rx/update.py(sig 거절 로그의 종류 코드만) · tests | 진행(위임처: 메인) | — |
+| 006-N15 | 구현 | 서브 | 006-N14 | — | tools/update_journey/journey.py · src/yakdong_rx/update.py(sig 거절 로그의 종류 코드만) · tests | 완료 | docs/dev/plan/nodes/006-N15.md |
 | 006-N16 | 연구 | 서브 | 006-N15 | — | — | 대기 | — |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N16 | — | — | 대기 | — |
 
@@ -137,9 +137,7 @@ flowchart TD
 
 ## 대기 노드 실행 지시
 
-**006-N15** — nodes/006-N14.md 「계획 변경 제안」 1번을 구현한다: 여정의 latest 전환 단계가 판 정보와 서명을 둘 다 받아 `t1` 열쇠로 같은 판의 쌍인지 검증한 뒤에만 다음 장면으로 가고, 앱의 확인 직전에 받은 판 정보·서명 바이트를 결과물에 남긴다. 앱의 `sig` 거절 로그에 종류 코드(서명 모양 불량·열쇠 불일치·받은 판 정보의 판 번호)만 더한다 — 환자·기계 식별 값을 싣지 않는다. ADR-006 본문은 바꾸지 않는다. CI 실행은 이 노드에서 하지 않는다(006-N16 몫).
-
-**006-N16** — 006-N14와 같은 절차를 006-N15를 담은 main 최신 커밋에서 새로 돈다: windows-build 손 실행(`update_channel=test`·`version=0.2.0`·`publish=false`) 성공 뒤 update-journey를 그 실행 번호(`build_run`)로 손 실행하고 `results.json`을 읽는다. 결과는 nodes/006-N16.md에 쓴다 — ADR-006 12-7 ①~⑨ 판정, 「확정하지 않은 것」 1·2·9, nodes/006-N11.md 「판단 기록」 첫째(09b). ②가 다시 `sig`로 거절되면 남은 바이트와 종류 코드로 가설(nodes/006-N14.md)을 가린다. 판정이 거짓인 장면은 원인을 가린 뒤 고칠 노드를 제안한다. 시험 저장소 릴리스 공개·삭제·시크릿 변경은 하지 않는다.
+**006-N16** — 006-N14와 같은 절차를 006-N15를 담은 main 최신 커밋에서 새로 돈다(그 커밋이 origin/main에 있어야 한다 — nodes/006-N15.md): windows-build 손 실행(`update_channel=test`·`version=0.2.0`·`publish=false`) 성공 뒤 update-journey를 그 실행 번호(`build_run`)로 손 실행하고 `results.json`을 읽는다. 결과는 nodes/006-N16.md에 쓴다 — ADR-006 12-7 ①~⑨ 판정, 「확정하지 않은 것」 1·2·9, nodes/006-N11.md 「판단 기록」 첫째(09b). ②가 다시 `sig`로 거절되면 남은 바이트와 종류 코드로 가설(nodes/006-N14.md)을 가린다. 판정이 거짓인 장면은 원인을 가린 뒤 고칠 노드를 제안한다. 시험 저장소 릴리스 공개·삭제·시크릿 변경은 하지 않는다.
 
 **006-N12** — 원장님 확인: 비교 탭으로 실제 처방을 한 번 정해 본다 · 대기실 목록↔정보판 전환 · 원내 윈도우 PC에서 옛 판이 다음 기동에 새 판으로 바뀐다(공개 전이면 ADR-006의 시험용 게시 자리로) · 그 PC의 Smart App Control 상태를 확인하고, 켜져 있으면 갱신 때 막힘·경고가 뜨는지 본다(006-N6 제안, 러너로는 재현 못 함) · 일반 사용자 계정·백신 실시간 감시가 켜진 PC에서 갱신에 걸리는 시간과 창이 뜨는지 본다(006-N7 제안 — 러너는 관리자 권한·감시 꺼짐이었다).
 

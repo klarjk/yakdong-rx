@@ -87,11 +87,14 @@ _INSTALL_LOG_NAME = "install.log"
 class UpdateError(Exception):
     """업데이트 한 단계가 실패했다. `code`는 로그의 결과 코드다(결정 11-2). 메시지에 값을 싣지 않는다."""
 
-    def __init__(self, code: str, *, status: int | None = None, reason: str | None = None) -> None:
+    def __init__(self, code: str, *, status: int | None = None, reason: str | None = None,
+                 claimed: str | None = None) -> None:
         super().__init__(code)
         self.code = code
         self.status = status
         self.reason = reason
+        #: 서명 거절 때 받은 판 정보가 적은 판 번호(검증 전 값, `X.Y.Z` 모양일 때만).
+        self.claimed = claimed
 
 
 @dataclass(frozen=True)
@@ -152,13 +155,13 @@ def _verify_signature(info_bytes: bytes, sig_text: bytes, keys: Mapping[str, str
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
     if len(sig_text) > MAX_SIG_BYTES:
-        raise UpdateError("sig")
+        raise UpdateError("sig", reason="sig_shape")
     try:
         signature = base64.b64decode(sig_text.strip(), validate=True)
     except (binascii.Error, ValueError) as exc:
-        raise UpdateError("sig") from exc
+        raise UpdateError("sig", reason="sig_shape") from exc
     if len(signature) != 64:
-        raise UpdateError("sig")
+        raise UpdateError("sig", reason="sig_shape")
     for key_id, public in keys.items():
         try:
             Ed25519PublicKey.from_public_bytes(base64.b64decode(public, validate=True)).verify(
@@ -167,7 +170,16 @@ def _verify_signature(info_bytes: bytes, sig_text: bytes, keys: Mapping[str, str
         except InvalidSignature:
             continue
         return key_id
-    raise UpdateError("sig")
+    raise UpdateError("sig", reason="key_mismatch")
+
+
+def _claimed_version(info_bytes: bytes) -> str | None:
+    """서명 거절 로그용 — 검증하지 않은 판 정보가 적은 판 번호. `X.Y.Z` 모양이 아니면 없음."""
+    try:
+        version = json.loads(info_bytes.decode("utf-8")).get("version")
+    except (UnicodeDecodeError, ValueError, AttributeError):
+        return None
+    return version if isinstance(version, str) and _VERSION_RE.fullmatch(version) else None
 
 
 def verify_info(info_bytes: bytes, sig_text: bytes, *, channel: str, keys: Mapping[str, str]) -> dict:
@@ -177,7 +189,11 @@ def verify_info(info_bytes: bytes, sig_text: bytes, *, channel: str, keys: Mappi
     """
     if len(info_bytes) > MAX_INFO_BYTES:
         raise UpdateError("shape")
-    signed_by = _verify_signature(info_bytes, sig_text, keys)
+    try:
+        signed_by = _verify_signature(info_bytes, sig_text, keys)
+    except UpdateError as exc:
+        exc.claimed = _claimed_version(info_bytes)
+        raise
     try:
         info = json.loads(info_bytes.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
@@ -467,7 +483,7 @@ def check_once(*, force: bool = False, now: datetime | None = None) -> str:
             result = _check(state, channel, repo)
             target = state.get("pending", {}).get("version") if result == "ok" else None
     except UpdateError as exc:
-        _log_result(exc.code, target, status=exc.status, reason=exc.reason)
+        _log_result(exc.code, exc.claimed or target, status=exc.status, reason=exc.reason)
         return exc.code
     except config.BootSettingsError:
         return "off"  # 확인 도중 부트 설정이 깨졌다 — 끄기 여부를 모르면 열지 않는다
