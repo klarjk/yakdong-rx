@@ -46,6 +46,13 @@ class BootOut(BaseModel):
     backup_dir: str
     backup_dir_is_default: bool
     backup_keep: str
+    #: 자동 업데이트 켬/끔. ``update_supported``가 거짓(맥·개발 실행)이면 화면이 칸을 감춘다(ADR-006 14-3).
+    auto_update: bool
+    #: 손으로 고친 값이 참·거짓이 아니어서 끔으로 보고 있다(ADR-006 7-1).
+    auto_update_invalid: bool
+    update_supported: bool
+    #: 같은 판을 두 번 설치하지 못해 멈췄다 — 설정 화면에 한 줄 알린다(ADR-006 5-4).
+    update_failed: bool
 
 
 class SettingsOut(BaseModel):
@@ -97,6 +104,7 @@ class SettingsIn(BaseModel):
     kinds: list[KindIn] = Field(max_length=5)
     backup_dir: Text | None
     backup_keep: Text
+    auto_update: bool
 
 
 class FieldErrorOut(BaseModel):
@@ -175,6 +183,10 @@ def _settings_out() -> SettingsOut:
             backup_dir=str(boot.backup_dir),
             backup_dir_is_default=boot.backup_dir_is_default,
             backup_keep=numfmt.format_exact(boot.backup_keep),
+            auto_update=boot.auto_update,
+            auto_update_invalid=boot.auto_update_invalid,
+            update_supported=boot.update_supported,
+            update_failed=boot.update_failed,
         ),
     )
 
@@ -223,6 +235,7 @@ def save_settings(body: SettingsIn) -> SettingsOut:
                 boot={
                     settings.BOOT_BACKUP_DIR: body.backup_dir,
                     settings.BOOT_BACKUP_KEEP: body.backup_keep,
+                    settings.BOOT_AUTO_UPDATE: _flag(body.auto_update),
                 },
             )
         except settings.SettingsRejected as exc:

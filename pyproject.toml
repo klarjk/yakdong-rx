@@ -27,6 +27,8 @@ dependencies = [
     # 서식 xlsx 읽기(셀 값·표시형식). 쓰기에는 쓰지 않는다 — 도형이 사라진다.
     "openpyxl>=3.1.5,<3.2.0",
     "pandas>=3.0.5,<3.1.0",
+    # 자동 업데이트 판 정보의 Ed25519 서명 검증(ADR-006 6-5). `update.py` 함수 안에서만 읽는다.
+    "cryptography>=46.0.0,<47.0.0",
 ]
 
 [project.optional-dependencies]

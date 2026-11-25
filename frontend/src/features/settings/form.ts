@@ -34,6 +34,7 @@ export function toForm(out: SettingsOut): SettingsForm {
     kinds: out.kinds.map((kind) => ({ ...kind })),
     backup_dir: out.boot.backup_dir_is_default ? null : out.boot.backup_dir,
     backup_keep: out.boot.backup_keep,
+    auto_update: out.boot.auto_update,
   };
 }
 

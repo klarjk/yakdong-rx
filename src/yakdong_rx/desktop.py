@@ -53,6 +53,18 @@ APP_TITLE = "약동"
 #: 단일 실행 뮤텍스 이름. **판이 바뀌어도 바꾸지 않는다** — Inno ``AppMutex``가 같은 이름을 본다.
 MUTEX_NAME = "yakdong-rx-single-instance"
 
+#: 업데이트 적용 중 표시(ADR-006 3-1·3-6). 넘김 뮤텍스는 앱이, 설치기 뮤텍스는 Inno ``SetupMutex``가 만든다.
+#: **두 이름도 판이 바뀌어도 바꾸지 않는다** — 옛 판과 새 판이 같은 이름을 봐야 서로 막는다.
+HANDOFF_MUTEX_NAME = "yakdong-rx-update-handoff"
+SETUP_MUTEX_NAME = "yakdong-rx-setup-running"
+
+#: 업데이트 진행 중이면 앱 뮤텍스를 잡지 않고 기다린다. 둘째 실행의 40초와 따로 센다(ADR-006 3-6).
+UPDATE_BUSY_WAIT_SECONDS = 120.0
+UPDATE_BUSY_POLL_SECONDS = 0.5
+#: 설치기를 띄운 뒤 설치기 뮤텍스가 나타나기를 기다리는 상한(ADR-006 3-1의 7단계).
+INSTALLER_APPEAR_TIMEOUT_SECONDS = 15.0
+INSTALLER_APPEAR_POLL_SECONDS = 0.2
+
 #: 둘째 실행이 첫 창·뮤텍스를 기다리는 상한(종료 순서의 서버 합류 상한 30초 + 여유)과 간격.
 SECOND_INSTANCE_WAIT_SECONDS = 40.0
 SECOND_INSTANCE_POLL_SECONDS = 0.5
@@ -67,6 +79,7 @@ CLOSE_CONFIRM_MESSAGE = "저장하지 않은 처방이 있습니다. 닫으면 �
 WEBVIEW2_CLIENT_ID = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 _ERROR_ALREADY_EXISTS = 183
+_SYNCHRONIZE = 0x00100000
 _MB_OK_ICONERROR = 0x10
 _SW_RESTORE = 9
 
@@ -162,21 +175,113 @@ def startup_error_message(exc: BaseException) -> str:
 def _win_try_claim_mutex() -> int | None:
     """뮤텍스를 만든다. 이미 있으면(다른 실행이 쥐고 있음) ``None``, 아니면 핸들.
 
-    핸들은 프로세스가 끝날 때까지 닫지 않는다 — 프로세스가 죽으면 운영체제가 푼다.
+    핸들은 프로세스가 끝날 때까지 닫지 않는다 — 프로세스가 죽으면 운영체제가 푼다. 업데이트를 넘길 때만
+    ``_release_single_instance``가 먼저 닫는다(ADR-006 3-1).
     """
+    return _win_create_mutex(MUTEX_NAME)
+
+
+def _win_create_mutex(name: str) -> int | None:
+    """이름 붙은 뮤텍스를 만든다. 이미 있으면 ``None``, 아니면 핸들."""
     from ctypes import wintypes
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = wintypes.HANDLE
     kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
-    handle = kernel32.CreateMutexW(None, False, MUTEX_NAME)
+    handle = kernel32.CreateMutexW(None, False, name)
     if not handle:
         raise ctypes.WinError(ctypes.get_last_error())
     if ctypes.get_last_error() == _ERROR_ALREADY_EXISTS:
         kernel32.CloseHandle(handle)
         return None
     return handle
+
+
+def _win_close_handle(handle: int) -> None:
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle(handle)
+
+
+def _win_mutex_exists(name: str) -> bool:
+    """누군가 그 이름의 뮤텍스를 쥐고 있는가. 잡지 않고 열어 보기만 한다."""
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenMutexW.restype = wintypes.HANDLE
+    kernel32.OpenMutexW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    handle = kernel32.OpenMutexW(_SYNCHRONIZE, False, name)
+    if not handle:
+        return False
+    _win_close_handle(handle)
+    return True
+
+
+def _update_in_progress() -> bool:
+    """업데이트 적용이 진행 중인가 — 넘김 뮤텍스나 설치기 뮤텍스가 있다(ADR-006 3-6).
+
+    맥은 업데이트를 적용하지 않으므로 언제나 거짓이다.
+    """
+    if sys.platform != "win32":
+        return False
+    try:
+        return _win_mutex_exists(HANDOFF_MUTEX_NAME) or _win_mutex_exists(SETUP_MUTEX_NAME)
+    except Exception as exc:
+        # 업데이트 판정 실패가 기동을 막지 않는다(ADR-006 3-8) — 진행 중이 아닌 것으로 본다.
+        logger.warning("업데이트 진행 중 판정 실패 (reason=%s)", type(exc).__name__)
+        return False
+
+
+class UpdateBusyWait:
+    """업데이트 진행 중 대기(ADR-006 3-6). 한 기동에서 모두 합쳐 ``timeout``까지만 기다린다.
+
+    ``paused``는 기다린 시간의 합이다 — 둘째 실행의 40초 고리가 이 시간을 빼고 센다.
+    ``expired``가 참이 되면 더 기다리지 않고 평소대로 판정한다.
+    """
+
+    def __init__(
+        self,
+        in_progress: Callable[[], bool],
+        *,
+        timeout: float = UPDATE_BUSY_WAIT_SECONDS,
+        poll: float = UPDATE_BUSY_POLL_SECONDS,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self._in_progress = in_progress
+        self._remaining = timeout
+        self._poll = poll
+        self._clock = clock
+        self._sleep = sleep
+        self.paused = 0.0
+        self.expired = False
+
+    def wait(self) -> None:
+        if self.expired:
+            return
+        start = self._clock()
+        while self._in_progress():
+            if self._clock() - start >= self._remaining:
+                self.expired = True
+                break
+            self._sleep(self._poll)
+        spent = self._clock() - start
+        self.paused += spent
+        self._remaining -= spent
+
+
+def _release_single_instance(handle: object) -> None:
+    """단일 실행 표시를 놓는다 — 업데이트 설치기에 넘길 때만 쓴다(ADR-006 3-1의 5단계)."""
+    if sys.platform == "win32":
+        _win_close_handle(handle)  # type: ignore[arg-type]
+        return
+    import fcntl
+
+    fcntl.flock(handle, fcntl.LOCK_UN)  # type: ignore[arg-type]
+    handle.close()  # type: ignore[union-attr]
 
 
 def _win_focus_first_window() -> bool:
@@ -296,15 +401,131 @@ def _claim_single_instance() -> tuple[bool, object | None]:
     else:
         try_claim, focus_first = _posix_try_claim_lock, _posix_focus_first_window
         timeout_message = "앱이 이미 실행 중입니다."
-    handle = try_claim()
+    busy = UpdateBusyWait(_update_in_progress)
+
+    def claim() -> object | None:
+        # 업데이트 진행 중이면 잡기 전에 기다리고, 잡은 직후에도 한 번 더 본다 — 확인과 잡기 사이 틈 대비.
+        while True:
+            busy.wait()
+            handle = try_claim()
+            if handle is None or busy.expired or not _update_in_progress():
+                return handle
+            _release_single_instance(handle)
+
+    handle = claim()
     if handle is not None:
         return True, handle
-    outcome, handle = wait_for_first_instance(try_claim, focus_first)
+    outcome, handle = wait_for_first_instance(claim, focus_first, clock=lambda: time.monotonic() - busy.paused)
     if outcome == "claimed":
         return True, handle
     if outcome == "timeout":
         _show_startup_error(timeout_message, None)
     return False, None
+
+
+# ── 업데이트 적용(켤 때 깔기, ADR-006 결정 3) ────────────────────────────────
+
+
+def _wait_until(
+    condition: Callable[[], bool],
+    timeout: float,
+    poll: float,
+    *,
+    clock: Callable[[], float] = time.monotonic,
+    sleep: Callable[[float], None] = time.sleep,
+) -> bool:
+    deadline = clock() + timeout
+    while True:
+        if condition():
+            return True
+        if clock() >= deadline:
+            return False
+        sleep(poll)
+
+
+def _apply_pending_update(instance_handle: object) -> tuple[str, object | None]:
+    """받아 둔 새 판이 있으면 설치기에 넘긴다. 서버·DB를 열기 전에 한 번 부른다(ADR-006 3-1).
+
+    ``("continue", 핸들)`` — 평소대로 기동한다(핸들이 바뀌었을 수 있다). ``("handed_off", None)`` — 설치기가
+    떴다, 0으로 끝낸다. ``("exit", None)`` — 넘기기에 실패했는데 그 사이 다른 실행이 앱을 잡았다, 상자 없이
+    0으로 끝낸다. **어떤 실패도 기동 실패 상자를 띄우지 않는다**(3-8).
+    """
+    from yakdong_rx import opener, update
+
+    try:
+        update.settle_previous()
+        plan = update.pending_apply()
+        if plan is None or not update.mark_applying(plan.version):
+            return "continue", instance_handle
+    except Exception as exc:
+        logger.warning("업데이트 판정 실패 (step=apply reason=%s)", type(exc).__name__)
+        return "continue", instance_handle
+
+    try:
+        handoff = _win_create_mutex(HANDOFF_MUTEX_NAME)
+    except Exception as exc:
+        logger.warning("업데이트 넘김 준비 실패 (step=apply reason=%s)", type(exc).__name__)
+        handoff = None
+    if handoff is None:
+        # 설치기를 띄우기 전이다 — 실패로 세지 않고 이번 기동은 평소대로 간다.
+        try:
+            update.cancel_applying()
+        except Exception as exc:
+            logger.warning("업데이트 적용 기록 지우기 실패 (step=apply reason=%s)", type(exc).__name__)
+        return "continue", instance_handle
+
+    handle: object | None = instance_handle
+    reason = "setup_mutex_timeout"
+    try:
+        _release_single_instance(handle)
+        handle = None
+        opener.start_installer(plan.path, update.installer_args(sys.executable))
+        if _wait_until(
+            lambda: _win_mutex_exists(SETUP_MUTEX_NAME),
+            INSTALLER_APPEAR_TIMEOUT_SECONDS,
+            INSTALLER_APPEAR_POLL_SECONDS,
+        ):
+            logger.info("업데이트 설치기에 넘김 (step=apply target=%s)", plan.version)
+            return "handed_off", None
+    except Exception as exc:
+        reason = type(exc).__name__
+    try:
+        update.record_spawn_failure(plan.version, reason)
+    except Exception as exc:
+        logger.warning("업데이트 실패 기록 실패 (step=apply reason=%s)", type(exc).__name__)
+    try:
+        if handle is None:
+            handle = _win_try_claim_mutex()  # 기다리지 않고 한 번만 — 둘째 실행의 대기·상자를 거치지 않는다
+    except Exception as exc:
+        logger.warning("단일 실행 다시 잡기 실패 (reason=%s)", type(exc).__name__)
+        handle = None
+    try:
+        _win_close_handle(handoff)
+    except Exception as exc:
+        logger.warning("넘김 뮤텍스 닫기 실패 (reason=%s)", type(exc).__name__)
+    if handle is None:
+        return "exit", None
+    return "continue", handle
+
+
+def _start_update_checker() -> None:
+    """창이 뜬 뒤 업데이트 확인 스레드를 띄운다(ADR-006 1-1). 실패해도 창은 그대로다."""
+    try:
+        from yakdong_rx import update
+
+        update.start_checker()
+    except Exception as exc:
+        logger.warning("업데이트 확인 시작 실패 (step=check reason=%s)", type(exc).__name__)
+
+
+def _check_update_after_failure() -> None:
+    """기동 실패 상자를 닫은 뒤 확인 한 번 — 고친 판을 받아 다음 켬에 깐다(ADR-006 3-9)."""
+    try:
+        from yakdong_rx import update
+
+        update.check_on_failure()
+    except Exception as exc:
+        logger.warning("업데이트 확인 실패 (step=check reason=%s)", type(exc).__name__)
 
 
 # ── WebView2(윈도우) ─────────────────────────────────────────────────────────
@@ -814,6 +1035,11 @@ def main(extensions: Sequence[object] = ()) -> int:
         log_dir = file_log_dir
         logger.info("기동 (version=%s)", __version__)
 
+        # 받아 둔 새 판은 서버·DB를 열기 전에 깐다(ADR-006 3-1). 넘겼으면 이 실행은 여기서 끝난다.
+        outcome, instance_handle = _apply_pending_update(instance_handle)
+        if outcome != "continue":
+            return 0
+
         import webview
 
         from yakdong_rx.app import create_app
@@ -933,11 +1159,13 @@ def main(extensions: Sequence[object] = ()) -> int:
         window.events.maximized += on_maximized
         window.events.restored += on_restored
         window.events.closing += on_closing
+        window.events.shown += _start_update_checker
     except Exception as exc:
         logger.error("기동 실패", exc_info=True)
         if server is not None:
             _stop_server(server, thread)
         _show_startup_error(startup_error_message(exc), log_dir)
+        _check_update_after_failure()
         return shown_failure_exit_code()
 
     finished = threading.Event()

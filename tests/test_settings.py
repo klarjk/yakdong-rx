@@ -447,3 +447,59 @@ def test_save_all_rejects_bad_name_format(conn, fmt, reason):
 
     # Assert
     assert caught.value.errors[0].reason == reason
+
+
+# 자동 업데이트(ADR-006 7-1)
+
+
+def test_auto_update_defaults_on_and_turning_on_never_pins_the_key(conn, boot_settings):
+    # Arrange
+    boot_settings({"db_path": "x.db"})
+
+    # Act
+    _save(conn, boot={"auto_update": "1"})
+
+    # Assert
+    assert config.auto_update() is True
+    assert "auto_update" not in config._load_boot_settings()
+
+
+def test_turning_auto_update_off_writes_false_and_on_again_removes_key(conn, boot_settings):
+    # Arrange
+    boot_settings({"db_path": "x.db"})
+
+    # Act
+    _save(conn, boot={"auto_update": "0"})
+    stored_off = config._load_boot_settings()["auto_update"]
+    _save(conn, boot={"auto_update": "1"})
+
+    # Assert
+    assert stored_off is False
+    assert "auto_update" not in config._load_boot_settings()
+    assert config._load_boot_settings()["db_path"] == "x.db"
+
+
+def test_invalid_auto_update_value_reads_off_and_is_rewritten_by_either_choice(conn, boot_settings):
+    # Arrange — 손으로 고쳐 넣은 잘못된 값
+    boot_settings({"auto_update": "yes"})
+    view = settings.boot_view()
+
+    # Act
+    _save(conn, boot={"auto_update": "0"})
+
+    # Assert
+    assert view.auto_update is False and view.auto_update_invalid is True
+    assert config._load_boot_settings()["auto_update"] is False
+    assert not settings.boot_view().auto_update_invalid
+
+
+@pytest.mark.parametrize("raw", ["", "true", "2"])
+def test_auto_update_flag_rejects_other_text(conn, boot_settings, raw):
+    with pytest.raises(settings.SettingsRejected) as caught:
+        _save(conn, boot={"auto_update": raw})
+    assert caught.value.errors[0].field == "auto_update"
+
+
+def test_boot_view_hides_update_outside_windows_installer(boot_settings):
+    view = settings.boot_view()
+    assert view.update_supported is False and view.update_failed is False

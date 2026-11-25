@@ -27,7 +27,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from yakdong_rx import config, textnorm
+from yakdong_rx import config, textnorm, update
 
 # 저장 실패의 사유. **빈 칸과 범위 위반을 구분한다** — 화면이 "값을 넣어 주세요"와
 # "0보다 커야 합니다"를 다르게 보여야 하고, 둘을 한 사유로 뭉치면 "빈 칸을 기본값으로
@@ -54,6 +54,8 @@ MAX_KIND_NAME = 20
 #: 부트 설정 중 설정 화면이 바꾸는 키. 나머지 키(``db_path``·``port``)는 손대지 않고 그대로 둔다.
 BOOT_BACKUP_DIR = "backup_dir"
 BOOT_BACKUP_KEEP = "backup_keep"
+#: 자동 업데이트 켬/끔(ADR-006 7-1). 켬은 키를 지우고(키 없음 = 기본), 끔이면 ``false``를 쓴다.
+BOOT_AUTO_UPDATE = "auto_update"
 
 
 class SettingsError(ValueError):
@@ -130,6 +132,11 @@ class BootView:
     backup_dir: Path
     backup_dir_is_default: bool
     backup_keep: int
+    #: 자동 업데이트(ADR-006 7-1·14-3). ``update_supported``가 거짓이면(맥·개발 실행) 화면이 칸을 감춘다.
+    auto_update: bool
+    auto_update_invalid: bool
+    update_supported: bool
+    update_failed: bool
 
 
 @dataclass(frozen=True)
@@ -243,6 +250,10 @@ def boot_view() -> BootView:
         backup_dir=config.backup_dir(),
         backup_dir_is_default=BOOT_BACKUP_DIR not in config._load_boot_settings(),
         backup_keep=config.backup_keep(),
+        auto_update=config.auto_update(),
+        auto_update_invalid=config.auto_update_invalid(),
+        update_supported=update.enabled_here(),
+        update_failed=update.enabled_here() and update.failed_notice(),
     )
 
 
@@ -456,6 +467,19 @@ def _collect_boot(
                 # `config`의 기본 보존 개수가 파일에 굳어 이후 기본값이 바뀌어도 따라가지 않는다.
                 if keep != config.backup_keep():
                     updates[key] = keep
+            elif key == BOOT_AUTO_UPDATE:
+                if raw is None:
+                    raise SettingsError(key, REASON_EMPTY, "값을 넣어 주세요")
+                text = raw.strip()
+                if text not in ("0", "1"):
+                    raise SettingsError(key, REASON_NOT_A_FLAG, "켬(1)·끔(0)만 받습니다")
+                stored = config._load_boot_settings().get(key, None)
+                # 바뀌었을 때만 쓴다. 켬은 키를 지운다 — 기본과 같은 값을 파일에 굳히지 않는다. 잘못된 값이
+                # 들어 있던 칸은 어느 쪽을 골라도 고쳐 쓴다.
+                if text == "1" and key in config._load_boot_settings():
+                    updates[key] = None
+                elif text == "0" and stored is not False:
+                    updates[key] = False
             else:
                 # DB 위치·포트는 설정 화면이 바꾸지 않는다(원장님 결정 2026-10-04).
                 raise SettingsError(key, REASON_UNKNOWN_FIELD, "모르는 설정 항목입니다")

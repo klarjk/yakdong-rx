@@ -984,6 +984,7 @@ def _stub_claim(monkeypatch, platform, *, claims=(), focus=False, wait=None):
 
     monkeypatch.setattr(desktop, "wait_for_first_instance", fake_wait)
     monkeypatch.setattr(desktop, "_show_startup_error", lambda msg, log: shown.append((msg, log)))
+    monkeypatch.setattr(desktop, "_update_in_progress", lambda: False)
     return shown, waits
 
 

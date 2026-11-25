@@ -369,6 +369,24 @@ export function DataCard({
           onChange={(value) => update("backup_keep", value)}
           className="w-40"
         />
+        {boot.update_supported && (
+          <>
+            <CheckboxField
+              label="자동 업데이트"
+              description="새 판을 받아 두었다가 다음에 켤 때 바꿉니다. 끄면 새 판 확인 접속을 하지 않습니다."
+              checked={form.auto_update}
+              onChange={(checked) => update("auto_update", checked)}
+            />
+            {boot.auto_update_invalid && (
+              <p className="m-0 -mt-2 text-small text-muted">값이 잘못되어 자동 업데이트를 꺼 두었습니다.</p>
+            )}
+            {boot.update_failed && (
+              <p className="m-0 -mt-2 text-small text-muted">
+                최근 업데이트를 설치하지 못했습니다 — 설치본을 직접 받아 설치하세요.
+              </p>
+            )}
+          </>
+        )}
       </div>
     </Card>
   );

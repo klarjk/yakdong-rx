@@ -120,7 +120,7 @@ flowchart TD
 | 006-N6 | 조사 | 서브 | — | — | — | 완료 | docs/dev/research/auto-update.md · docs/dev/plan/nodes/006-N6.md |
 | 006-N7 | 연구 | 서브 | 006-N6 | — | — | 완료 | docs/dev/plan/nodes/006-N7.md · 실측 파일은 브랜치 node/006-n7(origin에 있음, main에 머지하지 않음) |
 | 006-N8 | 설계 | 메인 | 006-N6·006-N7 | — | — | 완료 | docs/adr/ADR-006-auto-update.md · docs/dev/plan/nodes/006-N8.md |
-| 006-N9 | 구현 | 서브(위임처: 메인) | 006-N8·006-N5 | — | src/yakdong_rx/update.py(신설) · update_channel.txt(신설) · desktop.py · opener.py · config.py · settings.py · 설정 화면 · pyproject.toml · uv.lock · tools/update_keys.py(신설) · tools/make_update_info.py(신설) · docs/dev/research/legal-positioning.md · tests | 진행 | — |
+| 006-N9 | 구현 | 서브 | 006-N8·006-N5 | — | src/yakdong_rx/update.py(신설) · update_channel.txt(신설) · desktop.py · opener.py · config.py · settings.py · 설정 화면 · pyproject.toml · uv.lock · tools/update_keys.py(신설) · tools/make_update_info.py(신설) · docs/dev/research/legal-positioning.md · tests | 완료 | docs/dev/plan/nodes/006-N9.md |
 | 006-N10 | 실행 | 사용자 | 006-N9 | ADR-006이 자체 서명 열쇠를 택함(충족) | — | 대기 | — |
 | 006-N11 | 구현 | 서브 | 006-N10 | — | packaging/yakdong-rx.iss · packaging/yakdong-rx.spec · .github/workflows/windows-build.yml · src/yakdong_rx/update.py(열쇠 표·채널 주소 표 값만) | 대기 | — |
 | 006-N13 | 실행 | 사용자 | 006-N11 | — | — | 대기 | — |
@@ -137,7 +137,7 @@ flowchart TD
 
 ## 대기 노드 실행 지시
 
-**006-N9** — 내려받은 파일의 검증·판 비교는 테스트를 먼저 쓴다(실패 확인 뒤 구현). `TRUSTED_KEYS`와 채널별 게시 주소 표는 **빈 값**으로 두고 시험은 표를 바꿔 끼워 돈다 — 빈 표면 모든 판 정보가 거절된다(업데이트 없음 = 안전한 쪽). 실제 값은 006-N11이 심는다. `cryptography` 묶음 판정은 이 노드에서 하지 않는다(PyInstaller 로컬 실행 금지 — 006-N11 몫). 006-N5 뒤에 두는 것은 설정 화면·서버 등록 자리가 겹칠 수 있어서다.
+**006-N11** — spec의 묶음 자료에 `src/yakdong_rx/update_channel.txt`를 넣는다(006-N9가 만든 채널 파일, 기본 `stable`). 시험 채널 빌드는 이 파일을 `test`로 바꾼 뒤 묶는다. 러너 여정(12-7)에 사용자 폴더 경로에 공백이 든 경우의 `/YRXEXE=`·`/LOG=` 전달 확인을 더한다(006-N9 리뷰 C6). 열쇠 표·게시 주소 표는 `update.py`의 `TRUSTED_KEYS`·`PUBLISH_REPOS`다.
 
 **006-N10** — 비밀 열쇠는 원장님이 만들고 보관한다 — 저장소·대화·로그에 싣지 않는다. 절차는 ADR-006 10절이다.
 
@@ -147,6 +147,7 @@ flowchart TD
 
 - [ ] ADR-005 결정 2-4의 "돈은 읽히면 `numfmt.format_display`"를 `format_exact`로 정정(006-N4가 코드를 고침 — 0.75가 0.8로 보이던 결함, nodes/006-N4.md)
 <!-- 2026-11-25 닫힌 항목 1건 제거 -->
+- [ ] ADR-006 13-3의 정정 주석 두 줄(ADR-002 7-5 `CloseApplications`·1103행 SAC 끝에 "→ ADR-006 13절에서 정정")을 단다 — 어느 노드에도 배정되지 않았다(006-N9 발견)
 - [ ] FOLLOWUP 대장 #4(자동 업데이트, 보류)를 이 계획서가 가져갔다 — 다음 재수확 때 대장의 그 줄을 이 계획서로 잇는다
 
 ## 유보 작업
@@ -165,4 +166,5 @@ flowchart TD
 - [ ] [미룬 방어] 다운로드 이어 받기 — 되살릴 조건: 받기 중단으로 같은 판이 3일 넘게 받아지지 않은 사례가 오류 보고에 1건. (ADR-006)
 - [ ] [미룬 방어] 지연·단계 배포(일부 PC만 먼저) — 되살릴 조건: 새 판이 다수 PC에서 기동하지 못한 사고 1건. (ADR-006)
 - [ ] [미룬 방어] 유출 열쇠 폐기 목록 — 되살릴 조건: 열쇠 유출 1건. (ADR-006)
+- [ ] 업데이트 받기의 전체 시간 상한(지금은 읽기 한 번 15초) — 되살릴 조건: 확인 스레드가 한 연결을 오래 붙잡는 일이 로그에서 관측된다. (006-N9 리뷰 S4)
 - [ ] [미룬 방어] 프록시 인증·사내 인증서 대응 — 되살릴 조건: 시스템 프록시 설정만으로 접속하지 못하는 병원 보고 1건. (ADR-006)

@@ -57,6 +57,7 @@ def put_body(client, **overrides) -> dict:
     ]
     body["backup_dir"] = None if current["boot"]["backup_dir_is_default"] else current["boot"]["backup_dir"]
     body["backup_keep"] = current["boot"]["backup_keep"]
+    body["auto_update"] = current["boot"]["auto_update"]
     body.update(overrides)
     return body
 

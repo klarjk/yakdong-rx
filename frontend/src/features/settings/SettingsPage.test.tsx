@@ -50,6 +50,10 @@ function settingsOut(patch: Record<string, unknown> = {}) {
       backup_dir: "/home/hong/app/backups",
       backup_dir_is_default: true,
       backup_keep: "10",
+      auto_update: true,
+      auto_update_invalid: false,
+      update_supported: false,
+      update_failed: false,
     },
     ...patch,
   };
@@ -300,6 +304,51 @@ describe("설정 화면", () => {
     expect(screen.getByText("자동")).toBeInTheDocument();
     expect(screen.queryByLabelText("처방 DB 파일")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("포트")).not.toBeInTheDocument();
+  });
+
+  describe("자동 업데이트(ADR-006 7-1·14-3)", () => {
+    const boot = (patch: Record<string, unknown>) => ({ boot: { ...settingsOut().boot, ...patch } });
+
+    it("업데이트를 하지 않는 기계(맥·개발 실행)에는 칸이 없지만 저장 본문에는 지금 값이 실린다", async () => {
+      const sent: Record<string, unknown>[] = [];
+      serve({ put: (body) => (sent.push(body), json(settingsOut())) });
+      const user = userEvent.setup();
+      await renderPage();
+
+      expect(screen.queryByRole("checkbox", { name: /자동 업데이트/ })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "설정 저장" }));
+      await screen.findByText("설정을 저장했습니다.");
+      expect(sent[0]!.auto_update).toBe(true);
+    });
+
+    it("윈도우 설치본은 켬으로 보이고, 끄면 false를 보낸다", async () => {
+      const sent: Record<string, unknown>[] = [];
+      serve({
+        loaded: settingsOut(boot({ update_supported: true })),
+        put: (body) => (sent.push(body), json(settingsOut(boot({ update_supported: true, auto_update: false })))),
+      });
+      const user = userEvent.setup();
+      await renderPage();
+
+      const toggle = screen.getByRole("checkbox", { name: /자동 업데이트/ });
+      expect(toggle).toBeChecked();
+      await user.click(toggle);
+      await user.click(screen.getByRole("button", { name: "설정 저장" }));
+      await screen.findByText("설정을 저장했습니다.");
+      expect(sent[0]!.auto_update).toBe(false);
+    });
+
+    it("잘못된 값·설치 실패를 칸 아래 한 줄로 알린다", async () => {
+      serve({
+        loaded: settingsOut(
+          boot({ update_supported: true, auto_update: false, auto_update_invalid: true, update_failed: true }),
+        ),
+      });
+      await renderPage();
+
+      expect(screen.getByText("값이 잘못되어 자동 업데이트를 꺼 두었습니다.")).toBeInTheDocument();
+      expect(screen.getByText(/최근 업데이트를 설치하지 못했습니다/)).toBeInTheDocument();
+    });
   });
 
   describe("발행 위치 안내(ADR-004 12-4·12-7)", () => {

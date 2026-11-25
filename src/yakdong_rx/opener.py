@@ -9,7 +9,12 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
+
+#: 윈도우 프로세스 생성 깃발. ``subprocess``의 같은 이름 상수는 윈도우 파이썬에만 있어 값으로 둔다.
+_DETACHED_PROCESS = 0x00000008
+_CREATE_NEW_PROCESS_GROUP = 0x00000200
 
 
 def open_path(path: Path) -> None:
@@ -26,3 +31,23 @@ def open_path(path: Path) -> None:
         subprocess.run(["open", "--", str(path)], check=True)  # noqa: S603,S607
     else:
         raise NotImplementedError("윈도우·맥 밖에서는 열기를 지원하지 않습니다")
+
+
+def start_installer(path: Path, args: Sequence[str]) -> None:
+    """받아 둔 업데이트 설치기를 띄우고 기다리지 않는다(ADR-006 결정 4).
+
+    ``path``는 ``update``가 자료 폴더와 재검증한 판 정보로 만든 경로뿐이고, ``args``는
+    ``update.installer_args``의 목록이다 — 화면·요청에서 오는 값은 여기 닿지 않는다.
+    셸 실행(``os.startfile``)을 쓰지 않는다 — 출처 표시가 붙은 파일에서 확인 창을 띄우고 멈춘다.
+    실패하면 ``OSError``가 올라가고, 부른 쪽이 실패 1로 센다.
+    """
+    if sys.platform == "win32":
+        subprocess.Popen(  # noqa: S603 - 인자 목록, 셸 없음, 앱이 만든 경로만
+            [str(path), *args],
+            shell=False,
+            close_fds=True,
+            creationflags=_DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP,
+        )
+    else:
+        # 맥·그 밖에서는 업데이트를 적용하지 않는다(ADR-006 14-1). 부를 길이 없음을 코드로 밝힌다.
+        raise NotImplementedError("윈도우 밖에서는 업데이트 설치기를 띄우지 않습니다")

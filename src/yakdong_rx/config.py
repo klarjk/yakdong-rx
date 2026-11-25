@@ -9,9 +9,10 @@
 앱 설정       DB 테이블 (``settings`` 모듈)           다음 요청
 ============  ======================================  ==========
 
-부트 설정에 담는 것은 넷뿐이다 — **DB 파일 위치·포트·백업 폴더·백업 보존 개수.**
+부트 설정에 담는 것은 다섯뿐이다 — **DB 파일 위치·포트·백업 폴더·백업 보존 개수·자동 업데이트 켬/끔.**
 DB 경로 자체를 DB에서 읽을 수 없고, 포트는 서버가 뜨기 전에 필요하며, 백업 폴더는
-DB를 열지 못하는 상황에서도 알아야 회복이 되기 때문이다.
+DB를 열지 못하는 상황에서도 알아야 회복이 되기 때문이다. 자동 업데이트는 DB를 열기 전에
+적용을 판정해야 한다(ADR-006 7-1).
 
 두 가지 규약이 이 모듈의 성질을 정한다.
 
@@ -101,6 +102,10 @@ DEFAULT_EXPORT_DIR = APP_DIR / "exports"
 #: 창을 닫을 때의 위치·크기. 다음 실행 때 그 자리에 연다(``desktop``만 읽고 쓴다).
 WINDOW_STATE_PATH = APP_DIR / "window.json"
 
+#: 자동 업데이트가 받아 둔 설치기·상태 파일 자리(ADR-006 2-1). 앱이 쓰고 설치기는 이 자리를 모른다
+#: (적용 때 명령행 ``/LOG=`` 값 하나만 받는다). 윈도우 설치본에서만 쓰인다.
+UPDATE_DIR = APP_DIR / "update"
+
 #: 맥 단일 실행의 잠금 파일(ADR-004 8-5). 첫 실행이 배타 잠금을 쥐고, 창이 떠 있는 동안
 #: 자기 프로세스 번호를 적어 둔다(``desktop``만 읽고 쓴다). 윈도우는 뮤텍스라 이 파일을 쓰지 않는다.
 INSTANCE_LOCK_PATH = APP_DIR / "instance.lock"
@@ -120,6 +125,7 @@ _KEY_DB_PATH = "db_path"
 _KEY_PORT = "port"
 _KEY_BACKUP_DIR = "backup_dir"
 _KEY_BACKUP_KEEP = "backup_keep"
+_KEY_AUTO_UPDATE = "auto_update"
 
 
 class BootSettingsError(Exception):
@@ -217,6 +223,24 @@ def backup_keep() -> int:
     if _KEY_BACKUP_KEEP not in data:
         return 30
     return _boot_int(data, _KEY_BACKUP_KEEP, 1, 10_000)
+
+
+def auto_update() -> bool:
+    """자동 업데이트 켬/끔(ADR-006 7-1). **키가 없으면 켬**(기본값)이다.
+
+    참·거짓이 아닌 값은 부트 설정 전체를 거절하지 않고 **끔으로 본다** — 켬으로 보면 "꺼진 동안 접속 0건"이
+    깨지고, 거절하면 업데이트 칸 하나 때문에 진료가 막힌다. 확인 스레드가 확인 직전마다 다시 읽는다.
+    """
+    data = _load_boot_settings()
+    if _KEY_AUTO_UPDATE not in data:
+        return True
+    return data[_KEY_AUTO_UPDATE] is True
+
+
+def auto_update_invalid() -> bool:
+    """자동 업데이트 칸에 참·거짓이 아닌 값이 들어 있는가(설정 화면 안내·경고 한 줄용)."""
+    data = _load_boot_settings()
+    return _KEY_AUTO_UPDATE in data and not isinstance(data[_KEY_AUTO_UPDATE], bool)
 
 
 # ── 사용자가 지정하는 경로의 검증 ────────────────────────────────────────────
