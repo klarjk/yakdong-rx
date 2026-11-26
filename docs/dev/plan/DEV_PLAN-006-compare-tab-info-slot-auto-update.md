@@ -138,7 +138,7 @@ flowchart TD
 | 006-N18 | 구현 | 서브 | 006-N17 | — | src/yakdong_rx/desktop.py · packaging/yakdong-rx.iss · CLAUDE.md(설치기 규칙의 불변 이름 목록) · tools/update_journey/journey.py · tests | 완료 | docs/dev/plan/nodes/006-N18.md |
 | 006-N20 | 구현 | 메인 | 006-N18 | — | tests/test_desktop_update.py(필요하면 tests 안 다른 윈도우 분기 시험) | 완료(push는 DECISIONS-006 9번 미답) | docs/dev/plan/nodes/006-N20.md |
 | 006-N19 | 연구 | 서브 | 006-N20 | — | — | 완료(2차 — ③·④·⑧ 참, 11번·09d는 여정 결함으로 미측정) | docs/dev/plan/nodes/006-N19.md |
-| 006-N21 | 구현 | 서브 | 006-N19 | — | tools/update_journey/journey.py | 진행(위임처: 메인 · 워크트리 없음, 메인 워킹트리) | — |
+| 006-N21 | 구현 | 서브 | 006-N19 | — | tools/update_journey/journey.py | 완료(11번·09d 참) | docs/dev/plan/nodes/006-N21.md |
 | 006-N12 | 연구 | 사용자 | 006-N5·006-N19 | — | — | 대기 | — |
 
 - 006-N19: 성공 조건 9·11(설치본에서 실제로 바뀌는지) — ADR-006 12-7 ③·④·⑧ 재실측
@@ -146,8 +146,6 @@ flowchart TD
 - 유인 구간: 006-N1·006-N2·006-N6·006-N7·006-N8. 구현 노드는 직렬로 돈다((가)와 (나)가 서버 등록·설정 화면에서 겹칠 수 있어 병렬로 두지 않았다)
 
 ## 대기 노드 실행 지시
-
-**006-N21** — nodes/006-N19.md 「계획 변경 제안(2차)」 1. 여정 11번(손 설치 마법사)이 이 커밋 코드를 재도록 순서·옛 판 재설치를 고치고, 마법사가 안 올라와도 여정이 스스로 되살려 나머지 페이지를 진행하게 한다. 09d는 Inno 로그 "Rolling back changes."가 보이는 순간 파일 쥠을 푼다. 제품 코드는 고치지 않는다. 고친 뒤 origin/main push(DECISIONS-006 10번) → windows-build(test, 0.2.0, publish=false) → update-journey로 11번·09d만 판정한다. 결과는 nodes/006-N21.md. 006-N12의 선행이 아니다(병렬).
 
 **006-N12** — 원장님 확인: 비교 탭으로 실제 처방을 한 번 정해 본다 · 대기실 목록↔정보판 전환 · 원내 윈도우 PC에서 옛 판이 다음 기동에 새 판으로 바뀐다(공개 전이면 ADR-006의 시험용 게시 자리로) · 그 PC의 Smart App Control 상태를 확인하고, 켜져 있으면 갱신 때 막힘·경고가 뜨는지 본다(006-N6 제안, 러너로는 재현 못 함) · 업데이트 중 앱 아이콘을 1초 간격으로 몇 번 연타해 설치가 되돌려지지 않는지 본다(006-N19 2차 제안 2 — 러너에서 재시도 여유가 1회뿐이었다) · 일반 사용자 계정·백신 실시간 감시가 켜진 PC에서 갱신에 걸리는 시간과 창이 뜨는지 본다(006-N7 제안 — 러너는 관리자 권한·감시 꺼짐이었다).
 
