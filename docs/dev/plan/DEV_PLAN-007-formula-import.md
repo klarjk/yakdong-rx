@@ -1,7 +1,7 @@
 ---
 title: 엑셀 가져오기에 처방 서식(내 서식) 가져오기
 status: in-progress
-stage: attended
+stage: unattended
 created: 2026-11-27
 project: yakdong-rx
 tags: [dev-plan]
@@ -65,6 +65,14 @@ flowchart TD
 | 007-N6 | 연구 | 사용자 | 007-N5 | — | — | 대기 | — |
 
 007-N5 사양서: docs/dev/design/formula-import/spec.md
+
+## 대기 노드 실행 지시
+
+**007-N4** — 서버 쪽 전부와 README. 범위: ADR-007 1~9절과 5-1의 007-N3 결정(개정 1) — `importing.py`(갈래·분류·차례·commit 나누기·세션 칸)·새 `importformula.py`·`import_template.py`(필요 시)·`userformula.py`(검사 함수·사유 코드·`caution_kept`)·`formulary.py`/`routes_formula.py`(`FormulaCandidate.caution_kept` — 딱지 칸은 이 후보 응답 하나에만 더한다. 내 서식 「목록 응답」은 지금 없으므로 새로 만들지 않는다)·`drawing.py`(관계로 그림 파트 찾기·강조 판정)·`extension.py`(`FormulaFull.cautions_kept`)·`db.py`/`resources/schema.sql`(판 4)·`routes_import.py`(`/overwrite`·`/formula-flags`·`kind` 질의 인자·응답 칸)·`desktop.py`(열거값 둘). README에는 「설치 (윈도우)」 절 바로 뒤에 「옛 엑셀 처방전 옮기기」 짧은 절을 새로 두고, 서식용 처방전 파일은 한데 모아 `서식` 폴더(처방 폴더 안 어디든)에 넣어 두면 내 서식으로 들어간다는 것과 「서식 파일 고르기」 단추를 함께 적는다. 완료 기준: ADR-007 9절 시험 6항목 + 새 기능의 정상 경로·경계(분류 NFC·묶음 안 중복·덮어쓰기 지문·복용주의 3상태·판 4 마이그레이션) 시험이 통과하고, `.venv/bin/python -m pytest` 전체가 통과하며, `(cd frontend && npm run gen:api && npm run typecheck)`가 깨지지 않는다(화면 코드는 고치지 않는다 — 생성 타입만 확인). 화면 파일(`frontend/src`)은 손대지 않는다.
+
+**007-N5** — 화면 쪽 전부. 사양서 `docs/dev/design/formula-import/spec.md`(끝의 「계약 확인 결과」 포함)와 시안 `mockup.html`을 입력으로 한다. 대상: `frontend/src/features/import/`(`SourcesStep.tsx`·`ImportPage.tsx`·`fields.ts`·`upload.ts`)·`frontend/src/api/bridge.ts`(열거값 둘)·서식 찾기 후보(`frontend/src/features/formula/FormulaPanel.tsx`)의 딱지·`components/ui`의 `Badge` 강조색 없는 변형과 `Choice.tsx` 혼합 상태 체크 상자. 완료 기준: 사양서 「대조 항목」을 `design.md` 「구현 뒤 시안 대조」로 맞춰 보고, 기존 화면 시험(`npm test`)이 통과하며, 서식 갈래 단위 시험(갈래 두 칸 그리기·전체 선택 `all`·덮어쓰기 응답 뒤에만 체크 바뀜·보류 문장·딱지)과 E2E 1개(서식 폴더가 섞인 가짜 파일 묶음 → 미리보기 → 덮어쓰기 체크 → 가져오기 → 서식 찾기에 뜸)를 더해 `npm run e2e`가 통과한다. 가짜 파일은 앱 발행 함수로 만든 홍길동·0001 값만 쓴다.
+
+**007-N6** — 원장님이 실제 처방 폴더(원장님 앱·원장님 자료)로 서식 가져오기를 해 보고, 복용주의 읽기가 손으로 강조를 바꾼 실물 파일에서도 맞는지·새 사유 8개의 묶음 제목 문구·윈도우 폴더 드롭이 폴더 경로를 넘기는지를 확인한다. 결과는 `nodes/007-N6.md`에 적고, 어긋남은 후속 작업으로 올린다. 실물 파일 내용은 대화·문서에 옮기지 않는다.
 
 ## 유보 작업
 
