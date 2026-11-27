@@ -106,7 +106,7 @@ uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — 자료 폴�
 - **차트번호는 `textnorm.chart_no` 한 곳을 지난다.** 숫자로만 된 번호는 앞의 0을 뺀 값이 정본이다(ADR-003). 다른 자리에서
   `lstrip("0")`·`int()` 왕복을 하지 않는다. 칸의 타입 선언 공백과 타입 검사 CHECK는 그대로 둔다.
 - **가져오기는 계산하지 않는다.** 파일 값을 그대로 `prescriptions.insert_imported`로 넣는다. 화면 저장(`save`)에 파일 값·그램을
-  받는 입력을 더하지 않는다.
+  받는 입력을 더하지 않는다. 예외는 서식 갈래 하나다 — 내 서식 저장 입구(`userformula.save`)를 지나고 그램은 파일에서 받지 않고 서버가 돈수·환산으로 계산한다(ADR-007).
 - **남이 만든 xlsx는 `xlsxsafe.read_entries`를 먼저 지나고, 그 바이트를 `BytesIO`로 openpyxl에 넘긴다.** `read_only=True`로 열지 않고(병합 범위가 사라진다) 저장도 하지 않는다.
 - **보인 기동 실패의 종료 코드는 `desktop.shown_failure_exit_code` 한 곳이 정한다.** 맥은 0이다 — 0이 아니면 상시 구동이
   낫지 않는 실패를 10초마다 다시 띄운다. 기동 실패를 보인 뒤 끝내는 새 경로를 만들면 이 함수의 값으로 끝낸다.
@@ -120,7 +120,7 @@ uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — 자료 폴�
 - [004 확장 자리 둘 추가와 임시 번호 환자군 이전](docs/dev/plan/DEV_PLAN-004-formula-source-and-publish-place.md) — 서식 찾기에 확장 서식을 끼우는 자리·발행 위치를 확장이 정하는 자리·임시 번호 환자군의 과거 처방 이전 · 진행 · ADR-004(개정 예정)
 - [005 원본 콘솔 화면 입히기](docs/dev/plan/DEV_PLAN-005-console-look-and-flow.md) — 처방전 화면을 엑셀 서식 지면·3열 배치로, 손 흐름을 원본 콘솔과 같게, 앱 안 인쇄 · 완료 · ADR-004(개정 회차 2)
 - [006 처방 비교 탭·빈 자리 정보판·자동 업데이트](docs/dev/plan/DEV_PLAN-006-compare-tab-info-slot-auto-update.md) — 처방 후보를 담아 나란히 견주는 비교 탭·목록 자리의 정보판과 전환·윈도우 설치본 자동 업데이트 · 진행 · ADR-005·ADR-006
-- [007 서식 가져오기](docs/dev/plan/DEV_PLAN-007-formula-import.md) — 엑셀 가져오기에서 `서식` 폴더·따로 고른 파일을 내 서식으로 넣기 · 진행 · ADR-007(예정)
+- [007 서식 가져오기](docs/dev/plan/DEV_PLAN-007-formula-import.md) — 엑셀 가져오기에서 `서식` 폴더·따로 고른 파일을 내 서식으로 넣기 · 완료 · ADR-007
 
 ## 윈도우·맥 분기
 
