@@ -591,3 +591,494 @@ def test_log_lines_carry_no_url_or_path(env, caplog):
         update.check_once()
     text = "\n".join(record.getMessage() for record in caplog.records)
     assert "https://" not in text and str(env.dir) not in text and REPO not in text
+
+
+# ── 끊긴 받기 표지·사건 번호(008-N2) ─────────────────────────────────────────
+
+INSTALLER_URL = f"https://github.com/{REPO}/releases/download/v0.20.0/yakdong-rx-setup-0.20.0.exe"
+T0 = datetime(2026, 12, 1, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def notice(monkeypatch):
+    """사건 번호는 모듈 전역이라 시험마다 0에서 시작한다."""
+    monkeypatch.setattr(update, "_notice_started", 0)
+    monkeypatch.setattr(update, "_notice_ready", 0)
+
+
+def _interrupt_downloads(monkeypatch) -> None:
+    """설치기를 받는 도중 프로세스가 끝난 것을 흉내 낸다 — 일부를 쓰고 SystemExit가 check_once 밖으로 샌다."""
+    real = update._fetch
+
+    def dying(url, limit, sink=None):
+        if sink is not None:
+            sink.write(b"partial")
+            raise SystemExit
+        return real(url, limit, sink)
+
+    monkeypatch.setattr(update, "_fetch", dying)
+
+
+def _interrupted_once(env, monkeypatch, now=T0, payload=b"installer-bytes") -> None:
+    """0.20.0을 받다 끊긴 상태를 만든다. 끝나면 _fetch는 원래대로다."""
+    env.publish("0.20.0", payload=payload)
+    real = update._fetch
+    _interrupt_downloads(monkeypatch)
+    with pytest.raises(SystemExit):
+        update.check_once(now=now)
+    monkeypatch.setattr(update, "_fetch", real)
+
+
+def _info_lines(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if "step=check" in r.getMessage()]
+
+
+def test_download_cut_off_by_process_end_leaves_marker_with_zero_resumes(env, notice, monkeypatch):
+    # Arrange·Act
+    _interrupted_once(env, monkeypatch)
+
+    # Assert
+    state = update.load_state()
+    assert state["downloading"] == {"version": "0.20.0", "resumes": 0}
+    assert "pending" not in state
+    assert not list(env.dir.glob("*.exe"))
+
+
+def test_marker_inside_20_hours_reruns_check_and_logs_resume(env, notice, monkeypatch, caplog):
+    # Arrange
+    _interrupted_once(env, monkeypatch)
+    caplog.set_level("INFO", logger="yakdong_rx.update")
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=1))
+
+    # Assert
+    assert result == "ok"
+    lines = _info_lines(caplog)
+    resume = [line for line in lines if "result=resume" in line]
+    assert len(resume) == 1
+    assert "target=0.20.0" in resume[0] and "reason=interrupted" in resume[0]
+    assert all(r.levelname == "INFO" for r in caplog.records if "result=resume" in r.getMessage())
+    state = update.load_state()
+    assert state["pending"]["version"] == "0.20.0"
+    assert "downloading" not in state
+
+
+def test_resume_downloads_again_from_scratch_discarding_old_part(env, notice, monkeypatch):
+    # Arrange — 지난번 조각이 디스크에 남아 있다
+    _interrupted_once(env, monkeypatch)
+    env.dir.mkdir(parents=True, exist_ok=True)
+    (env.dir / "yakdong-rx-setup-0.20.0.exe.part").write_bytes(b"stale")
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=1))
+
+    # Assert
+    assert result == "ok"
+    assert (env.dir / "yakdong-rx-setup-0.20.0.exe").read_bytes() == b"installer-bytes"
+    assert not list(env.dir.glob("*.part"))
+
+
+def test_marker_with_resumes_below_limit_counts_up_while_downloading(env, notice, monkeypatch):
+    # Arrange
+    _interrupted_once(env, monkeypatch)
+    seen = []
+    real = update._fetch
+
+    def spy(url, limit, sink=None):
+        if sink is not None:
+            seen.append(update.load_state().get("downloading"))
+        return real(url, limit, sink)
+
+    monkeypatch.setattr(update, "_fetch", spy)
+
+    # Act
+    update.check_once(now=T0 + timedelta(hours=1))
+
+    # Assert
+    assert seen == [{"version": "0.20.0", "resumes": 1}]
+
+
+def test_interval_check_that_starts_download_writes_marker_with_zero_resumes(env, notice, monkeypatch):
+    # Arrange
+    env.publish("0.20.0")
+    seen = []
+    real = update._fetch
+
+    def spy(url, limit, sink=None):
+        if sink is not None:
+            seen.append(update.load_state().get("downloading"))
+        return real(url, limit, sink)
+
+    monkeypatch.setattr(update, "_fetch", spy)
+
+    # Act
+    update.check_once(now=T0)
+
+    # Assert
+    assert seen == [{"version": "0.20.0", "resumes": 0}]
+
+
+def test_resumes_stop_at_two_then_skip_with_resume_limit(env, notice, monkeypatch, caplog):
+    # Arrange — 첫 확인과 앞당김 두 번이 모두 받다가 끊긴다
+    env.publish("0.20.0")
+    real = update._fetch
+    _interrupt_downloads(monkeypatch)
+    for hours in (0, 1, 2):
+        with pytest.raises(SystemExit):
+            update.check_once(now=T0 + timedelta(hours=hours))
+    assert update.load_state()["downloading"]["resumes"] == 2
+    monkeypatch.setattr(update, "_fetch", lambda *a, **k: pytest.fail("상한 뒤에는 열지 않는다"))
+    caplog.set_level("INFO", logger="yakdong_rx.update")
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=3))
+
+    # Assert
+    assert result == "skip"
+    line = _check_line(caplog)
+    assert "result=skip" in line and "reason=resume_limit" in line and "target=-" in line
+
+
+def test_skip_inside_20_hours_without_marker_logs_interval_info_line(env, notice, caplog):
+    # Arrange
+    env.publish("0.20.0")
+    update.check_once(now=T0)
+    env.urls.clear()
+    caplog.set_level("INFO", logger="yakdong_rx.update")
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=5))
+
+    # Assert
+    assert result == "skip"
+    line = _check_line(caplog)
+    assert "result=skip" in line and "reason=interval" in line and "target=-" in line
+    assert [r.levelname for r in caplog.records if "result=skip" in r.getMessage()] == ["INFO"]
+    assert env.urls == []
+
+
+@pytest.mark.parametrize("installed", ["0.20.0", "0.19.5"])
+def test_marker_not_above_running_version_is_cleared_and_check_is_skipped(
+    env, notice, monkeypatch, caplog, installed
+):
+    # Arrange — 끊긴 사이 손으로 같은 판 이상을 깔았다
+    _interrupted_once(env, monkeypatch)
+    monkeypatch.setattr(update, "__version__", installed if installed == "0.20.0" else "0.20.0")
+    if installed == "0.19.5":
+        state = update.load_state()
+        state["downloading"] = {"version": "0.19.5", "resumes": 0}
+        update.save_state(state)
+    env.urls.clear()
+    caplog.set_level("INFO", logger="yakdong_rx.update")
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=1))
+
+    # Assert
+    assert result == "skip"
+    assert "reason=interval" in _check_line(caplog)
+    assert "downloading" not in update.load_state()
+    assert env.urls == []
+
+
+def _net_error(env, monkeypatch):
+    def fake_open(self, request, *args, **kwargs):
+        url = request.full_url
+        if "/download/v" in url:
+            raise urllib.error.URLError("끊김")
+        return _Response(env.files[url])
+
+    monkeypatch.setattr(urllib.request.OpenerDirector, "open", fake_open)
+
+
+def _hash_mismatch(env, monkeypatch):
+    env.files[INSTALLER_URL] = b"X" * len(env.files[INSTALLER_URL])
+
+
+def _no_update(env, monkeypatch):
+    env.publish("0.19.1")
+
+
+def _sig_mismatch(env, monkeypatch):
+    env.files[SIG_URL] = _sign(Ed25519PrivateKey.generate(), env.files[INFO_URL])
+
+
+def _turned_off_mid_download(env, monkeypatch):
+    real_read = _Response.read
+
+    def read(self, size=-1):
+        chunk = real_read(self, size)
+        if size == update.CHUNK_BYTES and len(chunk) == update.CHUNK_BYTES:
+            env.boot({"auto_update": False})
+        return chunk
+
+    monkeypatch.setattr(_Response, "read", read)
+
+
+@pytest.mark.parametrize(
+    ("scenario", "expected"),
+    [
+        (_net_error, "net"),
+        (_hash_mismatch, "hash"),
+        (_no_update, "no_update"),
+        (_sig_mismatch, "sig"),
+        (_turned_off_mid_download, "off"),
+    ],
+)
+def test_marker_is_cleared_when_resumed_check_ends_with_a_result_code(
+    env, notice, monkeypatch, scenario, expected
+):
+    # Arrange — 큰 설치기라 받는 도중 끔 갈래도 닿는다
+    payload = b"x" * (update.CHUNK_BYTES * 2)
+    _interrupted_once(env, monkeypatch, payload=payload)
+    assert update.load_state()["downloading"]["version"] == "0.20.0"
+    scenario(env, monkeypatch)
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=1))
+
+    # Assert
+    assert result == expected
+    assert "downloading" not in update.load_state()
+
+
+def test_off_at_entry_leaves_marker_untouched_and_opens_nothing(env, notice, monkeypatch):
+    # Arrange
+    _interrupted_once(env, monkeypatch)
+    before = update.load_state()
+    env.boot({"auto_update": False})
+    monkeypatch.setattr(update, "_fetch", lambda *a, **k: pytest.fail("끔이면 열지 않는다"))
+
+    # Act
+    inside = update.check_once(now=T0 + timedelta(hours=1))
+    forced = update.check_once(force=True)
+
+    # Assert
+    assert inside == "off" and forced == "off"
+    assert update.load_state() == before
+    assert before["downloading"] == {"version": "0.20.0", "resumes": 0}
+
+
+def test_marker_with_bad_shape_reads_as_empty_state(env):
+    # Arrange
+    env.dir.mkdir(parents=True)
+    (env.dir / "state.json").write_text(
+        json.dumps({"downloading": {"version": "0.20.0", "resumes": -1}}), encoding="utf-8"
+    )
+
+    # Act·Assert
+    assert update.load_state() == {}
+
+
+def test_started_rises_when_part_opens_and_ready_after_pending_is_written(env, notice, monkeypatch):
+    # Arrange
+    env.publish("0.20.0")
+    seen = []
+    real = update._fetch
+
+    def spy(url, limit, sink=None):
+        if sink is not None:
+            seen.append((update._notice_started, update._notice_ready))
+        return real(url, limit, sink)
+
+    monkeypatch.setattr(update, "_fetch", spy)
+
+    # Act
+    result = update.check_once(now=T0)
+
+    # Assert
+    assert result == "ok"
+    assert seen == [(1, 0)]  # .part를 연 직후, 대기를 적기 전
+    assert (update._notice_started, update._notice_ready) == (1, 1)
+    assert update.load_state()["pending"]["version"] == "0.20.0"
+
+
+def test_ready_stays_when_pending_shortcut_skips_download(env, notice):
+    # Arrange
+    env.publish("0.20.0")
+    update.check_once(now=T0)
+    started, ready = update._notice_started, update._notice_ready
+
+    # Act
+    result = update.check_once(force=True)
+
+    # Assert
+    assert result == "ok"
+    assert (update._notice_started, update._notice_ready) == (started, ready) == (1, 1)
+
+
+def test_ready_stays_when_download_fails(env, notice):
+    # Arrange
+    env.publish("0.20.0", served_payload=b"broken")
+
+    # Act
+    result = update.check_once(now=T0)
+
+    # Assert
+    assert result == "size"
+    assert update._notice_started == 1
+    assert update._notice_ready == 0
+
+
+def test_notice_status_reports_counters_when_active(env, notice, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(update, "_notice_started", 3)
+    monkeypatch.setattr(update, "_notice_ready", 2)
+
+    # Act
+    status = update.notice_status()
+
+    # Assert
+    assert status == {"active": True, "started": 3, "ready": 2}
+
+
+def test_notice_status_is_false_zero_zero_when_off_or_not_windows_installer(env, notice, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(update, "_notice_started", 3)
+    monkeypatch.setattr(update, "_notice_ready", 2)
+    expected = {"active": False, "started": 0, "ready": 0}
+
+    # Act·Assert — 끔
+    env.boot({"auto_update": False})
+    assert update.notice_status() == expected
+    # 맥·개발 실행
+    env.boot({"auto_update": True})
+    monkeypatch.setattr(update, "enabled_here", lambda: False)
+    assert update.notice_status() == expected
+
+
+def test_notice_status_is_false_zero_zero_when_boot_settings_are_broken(env, notice, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(update, "_notice_started", 1)
+
+    def broken():
+        raise config.BootSettingsError("깨짐")
+
+    monkeypatch.setattr(config, "auto_update", broken)
+
+    # Act·Assert
+    assert update.notice_status() == {"active": False, "started": 0, "ready": 0}
+
+
+# ── 끊김 표지 보강(리뷰 지적) ────────────────────────────────────────────────
+
+
+def _write_marker(resumes: int, version: str = "0.20.0") -> None:
+    update.save_state({"last_check": T0.isoformat(), "downloading": {"version": version, "resumes": resumes}})
+
+
+def _resumes_seen_while_downloading(monkeypatch) -> list:
+    seen = []
+    real = update._fetch
+
+    def spy(url, limit, sink=None):
+        if sink is not None:
+            seen.append(update.load_state().get("downloading"))
+        return real(url, limit, sink)
+
+    monkeypatch.setattr(update, "_fetch", spy)
+    return seen
+
+
+def test_interval_check_after_20_hours_resets_resumes_to_zero_despite_marker(env, notice, monkeypatch):
+    # Arrange
+    env.publish("0.20.0")
+    _write_marker(1)
+    seen = _resumes_seen_while_downloading(monkeypatch)
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=21))
+
+    # Assert
+    assert result == "ok"
+    assert seen == [{"version": "0.20.0", "resumes": 0}]
+
+
+def test_forced_check_resets_resumes_to_zero_despite_marker(env, notice, monkeypatch):
+    # Arrange — 20시간 안이지만 기동 실패 경로는 간격을 무시한다
+    env.publish("0.20.0")
+    _write_marker(1)
+    seen = _resumes_seen_while_downloading(monkeypatch)
+
+    # Act
+    result = update.check_once(force=True, now=T0 + timedelta(hours=1))
+
+    # Assert
+    assert result == "ok"
+    assert seen == [{"version": "0.20.0", "resumes": 0}]
+
+
+def test_marker_survives_resume_limit_skip_and_next_interval_check_restarts_count(env, notice, monkeypatch):
+    # Arrange
+    env.publish("0.20.0")
+    _write_marker(update.MAX_RESUMES)
+    skipped = update.check_once(now=T0 + timedelta(hours=3))
+    marker_after_skip = update.load_state().get("downloading")
+    seen = _resumes_seen_while_downloading(monkeypatch)
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=21))
+
+    # Assert
+    assert skipped == "skip"
+    assert marker_after_skip == {"version": "0.20.0", "resumes": update.MAX_RESUMES}
+    assert result == "ok"
+    assert seen == [{"version": "0.20.0", "resumes": 0}]
+
+
+def test_marker_is_cleared_when_resumed_check_ends_with_disk_error(env, notice, monkeypatch):
+    # Arrange
+    env.publish("0.20.0")
+    _write_marker(0)
+
+    def disk_full(url, limit, sink=None):
+        raise OSError("디스크 오류")
+
+    monkeypatch.setattr(update, "_fetch", disk_full)
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=1))
+
+    # Assert
+    assert result == "disk"
+    assert "downloading" not in update.load_state()
+
+
+def test_marker_stays_when_boot_settings_break_mid_check(env, notice, monkeypatch):
+    # Arrange
+    env.publish("0.20.0")
+    _write_marker(0)
+    real = config.auto_update
+    calls = {"n": 0}
+
+    def flaky():
+        calls["n"] += 1
+        if calls["n"] > 1:
+            raise config.BootSettingsError("깨짐")
+        return real()
+
+    monkeypatch.setattr(config, "auto_update", flaky)
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=1))
+
+    # Assert
+    assert result == "off"
+    assert update.load_state()["downloading"] == {"version": "0.20.0", "resumes": 0}
+
+
+def test_resumed_check_downloads_higher_version_published_after_marker(env, notice, monkeypatch):
+    # Arrange — 표지는 0.20.0, 게시된 것은 0.21.0
+    env.publish("0.21.0")
+    _write_marker(0, "0.20.0")
+
+    # Act
+    result = update.check_once(now=T0 + timedelta(hours=1))
+
+    # Assert
+    assert result == "ok"
+    state = update.load_state()
+    assert state["pending"]["version"] == "0.21.0"
+    assert "downloading" not in state
+    assert (env.dir / "yakdong-rx-setup-0.21.0.exe").is_file()

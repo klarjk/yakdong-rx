@@ -9,7 +9,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from yakdong_rx import app as app_module
-from yakdong_rx import __version__, config
+from yakdong_rx import __version__, config, update
 
 TOKEN = "test-token-0123456789"
 HEADERS = {"x-yakdong-token": TOKEN, "sec-fetch-site": "same-origin"}
@@ -293,3 +293,112 @@ def test_get_settings_without_token_is_unauthorized(client):
 
     # Assert
     assert response.status_code == 401
+
+
+# ── 받기 알림 창구(008-N2) ───────────────────────────────────────────────────
+
+
+def test_update_status_without_token_is_unauthorized(client):
+    # Act
+    response = client.get("/api/settings/update-status", headers={"sec-fetch-site": "same-origin"})
+
+    # Assert
+    assert response.status_code == 401
+
+
+def test_update_status_returns_only_three_fields_from_counters(client, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(update, "enabled_here", lambda: True)
+    monkeypatch.setattr(update, "_notice_started", 4)
+    monkeypatch.setattr(update, "_notice_ready", 2)
+
+    # Act
+    response = get(client, "/api/settings/update-status")
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json() == {"active": True, "started": 4, "ready": 2}
+
+
+def test_update_status_is_false_zero_zero_when_not_windows_installer(client, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(update, "enabled_here", lambda: False)
+    monkeypatch.setattr(update, "_notice_started", 4)
+    monkeypatch.setattr(update, "_notice_ready", 2)
+
+    # Act
+    response = get(client, "/api/settings/update-status")
+
+    # Assert
+    assert response.json() == {"active": False, "started": 0, "ready": 0}
+
+
+def test_update_status_is_false_zero_zero_when_auto_update_is_off(client, boot_settings, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(update, "enabled_here", lambda: True)
+    monkeypatch.setattr(update, "_notice_started", 4)
+    monkeypatch.setattr(update, "_notice_ready", 2)
+    monkeypatch.setattr(config, "auto_update", lambda: False)
+
+    # Act
+    response = get(client, "/api/settings/update-status")
+
+    # Assert
+    assert response.json() == {"active": False, "started": 0, "ready": 0}
+
+
+def test_update_status_is_false_zero_zero_when_boot_settings_are_broken(client, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(update, "enabled_here", lambda: True)
+    monkeypatch.setattr(update, "_notice_started", 4)
+    monkeypatch.setattr(update, "_notice_ready", 2)
+
+    def broken():
+        raise config.BootSettingsError("깨짐")
+
+    monkeypatch.setattr(config, "auto_update", broken)
+
+    # Act
+    response = get(client, "/api/settings/update-status")
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json() == {"active": False, "started": 0, "ready": 0}
+
+
+def test_update_status_touches_no_fetch_and_no_state_file(client, tmp_path, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(update, "enabled_here", lambda: True)
+    monkeypatch.setattr(config, "UPDATE_DIR", tmp_path / "update")
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("창구가 업데이트 동작을 불렀다")
+
+    monkeypatch.setattr(update, "_fetch", forbidden)
+    monkeypatch.setattr(update, "save_state", forbidden)
+    monkeypatch.setattr(update, "load_state", forbidden)
+
+    # Act
+    response = get(client, "/api/settings/update-status")
+
+    # Assert
+    assert response.status_code == 200
+    assert not (tmp_path / "update").exists()
+
+
+def test_update_status_ignores_query_and_body(client, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(update, "enabled_here", lambda: True)
+    monkeypatch.setattr(update, "_notice_started", 4)
+    monkeypatch.setattr(update, "_notice_ready", 2)
+    plain = get(client, "/api/settings/update-status").json()
+
+    # Act
+    response = client.request(
+        "GET", "/api/settings/update-status?active=false&started=99&ready=99",
+        json={"active": False, "started": 99, "ready": 99}, headers=HEADERS,
+    )
+
+    # Assert
+    assert response.status_code == 200
+    assert response.json() == plain == {"active": True, "started": 4, "ready": 2}

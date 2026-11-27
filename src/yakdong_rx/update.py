@@ -74,6 +74,9 @@ FAILURE_CHECK_TIMEOUT_SECONDS = 60.0
 #: 같은 판의 적용 실패가 이 횟수가 되면 그 판은 더 적용하지 않는다(결정 5-3).
 MAX_APPLY_FAILURES = 2
 
+#: 끊긴 받기 표지로 20시간 간격을 무시하는 확인을 연달아 이 횟수까지만 한다(결정 1-4).
+MAX_RESUMES = 2
+
 _VERSION_RE = re.compile(r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _INFO_FIELDS = frozenset(
@@ -82,6 +85,12 @@ _INFO_FIELDS = frozenset(
 _CHANNEL_FILE = Path(__file__).resolve().parent / "update_channel.txt"
 _STATE_NAME = "state.json"
 _INSTALL_LOG_NAME = "install.log"
+
+
+# 받기 알림 사건 번호(결정 16-2). 메모리에만 있고 프로세스가 시작할 때 0이다.
+_notice_lock = threading.Lock()
+_notice_started = 0
+_notice_ready = 0
 
 
 class UpdateError(Exception):
@@ -264,6 +273,16 @@ def _valid_state(data: object) -> bool:
         isinstance(applying, dict) and all(isinstance(applying.get(key), str) for key in ("version", "at"))
     ):
         return False
+    downloading = data.get("downloading")
+    if downloading is not None and not (
+        isinstance(downloading, dict)
+        and isinstance(downloading.get("version"), str)
+        and _VERSION_RE.fullmatch(downloading["version"])
+        and isinstance(downloading.get("resumes"), int)
+        and not isinstance(downloading["resumes"], bool)
+        and downloading["resumes"] >= 0
+    ):
+        return False
     failures = data.get("failures", {})
     if not isinstance(failures, dict) or not all(
         isinstance(version, str)
@@ -400,17 +419,25 @@ def _due(state: Mapping[str, object], now: datetime) -> bool:
     return now - previous >= CHECK_SKIP_WITHIN
 
 
-def _download(state: dict, info: dict, info_bytes: bytes, sig_text: bytes, repo: str) -> str:
-    """설치기를 `.part`로 받아 크기·해시를 검증한 뒤 최종 이름으로 놓고 대기로 적는다(결정 2-2·6-3)."""
+def _download(state: dict, info: dict, info_bytes: bytes, sig_text: bytes, repo: str, resumes: int) -> str:
+    """설치기를 `.part`로 받아 크기·해시를 검증한 뒤 최종 이름으로 놓고 대기로 적는다(결정 2-2·6-3).
+
+    `.part`를 열기 직전에 끊김 표지를 적는다 — 받는 도중 프로세스가 끝나면 표지가 남는다(결정 1-4).
+    """
+    global _notice_started, _notice_ready
     version, name = info["version"], info["file"]
     config.UPDATE_DIR.mkdir(parents=True, exist_ok=True)
     part = config.UPDATE_DIR / (name + ".part")
     part.unlink(missing_ok=True)  # 지난번에 끊긴 조각
     final = config.UPDATE_DIR / name
     url = f"https://github.com/{repo}/releases/download/v{version}/{name}"
+    state["downloading"] = {"version": version, "resumes": resumes}
+    save_state(state)
     try:
         try:
             with open(part, "xb") as handle:
+                with _notice_lock:
+                    _notice_started += 1
                 received = _fetch(url, info["size"], sink=handle)
         except OSError as exc:
             raise UpdateError("disk", reason=type(exc).__name__) from exc
@@ -432,11 +459,14 @@ def _download(state: dict, info: dict, info_bytes: bytes, sig_text: bytes, repo:
         "info": base64.b64encode(info_bytes).decode("ascii"),
         "sig": sig_text.strip().decode("ascii"),
     }
+    state.pop("downloading", None)  # 대기를 적는 같은 쓰기에서 표지를 지운다(결정 1-4)
     save_state(state)
+    with _notice_lock:
+        _notice_ready += 1
     return "ok"
 
 
-def _check(state: dict, channel: str, repo: str) -> str:
+def _check(state: dict, channel: str, repo: str, resumes: int) -> str:
     base = f"https://github.com/{repo}/releases/latest/download"
     info_bytes = _fetch(f"{base}/{INFO_NAME}", MAX_INFO_BYTES)
     if info_bytes is None:
@@ -453,14 +483,15 @@ def _check(state: dict, channel: str, repo: str) -> str:
     pending = state.get("pending")
     if pending is not None and pending["version"] == version and (config.UPDATE_DIR / pending["file"]).is_file():
         return "ok"
-    return _download(state, info, info_bytes, sig_text, repo)
+    return _download(state, info, info_bytes, sig_text, repo, resumes)
 
 
 def check_once(*, force: bool = False, now: datetime | None = None) -> str:
     """확인 한 번. 결과 코드를 돌려주고 한 줄 남긴다. 예외를 올리지 않는다(결정 15-1).
 
     20시간 안에 확인했으면 건너뛴다(`force`는 기동 실패 경로, 결정 3-9). 확인을 시작하면 시각을 먼저 적는다 —
-    실패해도 다음 시도는 20시간 뒤다(결정 1-3).
+    실패해도 다음 시도는 20시간 뒤다(결정 1-3). 예외는 끊긴 받기 표지다 — 표지의 판이 지금 판보다 높고
+    예외를 쓴 횟수가 상한 전이면 20시간 안이어도 처음부터 다시 확인한다(결정 1-4).
     """
     try:
         if not config.auto_update():
@@ -469,8 +500,20 @@ def check_once(*, force: bool = False, now: datetime | None = None) -> str:
         return "off"
     now = now or datetime.now(timezone.utc)
     state = load_state()
+    marker = state.get("downloading")
+    stale = marker is not None and not is_newer(marker["version"], __version__)
+    if stale:
+        state.pop("downloading")  # 그 사이 손 설치 — 앞당길 이유가 없다
+        marker = None
+    resumes = 0
     if not force and not _due(state, now):
-        return "skip"
+        if marker is None or marker["resumes"] >= MAX_RESUMES:
+            if stale:
+                _save_quietly(state)
+            _log_result("skip", None, reason="interval" if marker is None else "resume_limit")
+            return "skip"
+        resumes = marker["resumes"] + 1
+        _log_result("resume", marker["version"], reason="interrupted")
     state["last_check"] = _now_iso(now)
     target = None
     try:
@@ -480,21 +523,53 @@ def check_once(*, force: bool = False, now: datetime | None = None) -> str:
         if not repo:
             result = "not_configured"
         else:
-            result = _check(state, channel, repo)
+            result = _check(state, channel, repo, resumes)
             target = state.get("pending", {}).get("version") if result == "ok" else None
+        _clear_marker(state)
     except UpdateError as exc:
+        _clear_marker(state)
         _log_result(exc.code, exc.claimed or target, status=exc.status, reason=exc.reason)
         return exc.code
     except config.BootSettingsError:
         return "off"  # 확인 도중 부트 설정이 깨졌다 — 끄기 여부를 모르면 열지 않는다
     except OSError as exc:
+        _clear_marker(state)
         _log_result("disk", target, reason=type(exc).__name__)
         return "disk"
     _log_result(result, target)
     return result
 
 
-_INFO_RESULTS = frozenset({"ok", "no_update", "not_found", "not_configured", "off", "format"})
+def _save_quietly(state: Mapping[str, object]) -> None:
+    """표지를 지우는 쓰기. 실패하면 표지가 남아 한 번 더 앞당겨 확인할 뿐이다 — 상한이 묶는다(결정 1-4)."""
+    try:
+        save_state(state)
+    except OSError as exc:
+        logger.warning("업데이트 상태 쓰기 실패 (step=check reason=%s)", type(exc).__name__)
+
+
+def _clear_marker(state: dict) -> None:
+    """확인이 결과 코드를 내며 끝났다 — 끊김 표지를 지운다. 정상 반환과 실패 처리 갈래에서만 부른다."""
+    if state.pop("downloading", None) is not None:
+        _save_quietly(state)
+
+
+def notice_status() -> dict[str, object]:
+    """받기 알림 창구의 값(결정 16-1·16-2). 켬 여부와 메모리의 사건 번호만 읽는다.
+
+    `_fetch`·상태 파일·확인·받기·적용 어느 것도 부르지 않는다. 맥·개발 실행·끔이면 거짓·0·0이다(16-5).
+    """
+    try:
+        active = enabled_here() and config.auto_update()
+    except config.BootSettingsError:
+        active = False
+    if not active:
+        return {"active": False, "started": 0, "ready": 0}
+    with _notice_lock:
+        return {"active": True, "started": _notice_started, "ready": _notice_ready}
+
+
+_INFO_RESULTS = frozenset({"ok", "no_update", "not_found", "not_configured", "off", "format", "skip", "resume"})
 
 
 def _log_result(code: str, target: str | None, *, status: int | None = None, reason: str | None = None) -> None:

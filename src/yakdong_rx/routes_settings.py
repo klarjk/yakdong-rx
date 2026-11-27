@@ -5,6 +5,7 @@
 숫자는 입력칸으로 돌아가므로 전부 ``format_exact`` 문자열이다(ADR-002 3-4).
 
 이 모듈은 ``settings``의 함수만 부르고 스키마를 고치지 않는다(ADR-001 §1 구속 대상).
+받기 알림 창구 하나만 ``update``의 읽기 함수를 부른다(ADR-006 16-1).
 DB 위치·포트는 보여 주기만 한다(원장님 결정 2026-10-04) — 저장 본문에 그 칸이 없다.
 """
 from __future__ import annotations
@@ -16,7 +17,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from yakdong_rx import __version__, config, db, numfmt, publish, settings
+from yakdong_rx import __version__, config, db, numfmt, publish, settings, update
 
 # 접두·태그 줄은 001-N18이 쓰고 이후 아무도 고치지 않는다(ADR-002 2-2).
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -107,6 +108,16 @@ class SettingsIn(BaseModel):
     backup_dir: Text | None
     backup_keep: Text
     auto_update: bool
+
+
+class UpdateStatusOut(BaseModel):
+    """받기 알림 창구(ADR-006 16-2). 칸을 더하지 않는다. 맥·개발 실행·끔이면 거짓·0·0이다."""
+
+    active: bool
+    #: 이 프로세스에서 설치기 받기를 시작한 횟수.
+    started: int
+    #: 이 프로세스에서 받기를 마쳐 대기로 적은 횟수.
+    ready: int
 
 
 class FieldErrorOut(BaseModel):
@@ -249,6 +260,12 @@ def save_settings(body: SettingsIn) -> SettingsOut:
                 ).model_dump(),
             )
     return _settings_out()
+
+
+@router.get("/update-status")
+def update_status() -> UpdateStatusOut:
+    """받기 알림용 읽기 창구. 입력을 받지 않고 업데이트 동작에 아무것도 쓰거나 부르지 않는다(ADR-006 16-1)."""
+    return UpdateStatusOut(**update.notice_status())
 
 
 @router.post("/name-preview")
