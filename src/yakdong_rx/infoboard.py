@@ -1,4 +1,5 @@
 """정보판 집계 — 3열 환자 카드 아래 목록 자리의 숫자와 자주 쓰는 약재·서식(ADR-005 결정 5).
+자주 쓰는 약재는 처방 수가 아니라 그 약재의 저장된 그램(``prescription_item.gram``) 합으로 줄 세운다(2026-11-27 원장님).
 
 그때그때 SQL로 센다. 미리 셈한 표·캐시가 없고 아무것도 쓰지 않는다. 지운 처방은 어디서도 세지 않는다.
 환자 이름·차트번호를 내지 않는다 — 처방명·약재명만이다. 숫자는 천 단위 쉼표 문자열이다.
@@ -45,6 +46,11 @@ def _comma(value: int) -> str:
     return f"{value:,}"
 
 
+def _grams(value: float) -> str:
+    """그램 합의 표시 — 1년 합이라 정수 그램으로 반올림하고 천 단위 쉼표. 숫자 칸(52px)에 ``12,345g``까지 들어간다."""
+    return f"{round(value):,}g"
+
+
 def _scalar(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> int:
     return int(conn.execute(sql, params).fetchone()[0])
 
@@ -68,10 +74,10 @@ def board(conn: sqlite3.Connection, today: date) -> Board:
         conn, f"SELECT COUNT(*) FROM prescription WHERE {live} AND date > ? AND date <= ?", window
     )
     herb_rows = conn.execute(
-        "SELECT i.herb_name AS name, COUNT(DISTINCT i.prescription_id) AS n "
+        "SELECT i.herb_name AS name, SUM(i.gram) AS n "
         "FROM prescription_item i JOIN prescription p ON p.id = i.prescription_id "
         "WHERE p.deleted_at IS NULL AND p.date > ? AND p.date <= ? "
-        "AND i.herb_name IS NOT NULL AND i.herb_name <> '' "
+        "AND i.herb_name IS NOT NULL AND i.herb_name <> '' AND i.gram > 0 "
         "GROUP BY i.herb_name ORDER BY n DESC, i.herb_name LIMIT ?",
         (*window, HERB_LIMIT),
     ).fetchall()
@@ -95,7 +101,7 @@ def board(conn: sqlite3.Connection, today: date) -> Board:
         ),
         herbs_caption=f"최근 1년 · 처방 {_comma(in_window)}건 중",
         herbs=[
-            HerbUse(name=row["name"], count=f"{_comma(row['n'])}건", bar=round(row["n"] * 100 / top))
+            HerbUse(name=row["name"], count=_grams(row["n"]), bar=round(row["n"] * 100 / top))
             for row in herb_rows
         ],
         formulas_caption="최근 1년",

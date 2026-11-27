@@ -23,7 +23,7 @@ def _patient(conn, n: int = 1) -> int:
     return cur.lastrowid
 
 
-def _rx(conn, pid, day, name="가짜탕", herbs=("황기",), deleted=False, batch=None) -> int:
+def _rx(conn, pid, day, name="가짜탕", herbs=("황기",), deleted=False, batch=None, gram=10) -> int:
     cur = conn.execute(
         "INSERT INTO prescription (patient_id, patient_no, patient_name, date, formula_name, deleted_at, import_batch)"
         " VALUES (?, '1', '가짜', ?, ?, ?, ?)",
@@ -31,8 +31,8 @@ def _rx(conn, pid, day, name="가짜탕", herbs=("황기",), deleted=False, batc
     )
     for n, herb in enumerate(herbs, 1):
         conn.execute(
-            "INSERT INTO prescription_item (prescription_id, item_no, herb_name, don) VALUES (?, ?, ?, 1)",
-            (cur.lastrowid, n, herb),
+            "INSERT INTO prescription_item (prescription_id, item_no, herb_name, don, gram) VALUES (?, ?, ?, 1, ?)",
+            (cur.lastrowid, n, herb, gram),
         )
     return cur.lastrowid
 
@@ -132,16 +132,25 @@ def test_year_window_drops_365_days_ago_and_keeps_the_next_day_and_today(conn, p
 # ── 자주 쓰는 약재 ──────────────────────────────────────────────────────────────
 
 
-def test_herb_counts_prescriptions_not_lines(conn, pid):
-    _rx(conn, pid, "2026-11-01", herbs=("황기", "황기", "감초"))
-    _rx(conn, pid, "2026-11-02", herbs=("감초",))
+def test_herb_ranks_by_total_grams_not_prescription_count(conn, pid):
+    for _ in range(3):
+        _rx(conn, pid, "2026-11-01", herbs=("감초",), gram=4)  # 3건 · 12g
+    _rx(conn, pid, "2026-11-02", herbs=("황기",), gram=30)  # 1건 · 30g
+
+    herbs = [(h.name, h.count) for h in infoboard.board(conn, TODAY).herbs]
+
+    assert herbs == [("황기", "30g"), ("감초", "12g")]
+
+
+def test_same_herb_twice_in_one_prescription_adds_both_lines(conn, pid):
+    _rx(conn, pid, "2026-11-01", herbs=("황기", "황기", "감초"), gram=7.5)
 
     herbs = {h.name: h.count for h in infoboard.board(conn, TODAY).herbs}
 
-    assert herbs == {"황기": "1건", "감초": "2건"}
+    assert herbs == {"황기": "15g", "감초": "8g"}  # 7.5 → 8 (짝수 쪽 반올림)
 
 
-def test_herbs_sorted_by_count_then_name_limited_to_eight_with_bars(conn, pid):
+def test_herbs_sorted_by_grams_then_name_limited_to_eight_with_bars(conn, pid):
     for _ in range(3):
         _rx(conn, pid, "2026-11-01", herbs=("다약",))
     _rx(conn, pid, "2026-11-02", herbs=("나약", "가약", "라약", "마약", "바약", "사약", "아약", "자약", "차약"))
@@ -150,7 +159,24 @@ def test_herbs_sorted_by_count_then_name_limited_to_eight_with_bars(conn, pid):
 
     assert [h.name for h in herbs] == ["다약", "가약", "나약", "라약", "마약", "바약", "사약", "아약"]
     assert [h.bar for h in herbs] == [100] + [33] * 7  # 1위가 100, 나머지는 반올림
-    assert herbs[0].count == "3건"
+    assert herbs[0].count == "30g"
+
+
+def test_herb_gram_sum_rounds_to_whole_grams_with_thousands_separator(conn, pid):
+    _rx(conn, pid, "2026-11-01", herbs=("황기",), gram=1234.6)
+    _rx(conn, pid, "2026-11-02", herbs=("감초",), gram=2.4)
+
+    herbs = {h.name: h.count for h in infoboard.board(conn, TODAY).herbs}
+
+    assert herbs == {"황기": "1,235g", "감초": "2g"}
+
+
+def test_herb_lines_without_grams_are_left_out(conn, pid):
+    _rx(conn, pid, "2026-11-01", herbs=("가져온약",), gram=None, batch="b1")  # 가져온 처방은 그램이 빌 수 있다
+    _rx(conn, pid, "2026-11-01", herbs=("영약",), gram=0)
+    _rx(conn, pid, "2026-11-02", herbs=("황기",))
+
+    assert [h.name for h in infoboard.board(conn, TODAY).herbs] == ["황기"]
 
 
 def test_blank_herb_names_are_not_counted(conn, pid):
@@ -233,6 +259,6 @@ def test_info_board_route_reports_saved_prescription_without_patient_identity(cl
     assert res.status_code == 200, res.text
     body = res.json()
     assert (body["patients"], body["prescriptions"], body["this_month"], body["user_formulas"]) == ("1", "1", "1", "0")
-    assert body["herbs"] == [{"name": "황기", "count": "1건", "bar": 100}]
+    assert body["herbs"] == [{"name": "황기", "count": "24g", "bar": 100}]  # 3돈 × 2첩 × 4g
     assert body["formulas"] == [{"name": "가짜탕", "badge": None, "count": "1건"}]
     assert "홍길동" not in res.text and "90210" not in res.text
