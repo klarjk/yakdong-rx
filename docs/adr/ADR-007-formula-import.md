@@ -236,6 +236,7 @@ def in_formula_folder(display: str) -> bool:
   - `on=False`: 되돌린다(`skipped`, `overwrite=False`).
   - 조건에 맞지 않는 번호(가져옴·다른 사유·그 사이 결과가 비워짐)는 바꾸지 않고 응답에서 뺀다. 오류로 막지 않는다.
   - 템플릿 저장(`forget_checks`)으로 결과가 비워지면 선택과 대상도 함께 비워진다.
+- **전체 선택(007-N3 결정).** `OverwriteIn`에 `all: bool = False`를 더한다. `all=True`면 `ids`를 보지 않고 세션의 `reason="name_taken"`·대상 있는 서식 결과 전부에 `on`을 적용한다(50개 한도는 `ids`에만). 응답은 바뀐 개수와 처음 50개 결과다.
 - `GET /skipped`는 `reason="name_taken"`인 결과를 체크 여부와 무관하게 싣는다(화면이 체크 상자를 다시 그릴 수 있게).
   `by_reason["name_taken"]`도 둘을 합쳐 센다.
 - 가져오기의 저장 호출:
@@ -265,6 +266,9 @@ def in_formula_folder(display: str) -> bool:
 - `CountsOut`: 기존 다섯 칸(두 갈래 합)은 그대로 두고 `by_kind: {patient: KindCounts, formula: KindCounts}`를 더한다(`KindCounts`는 같은
   다섯 칸). 화면은 갈래별 수를 빼서 셈하지 않고 이 칸을 그대로 보인다.
 - 결과 스키마가 바뀌므로 `npm run gen:api`로 생성 타입을 다시 만든다(커밋하지 않음 — 기존 규칙).
+
+- **표시 달린 서식 결과 목록(007-N3 결정).** 화면 B안의 서식 칸은 표시(`patient_info`·`caution="unknown"`)가 달린 서식을 상태와 무관하게 보인다. `GET /formula-flags`(응답 `ResultsOut`, 최대 200건 + `truncated`)를 더해 세션의 서식 결과 중 표시가 하나라도 있는 것을 돌려준다. 화면은 차례 결과를 쌓지 않는다.
+- **서식 찾기 딱지(007-N3 결정).** 서식 찾기 후보 `FormulaCandidate`와 내 서식 목록 응답에 `caution_kept: bool`을 더하고, 화면은 참이면 강조색 없는 작은 딱지 「복용주의 그대로」를 단다.
 
 #### 5-2. 차례
 
@@ -471,7 +475,6 @@ def in_formula_folder(display: str) -> bool:
 ## 확정하지 않은 것
 
 - 화면 모양(007-N3): 서식 단추 줄 문구, 결과 목록에서 갈래 표시, 「같은 이름 있음」 묶음의 체크 상자, 「환자 정보 있음」·복용주의 못 읽음 표시 모양.
-- 서식 찾기 후보·내 서식 목록에 「복용주의 그대로」 표시를 달지(달면 `FormulaCandidate.caution_kept` 칸 하나) — 007-N3.
 - 확장 창구 초안이 `caution_kept`를 싣는 길 — 비공개 확장 쪽이 요청할 때.
 - 엑셀 실물 저장본·다른 프로그램이 다시 저장한 파일에서의 관계 구조·강조 판정 — 007-N6 결과로 6-1·6-2를 고친다.
 - README 「서식 폴더」 안내 문구 — 007-N4.
@@ -504,4 +507,4 @@ API(7절)에 `/overwrite`와 결과·개수 칸 추가, 결과 계약(7-1 「처
 
 ## Date
 
-2026-11-27
+2026-11-27 (개정 1 2026-11-27: 007-N3 화면 결정 — 덮어쓰기 전체 선택 `all`, `GET /formula-flags`, 서식 찾기 딱지 `caution_kept`)
