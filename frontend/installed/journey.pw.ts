@@ -136,6 +136,7 @@ test("설치본에서 처방을 쓰고 저장·발행한 뒤 엑셀 처방전을
 
     await test.step("엑셀 가져오기", async () => {
       await app.getByRole("navigation", { name: "메뉴" }).getByRole("link", { name: "설정" }).click();
+      await app.getByRole("navigation", { name: "설정 묶음" }).getByRole("button", { name: "엑셀 처방전 가져오기" }).click();
       await app.getByRole("button", { name: "가져오기 시작" }).click();
       await expect(app.getByRole("heading", { name: "엑셀 처방전 가져오기" })).toBeVisible();
 
