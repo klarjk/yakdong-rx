@@ -148,7 +148,7 @@ test("설치본에서 처방을 쓰고 저장·발행한 뒤 엑셀 처방전을
       await expect(app.getByText("샘플 템플릿을 저장했습니다. 이제 나머지 파일을 넣어 주세요.")).toBeVisible();
 
       // 가져올 파일
-      await app.getByRole("button", { name: "파일 고르기" }).click();
+      await app.getByRole("button", { name: "파일 고르기", exact: true }).click();
       await answerFileDialog(join(fixtures, "정상-1.xlsx"));
       await expect(app.getByText("넣은 파일 1개")).toBeVisible();
       await app.getByRole("button", { name: "미리보기" }).click();
