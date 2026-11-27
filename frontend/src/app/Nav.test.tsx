@@ -60,7 +60,7 @@ describe("Nav", () => {
     renderNav();
 
     const labels = screen.getAllByRole("link").map((a) => a.textContent);
-    expect(labels).toEqual(["처방전", "비교0/3", "불러오기", "설정"]);
+    expect(labels).toEqual(["처방전", "비교", "불러오기", "설정"]);
   });
 
   it("편집 상태가 none이면 저장 표시가 없고 set_dirty(false)가 불린다", async () => {

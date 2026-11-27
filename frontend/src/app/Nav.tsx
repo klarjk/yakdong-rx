@@ -1,7 +1,7 @@
 // 상단 띠·메뉴 — console-look 사양서 3-1. 왼쪽부터 앱 아이콘 · 앱 이름 · 메뉴 · 빈 자리 · 편집 상태 딱지.
 // 상태 점 자리에 약탕기 아이콘을 둔다(2026-11-24 원장님 — 개편 전 화면처럼).
 // 되돌리기 화면(/prescription/deleted)은 메뉴에 없다 — 처방전 화면의 「삭제한 처방」 링크로 간다(경로는 routes.tsx에 남아 있다).
-// 「비교」 옆의 담긴 수 딱지와 담기 알림은 ADR-005 결정 7이 더했다(사양서 3절).
+// 「비교」 옆의 담긴 수 딱지와 담기 알림은 ADR-005 결정 7이 더했다(사양서 3절). 담긴 것이 없으면 딱지를 숨긴다(2026-11-27 원장님).
 import { NavLink } from "react-router";
 
 import { MAX_PICKS, useCompare } from "@/features/compare/state";
@@ -28,13 +28,13 @@ export function Nav() {
             key={item.to}
             to={item.to}
             end={item.end}
-            aria-label={item.to === "/compare" ? `비교, ${MAX_PICKS}개 중 ${picks.length}개 담김` : undefined}
+            aria-label={item.to === "/compare" && picks.length > 0 ? `비교, ${MAX_PICKS}개 중 ${picks.length}개 담김` : undefined}
             className={({ isActive }) =>
               "rounded-chip border px-2.5 py-0.5 text-body text-ok no-underline " +
               (isActive ? "border-current font-bold" : "border-transparent font-normal opacity-70")
             }
           >
-            {item.to === "/compare" ? (
+            {item.to === "/compare" && picks.length > 0 ? (
               <>
                 {item.label}
                 <span className="ml-1 rounded-chip bg-primary px-1.5 py-px font-mono text-caption font-bold text-on-primary">
