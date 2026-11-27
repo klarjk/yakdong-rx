@@ -1,0 +1,186 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>007-N3 확정 시안 — 가져오기 화면 서식 갈래(갈래 두 칸)</title><style>
+@font-face{font-family:"Pretendard Variable";font-weight:45 920;src:url("file:///Users/klar/Projects/yakdong-rx/frontend/public/fonts/PretendardVariable.woff2") format("woff2")}
+:root{--color-bg:#191715;--color-sunken:#141210;--color-surface:#221f1c;--color-surface-soft:#36302b;--color-ink:#ece6e1;--color-muted:#a99c91;--color-faint:#6b6159;--color-line:#36302b;--color-line-strong:#4a423b;--color-primary:#6ebc44;--color-primary-hover:#82c95a;--color-on-primary:#0f1a0a;--color-ok:#9fd67a;--color-ok-soft:#1c2a14;--color-warn:#fed7ca;--color-warn-soft:#4a3128;--color-danger:#ffdad6;--color-danger-soft:#5e1512;--color-info:#9cc0dd;--color-info-soft:#172430;--color-wood:#c9a294;--color-wood-soft:#3a2f2a;--color-focus:#6ebc44;
+--radius-chip:6px;--radius-field:8px;--font-sans:"Pretendard Variable","Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;background:#0d0c0b;color:var(--color-ink);font-family:var(--font-sans);font-size:15px;line-height:23px}
+:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.mockhead{padding:16px 24px 4px;color:var(--color-muted);font-size:13px;line-height:18px}
+.mockhead b{color:var(--color-ink);font-size:15px}
+.frames{display:flex;gap:24px;align-items:flex-start;padding:12px 24px 32px;width:max-content}
+.framewrap>h6{margin:0 0 6px;font-size:12px;line-height:16px;font-weight:400;color:var(--color-faint)}
+.frame{background:var(--color-bg);padding:24px 28px;display:flex;flex-direction:column;gap:16px}
+body.only .mockhead,body.only .framewrap>h6{display:none}
+body.only .frames{padding:0;gap:0}
+h1{margin:0;font-size:21px;line-height:28px;font-weight:700}
+p{margin:0}
+.muted{color:var(--color-muted)}.faint{color:var(--color-faint)}
+.small{font-size:13px;line-height:18px}.cap{font-size:12px;line-height:16px}
+.tab{font-variant-numeric:tabular-nums}
+b,.b{font-weight:700}
+.pagehead{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.card{background:var(--color-surface);border-radius:var(--radius-field);padding:16px 20px}
+.card>header{margin-bottom:12px;font-size:13px;line-height:18px;color:var(--color-muted)}
+.col{display:flex;flex-direction:column}.g1{gap:4px}.g2{gap:8px}.g3{gap:12px}.g4{gap:16px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border:0;border-radius:var(--radius-chip);background:var(--color-surface-soft);color:var(--color-ink);font:inherit;white-space:nowrap;cursor:pointer}
+.btn:hover:enabled{background:var(--color-line-strong)}
+.btn.soft{color:var(--color-muted)}
+.btn:disabled{color:var(--color-faint);cursor:default}
+.btn.primary{height:56px;min-width:150px;padding:0 24px;border-radius:var(--radius-field);background:var(--color-primary);color:var(--color-on-primary);font-size:17px;font-weight:600}
+.btn.primary:hover:enabled{background:var(--color-primary-hover)}
+.btn.primary:disabled{background:var(--color-sunken);color:var(--color-faint)}
+.rowlabel{font-size:13px;line-height:18px;color:var(--color-muted);min-width:92px}
+.drop{border:2px dashed var(--color-line);border-radius:var(--radius-field);padding:12px 16px;font-size:13px;line-height:18px;color:var(--color-muted)}
+.badge{display:inline-flex;align-items:center;flex-shrink:0;border-radius:var(--radius-chip);padding:3px 8px;font-size:12px;line-height:16px;white-space:nowrap;background:var(--color-wood-soft);color:var(--color-wood)}
+.badge.warn{background:var(--color-warn-soft);color:var(--color-warn)}
+.badge.plain{background:var(--color-sunken);color:var(--color-muted)}
+.notice{border-radius:var(--radius-field);padding:12px;display:flex;flex-direction:column;gap:4px}
+.notice.warn{background:var(--color-warn-soft);color:var(--color-warn)}
+.notice.info{background:var(--color-info-soft);color:var(--color-info)}
+.notice .t{font-size:17px;line-height:24px;font-weight:600}
+.ov{border:1px solid var(--color-line);border-radius:var(--radius-field);padding:12px 16px;display:flex;flex-direction:column;gap:8px}
+.bar{height:12px;border-radius:var(--radius-chip);background:var(--color-sunken);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--color-primary)}
+details>summary{cursor:pointer}
+details>ul,ul.plain{list-style:none;margin:4px 0 0;padding:0 0 0 16px;font-size:13px;line-height:18px}
+ul.plain{padding:0;margin:0}
+details>ul>li{padding:2px 0}
+.sec{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--color-line);font-size:13px;line-height:18px;font-weight:400;color:var(--color-muted);display:flex;gap:8px;align-items:center}
+.inset{background:var(--color-sunken);border-radius:var(--radius-chip);padding:10px 14px}
+/* 체크 상자 */
+.cb{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.cb input{appearance:none;margin:0;width:18px;height:18px;flex-shrink:0;border:1.5px solid var(--color-muted);border-radius:4px;background:var(--color-sunken);display:grid;place-content:center;cursor:pointer}
+.cb input:checked,.cb input:indeterminate{background:var(--color-primary);border-color:var(--color-primary)}
+.cb input:checked::after{content:"";width:9px;height:5px;border-left:2px solid var(--color-on-primary);border-bottom:2px solid var(--color-on-primary);transform:translateY(-1px) rotate(-45deg)}
+.cb input:indeterminate::after{content:"";width:9px;height:2px;background:var(--color-on-primary)}
+.owlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.owlist li{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--color-line);min-height:36px}
+.owlist li.head{border-top:0;color:var(--color-muted);font-size:13px;line-height:18px}
+.owlist .nm{font-weight:600;min-width:104px}
+.owlist .fl{color:var(--color-muted);font-size:13px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.owlist .st{font-size:13px;line-height:18px;color:var(--color-muted);white-space:nowrap}
+.owlist li.on .st{color:var(--color-warn)}
+.ownote{font-size:13px;line-height:18px;color:var(--color-muted)}
+.ownote.on{color:var(--color-warn)}
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:12px;align-items:start}.pane{background:var(--color-sunken);border-radius:var(--radius-chip);padding:12px 14px;display:flex;flex-direction:column;gap:8px}.pane>h3{margin:0;font-size:15px;line-height:23px;font-weight:700;display:flex;align-items:baseline;gap:8px}.pane>h3 span{font-weight:400}.tally{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;line-height:18px;color:var(--color-muted);padding-bottom:8px;border-bottom:1px solid var(--color-line)}.tally b{color:var(--color-ink)}.sub{margin:6px 0 0;font-size:13px;line-height:18px;font-weight:400;color:var(--color-muted)}.pane .owlist .fl{display:block}
+.owscroll{max-height:288px;overflow-y:auto}
+.cb input:disabled{opacity:.5;cursor:default}
+.notice.error{background:var(--color-danger-soft);color:var(--color-danger)}
+.notice.sm .t{font-size:15px;line-height:23px}
+.empty{font-size:13px;line-height:18px;color:var(--color-muted)}
+.fpanel{background:var(--color-surface);border-radius:var(--radius-field);padding:12px;display:flex;flex-direction:column;gap:8px}
+.fpanel label{font-size:13px;line-height:18px;color:var(--color-muted)}
+.fpanel .field{height:44px;border:1px solid var(--color-line-strong);border-radius:var(--radius-field);background:var(--color-sunken);padding:0 12px;display:flex;align-items:center;font-size:17px}
+.lrow{display:flex;align-items:center;gap:14px;height:52px;padding:0 14px;border-radius:var(--radius-chip)}
+.lrow.hover{background:var(--color-surface-soft)}
+.lrow .nm{flex:1;min-width:0;font-size:17px;line-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow .src{font-size:12px;line-height:16px;color:var(--color-muted)}
+</style></head><body><div class="mockhead"><b>007-N3 확정 시안 — 갈래 두 칸</b><br>전체 진행 아래를 [환자 처방 | 서식] 두 칸으로 가른다. 서식에 관한 것은 전부 오른쪽 칸에 모인다. 아래로 상태별 조각(보류·서식 없음·도는 중·오류·가져온 뒤)과 서식 찾기 딱지 조각이 이어진다.<br>체크 상자는 눌러 볼 수 있습니다. 모든 이름·파일은 가짜 값입니다.</div><div class="frames" id="frames" style="flex-wrap:wrap;max-width:2400px"></div><script>
+const TAKEN=[
+ {id:1,name:'쌍화탕',file:'처방전/서식/보약/쌍화탕.xlsx',on:true},
+ {id:2,name:'보중익기탕',file:'처방전/서식/보약/보중익기탕.xlsx',on:true,caution:'복용주의 도형 없음'},
+ {id:3,name:'갈근탕',file:'처방전/서식/감기/갈근탕.xlsx',pi:true},
+ {id:4,name:'소청룡탕',file:'처방전/서식/감기/소청룡탕.xlsx'},
+ {id:5,name:'육미지황탕',file:'처방전/서식/보약/육미지황탕.xlsx'}];
+const REPEATED=[
+ {name:'십전대보탕',file:'처방전/서식/보약/십전대보탕.xlsx'},
+ {name:'십전대보탕',file:'처방전/서식/옛 서식/십전대보탕 (2).xlsx'},
+ {name:'반하사심탕',file:'처방전/서식/소화/반하사심탕.xlsx'},
+ {name:'반하사심탕',file:'처방전/서식/소화/반하사심탕 수정.xlsx'}];
+const OKFLAG=[
+ {name:'은교산',file:'처방전/서식/감기/은교산.xlsx',pi:true},
+ {name:'평위산',file:'처방전/서식/소화/평위산.xlsx',pi:true,caution:'복용주의 도형 글자가 서식과 다름'},
+ {name:'귀비탕',file:'처방전/서식/보약/귀비탕.xlsx',caution:'복용주의 9개가 모두 강조됨'}];
+const PSKIP=[
+ {label:'중복',n:4,files:[['처방전/2019/홍길동_0001_190312.xlsx','같은 날짜·같은 처방이 이미 있습니다'],['처방전/2019/홍길동_0001_190312 (2).xlsx','같은 날짜·같은 처방이 이미 있습니다']],more:2},
+ {label:'필수 항목 없음',n:2,files:[['처방전/2021/새 처방전.xlsx','차트번호가 비어 있습니다'],['처방전/2021/복사본.xlsx','날짜가 비어 있습니다']],more:0}];
+const MSG_REP='넣을 파일 가운데 같은 이름의 서식이 둘 이상입니다 — 하나만 남겨 주세요';
+const MSG_TAKEN='같은 이름의 내 서식이 이미 있습니다 — 덮어쓰려면 체크해 주세요';
+const cnote=r=>'복용주의를 읽지 못했습니다('+r+') — 이 서식은 얹을 때 복용주의를 건드리지 않습니다.';
+const PI_NOTE='환자 칸(날짜·차트번호·이름)은 버리고 빈칸 서식으로 넣습니다. 환자 처방 파일이 서식 폴더에 잘못 들어간 것은 아닌지 확인해 주세요.';
+const LABEL={main:'미리보기를 마친 상태',hold:'서식 보류 — 미리보기 뒤에 서식 폴더를 더 넣음',empty:'서식이 없는 세션(환자 처방만 넣음)',running:'미리보기 도는 중(불러오는 중)',error:'오류 — 덮어쓰기 선택 요청 실패',done:'가져오기를 마친 뒤'};
+const nOn=()=>TAKEN.filter(t=>t.on).length;
+function counts(st){const n=nOn();
+ let P={total:128,imported:0,skipped:6,ok:122,unchecked:0},F={total:48,imported:0,skipped:10-n,ok:38+n,unchecked:0};
+ if(st==='hold'){F.total=66;F.unchecked=18;}
+ if(st==='empty')F={total:0,imported:0,skipped:0,ok:0,unchecked:0};
+ if(st==='running'){P={total:128,imported:0,skipped:0,ok:0,unchecked:128};F={total:48,imported:0,skipped:0,ok:0,unchecked:48};}
+ if(st==='done'){P={total:128,imported:122,skipped:6,ok:0,unchecked:0};F={total:48,imported:40,skipped:8,ok:0,unchecked:0};}
+ const T={};for(const k in P)T[k]=P[k]+F[k];return{P,F,T,n};}
+const btn=(t,c='',d=false)=>'<button class="btn '+c+'"'+(d?' disabled':'')+'>'+t+'</button>';
+const badge=(t,c='')=>'<span class="badge '+c+'">'+t+'</span>';
+const flags=r=>(r.pi?badge('환자 정보 있음','warn'):'')+(r.caution?badge('복용주의 못 읽음'):'');
+const cb=(attr,label,checked)=>'<label class="cb"><input type="checkbox" '+attr+(checked?' checked':'')+'>'+(label?'<span>'+label+'</span>':'')+'</label>';
+function owNote(n){return n===0
+ ?'<p class="ownote">체크하지 않은 서식은 건너뜁니다 — 지금 있는 내 서식이 그대로 남습니다.</p>'
+ :'<p class="ownote on" role="status"><b>체크한 '+n+'개는 지금 있는 내 서식을 지우고 파일 내용으로 바꿉니다. 되돌릴 수 없습니다.</b> 가져오기 직전에 처방 DB를 자동으로 백업하므로, 잘못 덮었으면 그 백업으로만 되돌릴 수 있습니다.</p>';}
+function entry(total,dis){return ''
+ +'<div class="row">'+btn('파일 고르기','',dis)+btn('폴더 고르기','',dis)+'<span>넣은 파일 <b class="tab">'+total+'</b>개</span></div>'
+ +'<p class="small muted" style="margin-top:-8px">폴더째 넣으면 그 안의 <b style="color:var(--color-ink)">서식</b> 폴더에 든 파일은 서식(내 서식)으로 들어갑니다.</p>'
+ +'<div class="row"><span class="rowlabel">서식으로 넣기</span>'+btn('서식 파일 고르기','',dis)+btn('서식 폴더 고르기','',dis)+'<span class="small muted">고른 것은 폴더 이름과 상관없이 전부 서식으로 넣습니다.</span></div>'
+ +'<p class="drop">폴더나 파일을 이 창에 끌어다 놓아도 됩니다(폴더면 안의 모든 엑셀 파일, 그 안 「서식」 폴더는 서식으로). 파일만 놓으면 환자 처방으로 들어갑니다. 폴더가 안 들어가면 「폴더 고르기」를 써 주세요.</p>'
+ +'<details><summary class="small">넣은 파일 보기</summary></details>';}
+function totalLine(c){const T=c.T,done=T.imported+T.skipped,pc=Math.floor(done/T.total*100);
+ return '<div class="bar" role="progressbar" aria-label="전체 진행"><i style="width:'+pc+'%"></i></div>'
+ +'<p class="small tab">전체 '+T.total+'개 중 '+pc+'% 마침 — 가져옴 '+T.imported+' · 건너뜀 '+T.skipped+' · 확인했고 가져오기 전 '+T.ok+' · 아직 확인 안 함 '+T.unchecked+'</p>';}
+const tally=k=>'<p class="tally tab"><span>가져옴 <b>'+k.imported+'</b></span><span>건너뜀 <b>'+k.skipped+'</b></span><span>가져오기 전 <b>'+k.ok+'</b></span><span'+(k.unchecked?' style="color:var(--color-warn)"':'')+'>확인 안 함 <b'+(k.unchecked?' style="color:var(--color-warn)"':'')+'>'+k.unchecked+'</b></span></p>';
+function pskipGroups(){return PSKIP.map(g=>'<details><summary>'+g.label+' <b class="tab">'+g.n+'</b></summary><ul>'+g.files.map(f=>'<li>'+f[0]+' — <span class="muted">'+f[1]+'</span></li>').join('')+(g.more?'<li class="muted">외 '+g.more+'개</li>':'')+'</ul></details>').join('');}
+function owList(rows,dis){const n=rows.filter(t=>t.on).length;
+ return '<ul class="owlist owscroll"><li class="head">'+cb('data-all'+(dis?' disabled':''),' 전체 선택')+'<span class="tab" style="margin-left:auto">덮어쓰기 '+n+' / '+rows.length+'</span></li>'
+ +rows.map(t=>'<li class="'+(t.on?'on':'')+'">'+cb('data-id="'+t.id+'" aria-label="'+t.name+' 덮어쓰기"'+(dis?' disabled':''),'',t.on)+'<span class="nm">'+t.name+'</span><span class="fl">'+t.file+'</span>'+flags(t)+'<span class="st">'+(t.on?'덮어씀':'건너뜀')+'</span></li>').join('')+'</ul>';}
+const repList=()=>'<ul>'+REPEATED.map(r=>'<li><b>'+r.name+'</b> · '+r.file+'</li>').join('')+'<li class="muted">'+MSG_REP+'</li></ul>';
+function flagDetails(){return '<h4 class="sub">넣기 전에 볼 것</h4>'
+ +'<details open><summary>환자 정보 있음 <b class="tab">3</b></summary><ul><li class="muted">'+PI_NOTE+'</li>'+[TAKEN[2],OKFLAG[0],OKFLAG[1]].map(r=>'<li><b>'+r.name+'</b> · '+r.file+'</li>').join('')+'</ul></details>'
+ +'<details open><summary>복용주의 못 읽음 <b class="tab">3</b></summary><ul>'+[TAKEN[1],OKFLAG[1],OKFLAG[2]].map(r=>'<li><b>'+r.name+'</b> — <span class="muted">'+cnote(r.caution)+'</span></li>').join('')+'</ul></details>';}
+function render(c,st){
+ const lists=st==='main'||st==='error'||st==='done';
+ const rows=st==='done'?TAKEN.filter(t=>!t.on).map(t=>({...t})):TAKEN;
+ let h='<section class="ov" aria-label="전체 진행">'+totalLine(c)+'<div class="two">'
+  +'<div class="pane" role="group" aria-label="환자 처방"><h3>환자 처방 <span class="tab muted small">'+c.P.total+'개</span></h3>'+tally(c.P)
+  +(lists||st==='empty'?'<p class="small muted">'+(st==='done'?'새로 등록한':'새로 등록할')+' 환자 <span class="tab">37</span>명</p><h4 class="sub">건너뜀</h4>'+pskipGroups():'')+'</div>'
+  +'<div class="pane" role="group" aria-label="서식"><h3>서식 <span class="tab muted small">'+c.F.total+'개 · 내 서식으로 들어갑니다</span></h3>';
+ if(st==='empty')h+='<p class="empty">넣은 서식 파일이 없습니다. 폴더 안의 「서식」 폴더에 두거나 위의 「서식으로 넣기」로 고르면 여기에 나옵니다.</p>';
+ else h+=tally(c.F);
+ if(lists){
+  h+='<h4 class="sub">같은 이름 있음 <b class="tab" style="color:var(--color-ink)">'+rows.length+'</b> — 기본은 건너뜀, 덮어쓸 것만 체크</h4>';
+  if(st==='error')h+='<div class="notice error sm" role="alert"><span class="t">덮어쓰기 선택을 바꾸지 못했습니다. 잠시 뒤 다시 해 주세요.</span></div>';
+  h+=owList(rows,false)+owNote(rows.filter(t=>t.on).length)
+  +'<h4 class="sub">건너뜀</h4><details'+(st==='done'?'':' open')+'><summary>같은 이름이 둘 이상 <b class="tab">'+REPEATED.length+'</b></summary>'+repList()+'</details><details><summary>약재 없음 <b class="tab">1</b></summary></details>'
+  +flagDetails();}
+ h+='</div></div></section>';
+ // 단추 줄
+ if(st==='hold')h+='<div class="notice warn" role="status"><span class="t">서식은 미리보기를 끝까지 마친 뒤 들어갑니다</span><span>아직 확인하지 않은 서식이 <b class="tab">'+c.F.unchecked+'</b>개 있습니다. 「미리보기」를 먼저 눌러 주세요. 지금 「가져오기」를 누르면 환자 처방 <b class="tab">'+c.P.ok+'</b>개만 들어가고, 확인을 마친 서식 <b class="tab">'+c.F.ok+'</b>개는 들어가지 않고 기다립니다.</span></div>';
+ const run=st==='running';
+ h+='<div class="row">'+btn(st==='hold'?'미리보기 (서식 '+c.F.unchecked+'개 남음)':'미리보기','',run||c.T.unchecked===0)
+  +btn(st==='hold'?'가져오기 (환자 처방 '+c.P.ok+'개)':'가져오기'+(c.T.ok?' ('+c.T.ok+'개)':''),'primary',run||c.T.ok===0)
+  +(run?btn('취소','soft'):'')
+  +(st==='main'||st==='error'||st==='empty'?'<span class="small muted tab">환자 처방 '+c.P.ok+' · 서식 '+c.F.ok+'</span>'+(c.n&&st!=='empty'?'<span class="small b" style="color:var(--color-warn)">서식 '+c.n+'개는 덮어씁니다 — 되돌릴 수 없음</span>':''):'')+'</div>';
+ if(st==='hold'||run)h+='<p class="small muted">미리보기는 아직 확인하지 않은 파일을 한 번에 최대 1000개씩 확인합니다. 다시 누르면 이어서 확인합니다.</p>';
+ if(run)h+='<section class="col g3"><p>확인하는 중입니다. 「취소」를 누르면 지금 묶음까지만 처리하고 멈춥니다.</p><div class="col g1"><div class="bar"><i style="width:45%"></i></div><p class="small muted tab">45% · 80 / 176개 · 경과 18초 · 남은 시간 약 22초</p></div></section>';
+ if(st==='main'||st==='error'||st==='empty')h+='<section class="col g3" aria-label="미리보기 결과"><p>미리보기를 마쳤습니다.</p><div class="col g1"><div class="bar"><i style="width:100%"></i></div><p class="small muted tab">100% · '+c.T.total+' / '+c.T.total+'개 · 걸린 시간 41초</p></div></section>';
+ if(st==='done')h+='<section class="col g3" aria-label="가져오기 결과"><p>가져오기를 마쳤습니다.</p><div class="col g1"><div class="bar"><i style="width:100%"></i></div><p class="small muted tab">100% · 162 / 162개 · 걸린 시간 1분 12초</p></div>'
+  +'<div class="row" style="gap:24px;font-size:17px;line-height:24px"><span>가져옴 <b class="tab">162</b></span><span>건너뜀 <b class="tab">0</b></span><span class="muted tab" style="font-size:15px">환자 처방 122 · 서식 40(덮어씀 2) · 새로 등록한 환자 37명</span></div></section>';
+ return h;}
+function wire(root){root.querySelectorAll('input[data-all]').forEach(a=>{const box=a.closest('.owlist').querySelectorAll('input[data-id]');const n=[...box].filter(b=>b.checked).length;a.checked=n===box.length&&n>0;a.indeterminate=n>0&&n<box.length;
+  a.onchange=()=>{const on=nOn()<TAKEN.length;TAKEN.forEach(t=>t.on=on);draw();};});
+ root.querySelectorAll('input[data-id]').forEach(i=>i.onchange=()=>{const t=TAKEN.find(t=>t.id==i.dataset.id);t.on=i.checked;draw();});}
+function frame(w,st){const c=counts(st);const full=st==='main';
+ return '<div class="framewrap"><h6>'+LABEL[st]+' · 창 폭 '+w+'px</h6><div class="frame" style="width:'+w+'px">'
+  +(full?'<div class="pagehead"><div><h1>엑셀 처방전 가져오기</h1><p class="muted" style="margin-top:4px">처방마다 엑셀 파일 하나로 보관하던 옛 처방을 옮깁니다. 가져오기 직전에 처방 DB를 자동으로 백업합니다.</p></div>'+btn('설정으로','soft')+'</div><div class="card"><header style="margin:0">1. 샘플로 칸 맞추기 — 저장된 샘플 템플릿이 있습니다</header></div>':'')
+  +'<div class="card"><header>2. 나머지 파일 가져오기</header><div class="col g4">'+(full||st==='running'?entry(c.T.total,st==='running'):'')+render(c,st)+'</div></div></div></div>';}
+function searchFrame(){return '<div class="framewrap"><h6>처방전 화면 — 서식 찾기 후보의 「복용주의 그대로」 딱지(가운데 열 조각, 둘째 줄은 올린 상태)</h6><div class="frame" style="width:520px"><section class="fpanel" aria-label="서식 찾기"><label>처방 불러오기</label><div class="field">쌍화</div>'
+  +'<div class="lrow"><span class="nm">쌍화탕</span>'+badge('내 서식')+badge('복용주의 그대로','plain')+'</div>'
+  +'<div class="lrow hover"><span class="nm">쌍화탕가미</span>'+badge('내 서식')+badge('복용주의 그대로','plain')+'<span class="src">방약합편</span></div>'
+  +'<div class="lrow"><span class="nm">쌍화탕</span>'+badge('기본 서식')+'<span class="src">동의보감</span></div>'
+  +'<div class="lrow"><span class="nm">쌍화보중탕</span>'+badge('내 서식')+'</div>'
+  +'</section></div></div>';}
+function draw(){const q=new URLSearchParams(location.search),only=q.get('only'),st=q.get('state');
+ document.body.classList.toggle('only',!!only);
+ let h;
+ if(only)h=st==='search'?searchFrame():frame(+only,st||'main');
+ else h=[1280,1000].map(w=>frame(w,'main')).join('')+[1280,1000].map(w=>frame(w,'hold')).join('')+['empty','running','error','done'].map(s=>frame(1280,s)).join('')+searchFrame();
+ document.getElementById('frames').innerHTML=h;wire(document);}
+draw();
+</script></body></html>

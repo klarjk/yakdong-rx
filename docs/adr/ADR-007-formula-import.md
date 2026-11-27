@@ -268,6 +268,7 @@ def in_formula_folder(display: str) -> bool:
 - 결과 스키마가 바뀌므로 `npm run gen:api`로 생성 타입을 다시 만든다(커밋하지 않음 — 기존 규칙).
 
 - **표시 달린 서식 결과 목록(007-N3 결정).** 화면 B안의 서식 칸은 표시(`patient_info`·`caution="unknown"`)가 달린 서식을 상태와 무관하게 보인다. `GET /formula-flags`(응답 `ResultsOut`, 최대 200건 + `truncated`)를 더해 세션의 서식 결과 중 표시가 하나라도 있는 것을 돌려준다. 화면은 차례 결과를 쌓지 않는다.
+- **사양서 계약 보충(007-N3 결정).** ① `SkippedOut`에 `by_kind_reason: {patient: dict[str,int], formula: dict[str,int]}`(갈래별 사유 개수, 기존 `by_reason`은 합계 그대로) ② `CountsOut`에 `overwrite_selected: int`(세션 전체에서 덮어쓰기로 고른 서식 수) ③ `GET /session` 응답에 `formula_hold_note: str | None`(서식 보류 중일 때 서버 문장 「서식은 미리보기를 끝까지 마친 뒤 들어갑니다」, 아니면 `None`).
 - **서식 찾기 딱지(007-N3 결정).** 서식 찾기 후보 `FormulaCandidate`와 내 서식 목록 응답에 `caution_kept: bool`을 더하고, 화면은 참이면 강조색 없는 작은 딱지 「복용주의 그대로」를 단다.
 
 #### 5-2. 차례
