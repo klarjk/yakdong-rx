@@ -48,8 +48,15 @@ export async function pick(kind: ImportKind): Promise<number> {
   throw new ShownError(chosen.error);
 }
 
-/** 원본 바이트 하나를 올린다(다리 없는 개발 실행). 실패하면 보일 문장을 던진다. */
-export async function upload(where: "sample" | "sources", file: File): Promise<void> {
+/**
+ * 원본 바이트 하나를 올린다(다리 없는 개발 실행). 실패하면 보일 문장을 던진다.
+ * `kind="formula"`면 서식 갈래로 넣는다 — 올린 파일은 폴더 이름이 없어 자동 분류가 없다(ADR-007 2-2).
+ */
+export async function upload(
+  where: "sample" | "sources",
+  file: File,
+  kind: "patient" | "formula" = "patient",
+): Promise<void> {
   let filename: string;
   try {
     filename = encodeURIComponent(file.name);
@@ -69,6 +76,9 @@ export async function upload(where: "sample" | "sources", file: File): Promise<v
   const { error } =
     where === "sample"
       ? await api.POST("/api/import/sample/upload", options)
-      : await api.POST("/api/import/sources/upload", options);
+      : await api.POST("/api/import/sources/upload", {
+          ...options,
+          ...(kind === "formula" ? { params: { query: { kind } } } : {}),
+        });
   if (error !== undefined) throw new ShownError(errorMessage(error, PICK_FAILED));
 }

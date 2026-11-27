@@ -26,13 +26,16 @@ export function Inset({ className = "", ...rest }: HTMLAttributes<HTMLDivElement
   return <div className={`rounded-chip bg-sunken px-4 py-3 ${className}`} {...rest} />;
 }
 
-/** 딱지 — 12px, 모서리 6. 나무색은 출처·분류, 주의색은 「미발행」처럼 눈에 띄어야 하는 표시. 글자가 뜻을 싣는다. */
-export function Badge({ tone = "wood", children }: { tone?: "wood" | "warn"; children: ReactNode }) {
+/**
+ * 딱지 — 12px, 모서리 6. 나무색은 출처·분류, 주의색은 「미발행」처럼 눈에 띄어야 하는 표시,
+ * 강조색 없는 것(plain)은 「복용주의 그대로」처럼 알기만 하면 되는 표시. 글자가 뜻을 싣는다.
+ */
+export function Badge({ tone = "wood", children }: { tone?: "wood" | "warn" | "plain"; children: ReactNode }) {
   return (
     <span
       className={
         "inline-flex shrink-0 items-center rounded-chip px-2 py-[3px] text-caption whitespace-nowrap " +
-        (tone === "warn" ? "bg-warn-soft text-warn" : "bg-wood-soft text-wood")
+        (tone === "warn" ? "bg-warn-soft text-warn" : tone === "plain" ? "bg-sunken text-muted" : "bg-wood-soft text-wood")
       }
     >
       {children}

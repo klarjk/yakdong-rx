@@ -2,7 +2,7 @@
 // 사양서 밖 부품이 필요하면 만들지 말고 보고한다.
 export { Button, CycleButton, type ButtonVariant } from "./Button";
 export { Badge, Card, Inset, ManualBadge } from "./Card";
-export { CheckboxField, OptionGroup, TagGroup, TagToggle } from "./Choice";
+export { Check, CheckboxField, OptionGroup, TagGroup, TagToggle } from "./Choice";
 export { ConfirmDialog } from "./ConfirmDialog";
 export { ListRow, RowAction } from "./ListRow";
 export { Notice, type NoticeTone } from "./Notice";

@@ -3,6 +3,8 @@
 // 미리보기는 누를 때마다 아직 확인하지 않은 파일을 한 차례(최대 round_size개) 확인하고, 가져오기는 확인해서
 // 가져올 수 있는 파일을 차례로 끝까지 가져온다. 취소는 다음 묶음을 보내지 않는 것이고, 다시 누르면 남은 것부터 잇는다.
 // 결과는 화면에만 보인다 — 파일로 저장하지 않는다(원장님 결정).
+// 서식 갈래(ADR-007): 넣은 파일을 환자 처방·서식 두 칸으로 나눠 보인다. 갈래별 개수·사유·보류 문장은 서버 값 그대로이고,
+// 서식의 같은 이름 덮어쓰기 체크는 `/overwrite` 응답이 온 뒤에만 바뀐다(낙관적 갱신 없음).
 import { useEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 
@@ -10,7 +12,7 @@ import { canChooseImport } from "@/api/bridge";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 import { useImporting } from "@/app/session";
-import { Button, Card, ConfirmDialog, Notice } from "@/components/ui";
+import { Badge, Button, Card, Check, ConfirmDialog, Notice } from "@/components/ui";
 
 import { REASON_LABELS, type SkipReason } from "./fields";
 import { errorMessage, pick, shown, upload } from "./upload";
@@ -19,6 +21,9 @@ type Source = components["schemas"]["SourceOut"];
 type FileResult = components["schemas"]["FileResultOut"];
 type Counts = components["schemas"]["CountsOut"];
 type Skipped = components["schemas"]["SkippedOut"];
+type KindCounts = components["schemas"]["KindCounts"];
+type Flags = components["schemas"]["FlagsOut"];
+type Kind = "patient" | "formula";
 
 /** 한 번에 서버에 보내는 파일 수 — 묶음마다 진행 표시가 갱신된다. 서버는 50개 넘게 받지 않는다. */
 export const IMPORT_CHUNK = 5;
@@ -26,7 +31,13 @@ export const IMPORT_CHUNK = 5;
 /** 드롭 뒤 파이썬 처리기가 내는 고정 사건(경로를 싣지 않는다 — ADR-003 3-2). */
 const SOURCES_EVENT = "yakdong:import-sources";
 
-const NO_COUNTS: Counts = { total: 0, unchecked: 0, ok: 0, skipped: 0, imported: 0 };
+const ZERO: KindCounts = { total: 0, unchecked: 0, ok: 0, skipped: 0, imported: 0 };
+const NO_COUNTS: Counts = { ...ZERO, by_kind: { patient: ZERO, formula: ZERO }, overwrite_selected: 0 };
+
+/** 갈래별 개수 — 서버는 언제나 채워 보낸다(생성 타입만 선택 칸). */
+function byKind(counts: Counts): Record<Kind, KindCounts> {
+  return counts.by_kind ?? { patient: ZERO, formula: ZERO };
+}
 
 type Run = {
   mode: "check" | "commit";
@@ -51,6 +62,15 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
   const [skippedAll, setSkippedAll] = useState<Skipped>({ results: [], by_reason: {} });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  /** 서식 보류 문장(서버) — 있으면 보류 중이다. */
+  const [holdNote, setHoldNote] = useState<string | null>(null);
+  /** 표시 달린 서식 목록. 못 읽었으면 `"error"`. */
+  const [flags, setFlags] = useState<Flags | "error">({ results: [], truncated: false });
+  /** 덮어쓰기 응답을 기다리는 번호들과 전체 선택. */
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<number>>(new Set());
+  const [pendingAll, setPendingAll] = useState(false);
+  const [overwriteFailed, setOverwriteFailed] = useState(false);
+  const formulaInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<Run | null>(null);
   const [result, setResult] = useState<Run | null>(null);
   const cancel = useRef(false);
@@ -73,8 +93,14 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
     setCounts(data.counts);
     setFirstSources(data.first_sources);
     setRoundSize(data.round_size);
-    const skipped = await api.GET("/api/import/skipped");
+    setHoldNote(data.formula_hold_note ?? null);
+    setOverwriteFailed(false);
+    const [skipped, flagged] = await Promise.all([
+      api.GET("/api/import/skipped"),
+      api.GET("/api/import/formula-flags").catch(() => ({ data: undefined })),
+    ]);
     if (skipped.data) setSkippedAll(skipped.data);
+    setFlags(flagged.data ?? "error");
     return data.counts.total;
   };
 
@@ -146,10 +172,32 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
       }
     });
 
-  const uploadFiles = (files: File[]) =>
+  const uploadFiles = (files: File[], kind: Kind = "patient") =>
     void add(async () => {
-      for (const file of files) await upload("sources", file);
+      for (const file of files) await upload("sources", file, kind);
     });
+
+  /** 덮어쓰기 체크를 바꾼다. 응답이 온 뒤 서버 요약을 다시 읽어서만 체크 모양이 바뀐다. */
+  const setOverwrite = async (body: { ids: number[]; on: boolean; all: boolean }) => {
+    const id = body.all ? null : (body.ids[0] ?? null);
+    if (id === null) setPendingAll(true);
+    else setPendingIds((now) => new Set([...now, id]));
+    try {
+      const { data } = await api.POST("/api/import/overwrite", { body });
+      // 요약을 다시 읽지 못하면 체크가 옛 모양으로 남는다 — 실패로 알린다.
+      if (!data || (await refresh()) < 0) setOverwriteFailed(true);
+    } catch {
+      setOverwriteFailed(true);
+    } finally {
+      if (id === null) setPendingAll(false);
+      else
+        setPendingIds((now) => {
+          const next = new Set(now);
+          next.delete(id);
+          return next;
+        });
+    }
+  };
 
   const onDrop = (event: React.DragEvent) => {
     // 다리가 있는 창에서는 파이썬 처리기가 받는다 — 여기서 올리면 두 번 들어간다.
@@ -248,7 +296,7 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
           setMessage(errorMessage(error, "가져오기를 시작하지 못했습니다."));
           return;
         }
-        await drive("commit", counts.ok, false, data.batch, setResult);
+        await drive("commit", importable, false, data.batch, setResult);
         setPreview(null);
       } catch {
         setMessage("서버에 닿지 못했습니다. 잠시 뒤 다시 해 주세요.");
@@ -258,7 +306,12 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
       }
     });
 
-  const disabled = !enabled || busy || Boolean(running);
+  // 가져오기를 눌러 백업(begin)을 기다리는 동안에도 덮어쓰기 선택·단추를 잠근다.
+  const disabled = !enabled || busy || Boolean(running) || starting;
+  const kinds = byKind(counts);
+  const hold = holdNote !== null;
+  const importable = hold ? kinds.patient.ok : counts.ok;
+  const overwriting = counts.overwrite_selected ?? 0;
 
   return (
     <Card title="2. 나머지 파일 가져오기">
@@ -300,10 +353,55 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
             넣은 파일 <span className="font-bold tabular">{counts.total}</span>개
           </span>
         </div>
+        <p className="-mt-2 m-0 text-small text-muted">
+          폴더째 넣으면 그 안의 <strong className="font-bold text-ink">서식</strong> 폴더에 든 파일은 서식(내 서식)으로
+          들어갑니다.
+        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="min-w-23 text-small text-muted">서식으로 넣기</span>
+          {bridge ? (
+            <>
+              <Button
+                variant="outline"
+                disabled={disabled}
+                onClick={() => void add(async () => void (await pick("formula_files")))}
+              >
+                서식 파일 고르기
+              </Button>
+              <Button
+                variant="outline"
+                disabled={disabled}
+                onClick={() => void add(async () => void (await pick("formula_folder")))}
+              >
+                서식 폴더 고르기
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" disabled={disabled} onClick={() => formulaInput.current?.click()}>
+                서식 파일 올리기
+              </Button>
+              <input
+                ref={formulaInput}
+                type="file"
+                accept=".xlsx,.xls,.xlsm,.xlsb"
+                multiple
+                aria-label="서식으로 가져올 파일"
+                className="hidden"
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  event.target.value = "";
+                  if (files.length > 0) uploadFiles(files, "formula");
+                }}
+              />
+            </>
+          )}
+          <span className="text-small text-muted">고른 것은 폴더 이름과 상관없이 전부 서식으로 넣습니다.</span>
+        </div>
         <p className="m-0 rounded-field border-2 border-dashed border-line bg-surface px-4 py-3 text-small text-muted">
           {bridge
-            ? "폴더나 파일을 이 창에 끌어다 놓아도 됩니다(폴더면 안의 모든 엑셀 파일). 폴더가 안 들어가면 「폴더 고르기」를 써 주세요."
-            : "파일을 이 창에 끌어다 놓아도 됩니다. 개발 실행에서는 폴더를 넣을 수 없습니다."}
+            ? "폴더나 파일을 이 창에 끌어다 놓아도 됩니다(폴더면 안의 모든 엑셀 파일, 그 안 「서식」 폴더는 서식으로). 파일만 놓으면 환자 처방으로 들어갑니다. 폴더가 안 들어가면 「폴더 고르기」를 써 주세요."
+            : "파일을 이 창에 끌어다 놓아도 됩니다(환자 처방으로 들어갑니다). 개발 실행에서는 폴더를 넣을 수 없습니다 — 서식은 「서식 파일 올리기」를 써 주세요."}
         </p>
 
         {message ? <Notice tone="error" title={message} /> : null}
@@ -324,19 +422,53 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
           </details>
         ) : null}
 
-        {counts.total > 0 ? <Overview counts={counts} skipped={skippedAll} /> : null}
+        {counts.total > 0 ? (
+          <Overview counts={counts} skipped={skippedAll}>
+            <FormulaCell
+              counts={kinds.formula}
+              skipped={skippedAll}
+              flags={flags}
+              selected={overwriting}
+              locked={disabled}
+              pendingIds={pendingIds}
+              pendingAll={pendingAll}
+              failed={overwriteFailed}
+              onOverwrite={(body) => void setOverwrite(body)}
+            />
+          </Overview>
+        ) : null}
+
+        {hold ? (
+          <Notice
+            tone="manual"
+            title={holdNote}
+            items={[
+              `아직 확인하지 않은 서식이 ${kinds.formula.unchecked}개 있습니다. 「미리보기」를 먼저 눌러 주세요. 지금 「가져오기」를 누르면 환자 처방 ${kinds.patient.ok}개만 들어가고, 확인을 마친 서식 ${kinds.formula.ok}개는 들어가지 않고 기다립니다.`,
+            ]}
+          />
+        ) : null}
 
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" disabled={disabled || counts.unchecked === 0} onClick={check}>
-            미리보기
+            {hold ? `미리보기 (서식 ${kinds.formula.unchecked}개 남음)` : "미리보기"}
           </Button>
-          <Button variant="primary" disabled={disabled || counts.ok === 0} onClick={() => void commit()}>
-            가져오기{counts.ok > 0 ? ` (${counts.ok}개)` : ""}
+          <Button variant="primary" disabled={disabled || importable === 0} onClick={() => void commit()}>
+            {hold
+              ? `가져오기 (환자 처방 ${importable}개)`
+              : `가져오기${importable > 0 ? ` (${importable}개)` : ""}`}
           </Button>
           {running ? (
             <Button variant="soft" onClick={() => (cancel.current = true)}>
               취소
             </Button>
+          ) : null}
+          {counts.ok > 0 && !hold ? (
+            <span className="text-small text-muted tabular">
+              환자 처방 {kinds.patient.ok} · 서식 {kinds.formula.ok}
+            </span>
+          ) : null}
+          {overwriting > 0 && !hold ? (
+            <span className="text-small font-bold text-warn">서식 {overwriting}개는 덮어씁니다 — 되돌릴 수 없음</span>
           ) : null}
         </div>
         {counts.unchecked > 0 && roundSize > 0 ? (
@@ -364,7 +496,7 @@ export function SourcesStep({ enabled }: { enabled: boolean }) {
 }
 
 /** 넣은 파일 전체의 진행 — 서버가 기억한 상태로 센다. 건너뛴 파일은 차례를 넘어 사유별로 모아 보인다. */
-function Overview({ counts, skipped }: { counts: Counts; skipped: Skipped }) {
+function Overview({ counts, skipped, children }: { counts: Counts; skipped: Skipped; children: React.ReactNode }) {
   const finished = counts.imported + counts.skipped;
   const percent = counts.total > 0 ? Math.floor((finished / counts.total) * 100) : 0;
   return (
@@ -383,21 +515,275 @@ function Overview({ counts, skipped }: { counts: Counts; skipped: Skipped }) {
         전체 {counts.total}개 중 {percent}% 마침 — 가져옴 {counts.imported} · 건너뜀 {counts.skipped} · 확인했고 가져오기 전{" "}
         {counts.ok} · 아직 확인 안 함 {counts.unchecked}
       </p>
-      <SkippedGroups skipped={skipped} />
+      <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,8fr)] items-start gap-3">
+        <div role="group" aria-label="환자 처방" className="flex flex-col gap-2 rounded-chip bg-sunken px-3.5 py-3">
+          <CellHead title="환자 처방" note={`${byKind(counts).patient.total}개`} />
+          {byKind(counts).patient.total === 0 ? (
+            <p className="m-0 text-small text-muted">넣은 환자 처방 파일이 없습니다.</p>
+          ) : (
+            <>
+              <KindLine counts={byKind(counts).patient} />
+              <SmallHead show={reasonsOf(skipped, "patient").length > 0}>건너뜀</SmallHead>
+              <SkippedGroups skipped={skipped} kind="patient" />
+            </>
+          )}
+        </div>
+        {children}
+      </div>
     </section>
   );
 }
 
+function CellHead({ title, note }: { title: string; note: string }) {
+  return (
+    <p className="m-0 flex items-baseline gap-2">
+      <span className="text-body font-bold">{title}</span>
+      <span className="text-small text-muted">{note}</span>
+    </p>
+  );
+}
+
+function SmallHead({ show = true, children }: { show?: boolean; children: React.ReactNode }) {
+  return show ? <p className="m-0 mt-1.5 text-small text-muted">{children}</p> : null;
+}
+
+/** 갈래의 건수 줄 — 서버가 센 값 그대로. 「확인 안 함」이 남았으면 그 항목만 주의색. */
+function KindLine({ counts }: { counts: KindCounts }) {
+  const items: Array<[string, number, boolean]> = [
+    ["가져옴", counts.imported, false],
+    ["건너뜀", counts.skipped, false],
+    ["가져오기 전", counts.ok, false],
+    ["확인 안 함", counts.unchecked, counts.unchecked > 0],
+  ];
+  return (
+    <p className="m-0 flex flex-wrap gap-x-2 border-b border-line pb-2 text-small tabular">
+      {items.map(([label, value, warn], index) => (
+        <span key={label} className={warn ? "text-warn" : ""}>
+          {index > 0 ? <span className="text-muted">· </span> : null}
+          <span className={warn ? "" : "text-muted"}>{label}</span> <span className="font-bold">{value}</span>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** 갈래의 사유별 개수. 서버가 갈래별로 센 값을 쓴다. */
+function reasonsOf(skipped: Skipped, kind: Kind): Array<[SkipReason, number]> {
+  const counted = skipped.by_kind_reason?.[kind] ?? (kind === "patient" ? skipped.by_reason : {});
+  return (Object.entries(counted) as Array<[SkipReason, number]>).filter(
+    ([reason]) => !(kind === "formula" && reason === "name_taken"),
+  );
+}
+
+type OverwriteBody = { ids: number[]; on: boolean; all: boolean };
+
+/** 서식 칸 — 건수 줄, 같은 이름 있음 체크 목록, 건너뜀 묶음, 넣기 전에 볼 것. */
+function FormulaCell({
+  counts,
+  skipped,
+  flags,
+  selected,
+  locked,
+  pendingIds,
+  pendingAll,
+  failed,
+  onOverwrite,
+}: {
+  counts: KindCounts;
+  skipped: Skipped;
+  flags: Flags | "error";
+  selected: number;
+  locked: boolean;
+  pendingIds: ReadonlySet<number>;
+  pendingAll: boolean;
+  failed: boolean;
+  onOverwrite: (body: OverwriteBody) => void;
+}) {
+  return (
+    <div role="group" aria-label="서식" className="flex flex-col gap-2 rounded-chip bg-sunken px-3.5 py-3">
+      <CellHead title="서식" note={`${counts.total}개 · 내 서식으로 들어갑니다`} />
+      {counts.total === 0 ? (
+        <p className="m-0 text-small text-muted">
+          넣은 서식 파일이 없습니다. 폴더 안의 「서식」 폴더에 두거나 위의 「서식으로 넣기」로 고르면 여기에 나옵니다.
+        </p>
+      ) : (
+        <>
+          <KindLine counts={counts} />
+          <OverwriteList
+            skipped={skipped}
+            selected={selected}
+            locked={locked}
+            pendingIds={pendingIds}
+            pendingAll={pendingAll}
+            failed={failed}
+            onOverwrite={onOverwrite}
+          />
+          <SmallHead show={reasonsOf(skipped, "formula").length > 0}>건너뜀</SmallHead>
+          <SkippedGroups skipped={skipped} kind="formula" />
+          <FlagGroups flags={flags} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** 「같은 이름 있음」 덮어쓰기 체크 목록. 기본은 건너뜀이고, 체크는 응답 뒤에만 바뀐다. */
+function OverwriteList({
+  skipped,
+  selected,
+  locked,
+  pendingIds,
+  pendingAll,
+  failed,
+  onOverwrite,
+}: {
+  skipped: Skipped;
+  selected: number;
+  locked: boolean;
+  pendingIds: ReadonlySet<number>;
+  pendingAll: boolean;
+  failed: boolean;
+  onOverwrite: (body: OverwriteBody) => void;
+}) {
+  const rows = skipped.results.filter((r) => r.kind === "formula" && r.reason === "name_taken");
+  const total = skipped.by_kind_reason?.formula?.name_taken ?? skipped.by_reason.name_taken ?? rows.length;
+  if (total === 0) return null;
+  const hidden = Math.max(0, total - rows.length);
+  const checkedRows = rows.filter((r) => r.overwrite).length;
+  const allChecked = rows.length > 0 && checkedRows === rows.length;
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="m-0 text-body">
+        같은 이름 있음 <span className="font-bold tabular">{total}</span>{" "}
+        <span className="text-small text-muted">— 기본은 건너뜀, 덮어쓸 것만 체크</span>
+      </p>
+      {failed ? <Notice tone="error" title="덮어쓰기 선택을 바꾸지 못했습니다. 잠시 뒤 다시 해 주세요." /> : null}
+      <ul aria-label="같은 이름 있음" className="m-0 flex max-h-72 list-none flex-col overflow-auto p-0">
+        <li className="flex items-center gap-2.5 pb-2 text-small text-muted">
+          <label className="flex cursor-pointer items-center gap-2.5">
+            <Check
+              checked={allChecked}
+              indeterminate={checkedRows > 0 && !allChecked}
+              disabled={locked || pendingAll || pendingIds.size > 0}
+              onChange={() => onOverwrite({ ids: [], on: !allChecked, all: true })}
+            />
+            {hidden > 0 ? `전체 선택(보이지 않는 ${hidden}개 포함)` : "전체 선택"}
+          </label>
+          <span className="ml-auto tabular">
+            덮어쓰기 {selected} / {total}
+          </span>
+        </li>
+        {rows.map((r) => (
+          <li key={r.id} className="flex min-h-9 items-center gap-2.5 border-t border-line">
+            <Check
+              checked={r.overwrite}
+              disabled={locked || pendingAll || pendingIds.has(r.id)}
+              aria-label={`${r.formula_name ?? r.display} 덮어쓰기`}
+              onChange={() => onOverwrite({ ids: [r.id], on: !r.overwrite, all: false })}
+            />
+            <span className="min-w-26 max-w-1/2 truncate text-body font-semibold">{r.formula_name}</span>
+            <span className="min-w-0 flex-1 truncate text-small text-muted" title={r.display}>
+              {r.display}
+            </span>
+            {r.patient_info ? <Badge tone="warn">환자 정보 있음</Badge> : null}
+            {r.caution === "unknown" ? <Badge>복용주의 못 읽음</Badge> : null}
+            <span className={`shrink-0 text-small ${r.overwrite ? "text-warn" : "text-muted"}`}>
+              {r.overwrite ? "덮어씀" : "건너뜀"}
+            </span>
+          </li>
+        ))}
+        {hidden > 0 ? <li className="border-t border-line pt-1 text-small text-muted">외 {hidden}개</li> : null}
+      </ul>
+      <p role="status" className={`m-0 text-small ${selected > 0 ? "text-warn" : "text-muted"}`}>
+        {selected > 0 ? (
+          <>
+            <strong className="font-bold">
+              체크한 {selected}개는 지금 있는 내 서식을 지우고 파일 내용으로 바꿉니다. 되돌릴 수 없습니다.
+            </strong>{" "}
+            가져오기 직전에 처방 DB를 자동으로 백업하므로, 잘못 덮었으면 그 백업으로만 되돌릴 수 있습니다.
+          </>
+        ) : (
+          "체크하지 않은 서식은 건너뜁니다 — 지금 있는 내 서식이 그대로 남습니다."
+        )}
+      </p>
+    </div>
+  );
+}
+
+/** 「넣기 전에 볼 것」 — 환자 정보 있음·복용주의 못 읽음. 상태와 무관하게 서버가 준 표시 목록. */
+function FlagGroups({ flags }: { flags: Flags | "error" }) {
+  if (flags === "error") {
+    return (
+      <>
+        <SmallHead>넣기 전에 볼 것</SmallHead>
+        <p className="m-0 text-small text-muted">표시 달린 서식 목록을 읽지 못했습니다.</p>
+      </>
+    );
+  }
+  const patient = flags.results.filter((r) => r.patient_info);
+  const caution = flags.results.filter((r) => r.caution === "unknown");
+  if (patient.length === 0 && caution.length === 0) return null;
+  const cut = flags.truncated ? (
+    <li className="text-muted">표시가 달린 서식이 더 있습니다 — 앞 200개만 보입니다.</li>
+  ) : null;
+  return (
+    <>
+      <SmallHead>넣기 전에 볼 것</SmallHead>
+      <ul className="m-0 flex list-none flex-col gap-1 p-0">
+        {patient.length > 0 ? (
+          <li>
+            <details open>
+              <summary className="cursor-pointer text-body">
+                환자 정보 있음 <span className="font-bold tabular">{patient.length}</span>
+              </summary>
+              <ul className="m-0 mt-1 max-h-48 list-none overflow-auto pl-4 text-small">
+                <li className="text-muted">
+                  환자 칸(날짜·차트번호·이름)은 버리고 빈칸 서식으로 넣습니다. 환자 처방 파일이 서식 폴더에 잘못 들어간
+                  것은 아닌지 확인해 주세요.
+                </li>
+                {patient.map((r) => (
+                  <li key={r.id}>
+                    <span className="font-semibold">{r.formula_name}</span> · <span className="text-muted">{r.display}</span>
+                  </li>
+                ))}
+                {cut}
+              </ul>
+            </details>
+          </li>
+        ) : null}
+        {caution.length > 0 ? (
+          <li>
+            <details open>
+              <summary className="cursor-pointer text-body">
+                복용주의 못 읽음 <span className="font-bold tabular">{caution.length}</span>
+              </summary>
+              <ul className="m-0 mt-1 max-h-48 list-none overflow-auto pl-4 text-small">
+                {caution.map((r) => (
+                  <li key={r.id}>
+                    <span className="font-semibold">{r.formula_name ?? r.display}</span> —{" "}
+                    <span className="text-muted">{r.caution_note}</span>
+                  </li>
+                ))}
+                {cut}
+              </ul>
+            </details>
+          </li>
+        ) : null}
+      </ul>
+    </>
+  );
+}
+
 /** 건너뛴 파일을 사유별로. 개수는 서버가 센 전체이고, 이름은 서버가 준 앞 일부만 보인다. */
-function SkippedGroups({ skipped }: { skipped: Skipped }) {
+function SkippedGroups({ skipped, kind }: { skipped: Skipped; kind: Kind }) {
   const files = new Map<SkipReason, FileResult[]>();
   for (const r of skipped.results) {
-    if (!r.reason) continue;
+    if (!r.reason || (r.kind ?? "patient") !== kind) continue;
     const list = files.get(r.reason);
     if (list) list.push(r);
     else files.set(r.reason, [r]);
   }
-  const reasons = Object.entries(skipped.by_reason) as Array<[SkipReason, number]>;
+  const reasons = reasonsOf(skipped, kind);
   if (reasons.length === 0) return null;
   return (
     <ul className="m-0 flex list-none flex-col gap-1 p-0">
@@ -432,6 +818,9 @@ function RunView({ run }: { run: Run }) {
   const newPatients = good.filter((r) => r.new_patient).length;
   const noted = good.filter((r) => r.notes.length > 0);
   const stopped = run.cancelled > 0 || run.error !== null;
+  const goodPatient = good.filter((r) => (r.kind ?? "patient") === "patient").length;
+  const goodFormula = good.length - goodPatient;
+  const replaced = good.filter((r) => r.replaced).length;
 
   return (
     <section aria-label={isCheck ? "미리보기 결과" : "가져오기 결과"} className="flex flex-col gap-3">
@@ -455,6 +844,12 @@ function RunView({ run }: { run: Run }) {
         <span>
           건너뜀 <span className="font-bold tabular">{skipped.length}</span>
         </span>
+        {run.finished && good.length > 0 ? (
+          <span className="text-body text-muted tabular">
+            환자 처방 {goodPatient} · 서식 {goodFormula}
+            {!isCheck && replaced > 0 ? `(덮어씀 ${replaced})` : ""}
+          </span>
+        ) : null}
         {newPatients > 0 ? (
           <span className="text-body text-muted">
             {isCheck ? "새로 등록할" : "새로 등록한"} 환자 <span className="tabular">{newPatients}</span>명

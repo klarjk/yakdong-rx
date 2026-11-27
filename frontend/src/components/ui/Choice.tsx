@@ -1,4 +1,4 @@
-// 고르는 부품 — 약종 선택(사양서 2-4) · 태그(2-5) · 체크 상자(3-4 설정).
+// 고르는 부품 — 약종 선택(사양서 2-4) · 태그(2-5) · 체크 상자(3-4 설정 · 가져오기 덮어쓰기 목록).
 import { Checkbox } from "@base-ui/react/checkbox";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
@@ -90,6 +90,53 @@ export function TagGroup({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap gap-1.5 py-1">{children}</div>;
 }
 
+/**
+ * 체크 상자 하나. 혼합(`indeterminate`)이면 가로 막대를 그리고 읽기 프로그램에 mixed로 알린다.
+ * 이름표는 감싼 `label`이 주거나 `aria-label`로 준다.
+ */
+export function Check({
+  checked,
+  indeterminate = false,
+  disabled = false,
+  onChange,
+  "aria-label": ariaLabel,
+  className = "",
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+  "aria-label"?: string;
+  className?: string;
+}) {
+  return (
+    <Checkbox.Root
+      checked={checked}
+      indeterminate={indeterminate}
+      disabled={disabled}
+      aria-label={ariaLabel}
+      onCheckedChange={(next) => onChange(next)}
+      className={
+        "flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-chip border-2 " +
+        "border-line-strong bg-sunken data-checked:border-primary data-checked:bg-primary " +
+        "data-indeterminate:border-primary data-indeterminate:bg-primary data-disabled:cursor-default " +
+        "data-disabled:opacity-50 " +
+        className
+      }
+    >
+      <Checkbox.Indicator className="text-on-primary">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+          {indeterminate ? (
+            <path d="M3.5 8h9" fill="none" stroke="currentColor" strokeWidth="2.25" />
+          ) : (
+            <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2.25" />
+          )}
+        </svg>
+      </Checkbox.Indicator>
+    </Checkbox.Root>
+  );
+}
+
 /** 체크 상자와 설명 한 줄(설정 화면). */
 export function CheckboxField({
   label,
@@ -104,20 +151,7 @@ export function CheckboxField({
 }) {
   return (
     <label className="flex cursor-pointer items-start gap-3">
-      <Checkbox.Root
-        checked={checked}
-        onCheckedChange={(next) => onChange(next)}
-        className={
-          "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-chip border-2 " +
-          "border-line-strong bg-sunken data-checked:border-primary data-checked:bg-primary"
-        }
-      >
-        <Checkbox.Indicator className="text-on-primary">
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2.25" />
-          </svg>
-        </Checkbox.Indicator>
-      </Checkbox.Root>
+      <Check checked={checked} onChange={onChange} className="mt-0.5" />
       <span className="flex flex-col">
         <span className="text-body font-bold">{label}</span>
         {description ? <span className="text-small text-muted">{description}</span> : null}

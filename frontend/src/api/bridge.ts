@@ -2,8 +2,8 @@
 // 다리가 노출하는 메서드는 넷뿐이다: get_token · set_dirty · choose_folder · choose_import(ADR-003 3-5).
 // choose_import는 고른 경로를 화면에 돌려주지 않는다 — 서버의 가져오기 목록에 넣고 개수만 준다.
 
-/** 가져오기 고르기의 종류 — 샘플 하나 · 여러 파일 · 폴더. */
-export type ImportKind = "sample" | "files" | "folder";
+/** 가져오기 고르기의 종류 — 샘플 하나 · 여러 파일 · 폴더 · 서식으로 넣을 파일 · 서식으로 넣을 폴더(ADR-007). */
+export type ImportKind = "sample" | "files" | "folder" | "formula_files" | "formula_folder";
 
 /** `error`: `""`(정상·취소) · `"origin"` · `"unknown"` · `"failed"` · 목록 상한 안내 문장. */
 export type ImportChosen = { added: number; error: string };

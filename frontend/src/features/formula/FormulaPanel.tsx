@@ -263,6 +263,9 @@ export default function FormulaPanel({
                   trailing={
                     <>
                       <Badge>{origin}</Badge>
+                      {candidate.origin === "user" && candidate.caution_kept ? (
+                        <Badge tone="plain">복용주의 그대로</Badge>
+                      ) : null}
                       {candidate.formula_source && candidate.formula_source !== origin ? (
                         <span className="shrink-0 text-caption text-muted">{candidate.formula_source}</span>
                       ) : null}

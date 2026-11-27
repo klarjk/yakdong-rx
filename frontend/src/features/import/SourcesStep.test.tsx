@@ -94,8 +94,10 @@ beforeEach(() => {
     const url = new URL(request.url);
     const { pathname } = url;
     if (pathname === "/api/import/session") {
+      const c = counts();
       return json({
-        counts: counts(),
+        // 서버는 갈래별 개수를 언제나 채워 보낸다 — 이 흉내의 파일은 모두 환자 갈래다.
+        counts: { ...c, by_kind: { patient: c, formula: { total: 0, unchecked: 0, ok: 0, skipped: 0, imported: 0 } }, overwrite_selected: 0 },
         first_sources: serverSources.slice(0, 200),
         round_size: roundSize,
         template: null,
@@ -117,7 +119,7 @@ beforeEach(() => {
         .filter((r): r is Result => r?.status === "skipped");
       const by_reason: Record<string, number> = {};
       for (const r of all) by_reason[r.reason!] = (by_reason[r.reason!] ?? 0) + 1;
-      return json({ results: all.slice(0, listedSkipped), by_reason });
+      return json({ results: all.slice(0, listedSkipped), by_reason, by_kind_reason: { patient: by_reason, formula: {} } });
     }
     if (pathname === "/api/import/sources/upload") {
       return uploadFails ? json({ message: "올리지 못했습니다." }, 500) : json({});
@@ -844,5 +846,435 @@ describe("다리가 없는 개발 실행", () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(callsTo("/api/import/sources/upload")).toHaveLength(0);
     expect(screen.getByText("샘플 템플릿을 저장하면 파일을 넣을 수 있습니다.")).toBeInTheDocument();
+  });
+});
+
+
+// ── 서식 갈래(ADR-007) ──
+type FormulaRow = { id: number; name: string; display: string; overwrite: boolean; patientInfo?: boolean };
+type KindTotals = { total: number; unchecked: number; ok: number; skipped: number; imported: number };
+
+const totals = (p: Partial<KindTotals> = {}): KindTotals => ({ total: 0, unchecked: 0, ok: 0, skipped: 0, imported: 0, ...p });
+
+/** 서버 응답 모양(FileResultOut)을 채운 서식 결과. */
+function formulaResult(row: FormulaRow, extra: Record<string, unknown> = {}) {
+  return {
+    id: row.id,
+    display: row.display,
+    status: "skipped",
+    reason: "name_taken",
+    message: null,
+    new_patient: false,
+    notes: [],
+    kind: "formula",
+    formula_name: row.name,
+    overwrite: row.overwrite,
+    patient_info: row.patientInfo ?? false,
+    ...extra,
+  };
+}
+
+type FormulaServer = {
+  patient: KindTotals;
+  formula: KindTotals;
+  /** 「같은 이름 있음」 행. 덮어쓰기 응답이 이 값을 바꾼다. */
+  rows: FormulaRow[];
+  holdNote: string | null;
+  skippedExtra: Array<Record<string, unknown>>;
+  byKindReason: Record<string, Record<string, number>>;
+  flags: { results: Array<Record<string, unknown>>; truncated: boolean } | "fail";
+  /** 덮어쓰기 요청 처리. 기본은 바로 적용한다. */
+  onOverwrite: (body: { ids: number[]; on: boolean; all: boolean }) => Promise<Response>;
+};
+
+let fs: FormulaServer;
+
+function applyOverwrite(body: { ids: number[]; on: boolean; all: boolean }): Response {
+  for (const row of fs.rows) if (body.all || body.ids.includes(row.id)) row.overwrite = body.on;
+  return json({ results: [], changed: fs.rows.length });
+}
+
+/** 기본 흉내 서버 위에 서식 갈래 응답을 얹는다(파일 올리기 응답은 기본 흉내가 맡는다). */
+function useFormulaServer(init: Partial<FormulaServer>) {
+  fs = {
+    patient: totals(),
+    formula: totals(),
+    rows: [],
+    holdNote: null,
+    skippedExtra: [],
+    byKindReason: {},
+    flags: { results: [], truncated: false },
+    onOverwrite: async (body) => applyOverwrite(body),
+    ...init,
+  };
+  const base = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (request: Request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === "/api/import/session") {
+      const sum = (key: keyof KindTotals) => fs.patient[key] + fs.formula[key];
+      return json({
+        counts: {
+          total: sum("total"),
+          unchecked: sum("unchecked"),
+          ok: sum("ok"),
+          skipped: sum("skipped"),
+          imported: sum("imported"),
+          by_kind: { patient: fs.patient, formula: fs.formula },
+          overwrite_selected: fs.rows.filter((r) => r.overwrite).length,
+        },
+        first_sources: [],
+        round_size: 1000,
+        template: null,
+        template_broken: false,
+        sample: null,
+        formula_hold_note: fs.holdNote,
+      });
+    }
+    if (pathname === "/api/import/skipped") {
+      const rows = fs.rows.map((r) => formulaResult(r));
+      const nameTaken = { name_taken: fs.rows.length };
+      const reasons: Record<string, Record<string, number>> = {
+        formula: fs.rows.length > 0 ? { ...nameTaken } : {},
+        ...fs.byKindReason,
+      };
+      if (fs.rows.length > 0 && fs.byKindReason.formula) reasons.formula = { ...nameTaken, ...fs.byKindReason.formula };
+      const flat: Record<string, number> = {};
+      for (const group of Object.values(reasons)) for (const [k, v] of Object.entries(group)) flat[k] = (flat[k] ?? 0) + v;
+      return json({ results: [...rows, ...fs.skippedExtra], by_reason: flat, by_kind_reason: reasons });
+    }
+    if (pathname === "/api/import/formula-flags") {
+      return fs.flags === "fail" ? json({ message: "읽지 못했습니다." }, 500) : json(fs.flags);
+    }
+    if (pathname === "/api/import/overwrite") {
+      const body = (await request.json()) as { ids: number[]; on: boolean; all: boolean };
+      seenBodies.set(pathname, [...(seenBodies.get(pathname) ?? []), body]);
+      return fs.onOverwrite(body);
+    }
+    return base(request);
+  });
+}
+
+/** 서식 갈래 응답을 얹어 화면을 그리고 파일을 하나 올려 목록을 읽게 한다. */
+async function renderFormulaStep(init: Partial<FormulaServer>) {
+  const user = userEvent.setup();
+  await renderStep();
+  useFormulaServer(init);
+  const total = fs.patient.total + fs.formula.total;
+  await loadByUpload(user, total);
+  return user;
+}
+
+const overview = () => screen.getByRole("region", { name: "전체 진행" });
+const groupOf = (name: "환자 처방" | "서식") => within(overview()).getByRole("group", { name });
+const rowBox = (name: string) => screen.getByRole("checkbox", { name: `${name} 덮어쓰기` });
+const SAME_NAME_ROWS = (): FormulaRow[] => [
+  { id: 11, name: "가짜탕", display: "가짜탕.xlsx", overwrite: false },
+  { id: 12, name: "시험탕", display: "시험탕.xlsx", overwrite: false },
+];
+
+describe("서식 갈래 두 칸", () => {
+  it("서식 파일이 하나도 없어도 환자 처방·서식 두 칸이 그려지고 서식 칸은 빈 상태 문구를 보인다", async () => {
+    await renderFormulaStep({ patient: totals({ total: 2, ok: 2 }) });
+
+    expect(groupOf("환자 처방")).toBeInTheDocument();
+    const formula = groupOf("서식");
+    expect(within(formula).getByText(/^넣은 서식 파일이 없습니다\./)).toBeInTheDocument();
+    expect(within(formula).queryByText("가져옴")).not.toBeInTheDocument();
+  });
+
+  it("환자 처방 파일이 없어도 두 칸이 그려지고 환자 처방 칸은 빈 상태 문구를 보인다", async () => {
+    await renderFormulaStep({ formula: totals({ total: 1, ok: 1 }) });
+
+    expect(within(groupOf("환자 처방")).getByText("넣은 환자 처방 파일이 없습니다.")).toBeInTheDocument();
+    expect(within(groupOf("서식")).queryByText(/넣은 서식 파일이 없습니다/)).not.toBeInTheDocument();
+  });
+
+  it("갈래별 건수 줄은 서버가 준 갈래별 값을 그대로 보이고 서로 섞지 않는다", async () => {
+    await renderFormulaStep({
+      patient: totals({ total: 20, imported: 7, skipped: 3, ok: 6, unchecked: 4 }),
+      formula: totals({ total: 5, imported: 1, skipped: 2, ok: 1, unchecked: 1 }),
+    });
+
+    const line = (g: HTMLElement) => within(g).getByText("확인 안 함").closest("p")!.textContent;
+    expect(line(groupOf("환자 처방"))).toMatch(/가져옴 7.*건너뜀 3.*가져오기 전 6.*확인 안 함 4/);
+    expect(line(groupOf("서식"))).toMatch(/가져옴 1.*건너뜀 2.*가져오기 전 1.*확인 안 함 1/);
+    expect(within(groupOf("서식")).getByText(/^5개 · 내 서식으로 들어갑니다/)).toBeInTheDocument();
+  });
+
+  it("건너뜀 사유는 갈래별 개수대로 자기 칸에만 나온다", async () => {
+    await renderFormulaStep({
+      patient: totals({ total: 2, skipped: 2 }),
+      formula: totals({ total: 1, skipped: 1 }),
+      byKindReason: { patient: { duplicate: 2 }, formula: { unreadable: 1 } },
+      skippedExtra: [
+        { id: 1, display: "file-1.xlsx", status: "skipped", reason: "duplicate", message: null, new_patient: false, notes: [], kind: "patient" },
+        { id: 21, display: "가짜서식.xlsx", status: "skipped", reason: "unreadable", message: null, new_patient: false, notes: [], kind: "formula" },
+      ],
+    });
+
+    const patient = groupOf("환자 처방");
+    const formula = groupOf("서식");
+    expect(within(patient).getByText(/^중복/, { selector: "summary" }).textContent).toBe("중복 2");
+    expect(within(patient).queryByText(/^열 수 없음/)).not.toBeInTheDocument();
+    expect(within(formula).getByText(/^열 수 없음/, { selector: "summary" }).textContent).toBe("열 수 없음 1");
+    expect(within(formula).queryByText(/^중복/)).not.toBeInTheDocument();
+    expect(within(formula).getByText(/가짜서식\.xlsx/)).toBeInTheDocument();
+  });
+
+  it("같은 이름 있음은 건너뜀 묶음이 아니라 체크 목록에 나온다", async () => {
+    await renderFormulaStep({
+      formula: totals({ total: 3, skipped: 3 }),
+      rows: SAME_NAME_ROWS(),
+      byKindReason: { formula: { unreadable: 1 } },
+    });
+
+    const formula = groupOf("서식");
+    expect(within(formula).getByRole("list", { name: "같은 이름 있음" })).toBeInTheDocument();
+    expect(within(formula).getByText("가짜탕")).toBeInTheDocument();
+    expect(within(within(formula).getByRole("list", { name: "같은 이름 있음" })).getAllByText("건너뜀")).toHaveLength(2);
+    // 건너뜀 묶음의 사유 요약에는 같은 이름 있음이 없다.
+    expect(within(formula).queryByText(/^같은 이름 있음/, { selector: "summary" })).not.toBeInTheDocument();
+    expect(within(formula).getByText(/^열 수 없음/, { selector: "summary" })).toBeInTheDocument();
+  });
+});
+
+describe("서식 덮어쓰기 체크", () => {
+  it("줄 체크를 누르면 해당 번호로 요청하고, 응답이 오기 전에는 체크되지 않는다", async () => {
+    let release: () => void = () => undefined;
+    const user = await renderFormulaStep({
+      formula: totals({ total: 2, skipped: 2 }),
+      rows: SAME_NAME_ROWS(),
+      onOverwrite: (body) =>
+        new Promise<Response>((resolve) => {
+          release = () => resolve(applyOverwrite(body));
+        }),
+    });
+    expect(rowBox("가짜탕")).toHaveAttribute("aria-checked", "false");
+
+    await user.click(rowBox("가짜탕"));
+
+    await waitFor(() => expect(seenBodies.get("/api/import/overwrite")).toHaveLength(1));
+    expect(seenBodies.get("/api/import/overwrite")![0]).toEqual({ ids: [11], on: true, all: false });
+    expect(rowBox("가짜탕")).toHaveAttribute("aria-checked", "false");
+    expect(rowBox("가짜탕")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByText(/덮어씁니다 — 되돌릴 수 없음/)).not.toBeInTheDocument();
+
+    await act(async () => release());
+
+    await waitFor(() => expect(rowBox("가짜탕")).toHaveAttribute("aria-checked", "true"));
+  });
+
+  it("응답 뒤에는 체크·덮어씀 표시·덮어쓰기 개수·고지 문단·단추 옆 경고가 서버 값대로 나온다", async () => {
+    const user = await renderFormulaStep({
+      formula: totals({ total: 2, skipped: 2 }),
+      rows: SAME_NAME_ROWS(),
+    });
+    const formula = groupOf("서식");
+    expect(within(formula).getByText("덮어쓰기 0 / 2")).toBeInTheDocument();
+    expect(within(formula).getByText(/^체크하지 않은 서식은 건너뜁니다/)).toBeInTheDocument();
+
+    await user.click(rowBox("가짜탕"));
+
+    await waitFor(() => expect(rowBox("가짜탕")).toHaveAttribute("aria-checked", "true"));
+    expect(rowBox("시험탕")).toHaveAttribute("aria-checked", "false");
+    expect(within(formula).getByText("덮어씀")).toBeInTheDocument();
+    expect(within(formula).getByText("덮어쓰기 1 / 2")).toBeInTheDocument();
+    expect(within(formula).getByText(/체크한 1개는 지금 있는 내 서식을 지우고 파일 내용으로 바꿉니다/)).toBeInTheDocument();
+    expect(screen.getByText("서식 1개는 덮어씁니다 — 되돌릴 수 없음")).toBeInTheDocument();
+  });
+
+  it("체크를 다시 누르면 on false로 요청하고 응답 뒤 체크가 풀리며 경고가 사라진다", async () => {
+    const rows = SAME_NAME_ROWS();
+    rows[0]!.overwrite = true;
+    const user = await renderFormulaStep({ formula: totals({ total: 2, skipped: 2 }), rows });
+    expect(rowBox("가짜탕")).toHaveAttribute("aria-checked", "true");
+
+    await user.click(rowBox("가짜탕"));
+
+    await waitFor(() => expect(rowBox("가짜탕")).toHaveAttribute("aria-checked", "false"));
+    expect(seenBodies.get("/api/import/overwrite")![0]).toEqual({ ids: [11], on: false, all: false });
+    expect(screen.queryByText(/덮어씁니다 — 되돌릴 수 없음/)).not.toBeInTheDocument();
+  });
+
+  it("요청이 실패하면 체크는 그대로이고 바꾸지 못했다는 알림을 보인다", async () => {
+    const user = await renderFormulaStep({
+      formula: totals({ total: 2, skipped: 2 }),
+      rows: SAME_NAME_ROWS(),
+      onOverwrite: async () => json({ message: "실패" }, 500),
+    });
+
+    await user.click(rowBox("가짜탕"));
+
+    expect(await screen.findByText("덮어쓰기 선택을 바꾸지 못했습니다. 잠시 뒤 다시 해 주세요.")).toBeInTheDocument();
+    expect(rowBox("가짜탕")).toHaveAttribute("aria-checked", "false");
+    await waitFor(() => expect(rowBox("가짜탕")).not.toHaveAttribute("aria-disabled", "true"));
+  });
+});
+
+describe("서식 전체 선택", () => {
+  const allBox = () => screen.getByRole("checkbox", { name: "전체 선택" });
+
+  it("모두 해제 상태에서 누르면 all true·on true로 요청하고, 모두 체크된 뒤 다시 누르면 on false로 요청한다", async () => {
+    const user = await renderFormulaStep({ formula: totals({ total: 2, skipped: 2 }), rows: SAME_NAME_ROWS() });
+    expect(allBox()).toHaveAttribute("aria-checked", "false");
+
+    await user.click(allBox());
+
+    await waitFor(() => expect(allBox()).toHaveAttribute("aria-checked", "true"));
+    expect(seenBodies.get("/api/import/overwrite")![0]).toEqual({ ids: [], on: true, all: true });
+    expect(rowBox("가짜탕")).toHaveAttribute("aria-checked", "true");
+    expect(rowBox("시험탕")).toHaveAttribute("aria-checked", "true");
+
+    await user.click(allBox());
+
+    await waitFor(() => expect(allBox()).toHaveAttribute("aria-checked", "false"));
+    expect(seenBodies.get("/api/import/overwrite")![1]).toEqual({ ids: [], on: false, all: true });
+  });
+
+  it("일부만 체크되어 있으면 전체 선택 상자는 혼합(mixed)으로 알린다", async () => {
+    const rows = SAME_NAME_ROWS();
+    rows[1]!.overwrite = true;
+    await renderFormulaStep({ formula: totals({ total: 2, skipped: 2 }), rows });
+
+    expect(allBox()).toHaveAttribute("aria-checked", "mixed");
+    expect(screen.getByText("덮어쓰기 1 / 2")).toBeInTheDocument();
+  });
+});
+
+describe("서식 보류", () => {
+  const HOLD = "서식 저장은 확인을 마칠 때까지 미룹니다(가짜 문장).";
+  const held = () => ({
+    patient: totals({ total: 4, ok: 2, unchecked: 2 }),
+    formula: totals({ total: 5, ok: 1, unchecked: 3, skipped: 1 }),
+    holdNote: HOLD,
+  });
+
+  it("보류 문장이 있으면 그 제목의 알림과 남은 개수 안내 본문을 보인다", async () => {
+    await renderFormulaStep(held());
+
+    expect(screen.getByText(HOLD)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "아직 확인하지 않은 서식이 3개 있습니다. 「미리보기」를 먼저 눌러 주세요. 지금 「가져오기」를 누르면 환자 처방 2개만 들어가고, 확인을 마친 서식 1개는 들어가지 않고 기다립니다.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("보류 중에는 단추 글이 서식 남은 수·환자 처방 수로 바뀌고 덮어쓰기 경고는 숨는다", async () => {
+    await renderFormulaStep({ ...held(), rows: [{ ...SAME_NAME_ROWS()[0]!, overwrite: true }] });
+
+    expect(screen.getByRole("button", { name: "미리보기 (서식 3개 남음)" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "가져오기 (환자 처방 2개)" })).toBeEnabled();
+    expect(screen.queryByText(/덮어씁니다 — 되돌릴 수 없음/)).not.toBeInTheDocument();
+  });
+
+  it("보류 문장이 없으면 일반 단추 글을 쓰고 보류 알림이 없다", async () => {
+    await renderFormulaStep({ patient: totals({ total: 2, ok: 2 }), formula: totals({ total: 1, ok: 1 }) });
+
+    expect(screen.getByRole("button", { name: "가져오기 (3개)" })).toBeInTheDocument();
+    expect(screen.queryByText(/아직 확인하지 않은 서식이/)).not.toBeInTheDocument();
+    expect(screen.getByText("환자 처방 2 · 서식 1")).toBeInTheDocument();
+  });
+});
+
+describe("넣기 전에 볼 것(표시 묶음)", () => {
+  const flagged = (extra: Record<string, unknown>) => ({
+    id: 31,
+    display: "표시서식.xlsx",
+    status: "ok",
+    reason: null,
+    message: null,
+    new_patient: false,
+    notes: [],
+    kind: "formula",
+    formula_name: "표시탕",
+    ...extra,
+  });
+
+  it("환자 정보 있음과 복용주의 못 읽음을 각각 묶어 개수·이름·문장을 보인다", async () => {
+    await renderFormulaStep({
+      formula: totals({ total: 3, ok: 3 }),
+      flags: {
+        results: [
+          flagged({ id: 31, formula_name: "표시탕", patient_info: true }),
+          flagged({ id: 32, formula_name: "가짜탕", patient_info: true, display: "가짜.xlsx" }),
+          flagged({ id: 33, formula_name: "못읽탕", caution: "unknown", caution_note: "복용주의 도형을 읽지 못했습니다(가짜)." }),
+        ],
+        truncated: false,
+      },
+    });
+
+    const formula = groupOf("서식");
+    expect(within(formula).getByText(/^환자 정보 있음/, { selector: "summary" }).textContent).toBe("환자 정보 있음 2");
+    expect(within(formula).getByText(/^복용주의 못 읽음/, { selector: "summary" }).textContent).toBe("복용주의 못 읽음 1");
+    expect(within(formula).getByText("표시탕")).toBeInTheDocument();
+    expect(within(formula).getByText("복용주의 도형을 읽지 못했습니다(가짜).")).toBeInTheDocument();
+  });
+
+  it("표시 달린 서식이 없으면 넣기 전에 볼 것 제목이 없다", async () => {
+    await renderFormulaStep({ formula: totals({ total: 1, ok: 1 }) });
+
+    expect(screen.queryByText("넣기 전에 볼 것")).not.toBeInTheDocument();
+  });
+
+  it("표시 목록을 읽지 못하면 읽지 못했다는 문장을 보인다", async () => {
+    await renderFormulaStep({ formula: totals({ total: 1, ok: 1 }), flags: "fail" });
+
+    expect(await within(groupOf("서식")).findByText("표시 달린 서식 목록을 읽지 못했습니다.")).toBeInTheDocument();
+  });
+});
+
+describe("서식으로 넣기 단추", () => {
+  it("다리 없는 실행에서 서식 파일 올리기는 kind=formula로 올리고 환자 파일 올리기는 kind를 붙이지 않는다", async () => {
+    const user = userEvent.setup();
+    await renderStep();
+
+    await user.upload(screen.getByLabelText("서식으로 가져올 파일"), new File(["x"], "가짜서식.xlsx"));
+    await waitFor(() => expect(callsTo("/api/import/sources/upload")).toHaveLength(1));
+    await user.upload(screen.getByLabelText("가져올 파일"), new File(["x"], "a.xlsx"));
+
+    await waitFor(() => expect(callsTo("/api/import/sources/upload")).toHaveLength(2));
+    const [formula, patient] = callsTo("/api/import/sources/upload") as [Request, Request];
+    expect(new URL(formula.url).searchParams.get("kind")).toBe("formula");
+    expect(new URL(patient.url).searchParams.has("kind")).toBe(false);
+  });
+
+  it("다리 있는 실행에서 서식 파일 고르기·서식 폴더 고르기는 각각 formula_files·formula_folder로 부른다", async () => {
+    const user = userEvent.setup();
+    installBridge();
+    await renderStep();
+    const choose = window.pywebview!.api!.choose_import as unknown as ReturnType<typeof vi.fn>;
+
+    await user.click(screen.getByRole("button", { name: "서식 파일 고르기" }));
+    await waitFor(() => expect(choose).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole("button", { name: "서식 폴더 고르기" }));
+
+    await waitFor(() => expect(choose).toHaveBeenCalledTimes(2));
+    expect(choose.mock.calls.map((c) => c[0])).toEqual(["formula_files", "formula_folder"]);
+    expect(screen.queryByLabelText("서식으로 가져올 파일")).not.toBeInTheDocument();
+  });
+});
+
+describe("가져오기 시작 대기 중 잠금", () => {
+  it("가져오기를 눌러 백업 응답을 기다리는 동안 덮어쓰기 체크 상자와 가져오기 단추가 잠긴다", async () => {
+    let release: () => void = () => undefined;
+    onBegin = () =>
+      new Promise<Response>((resolve) => {
+        release = () => resolve(json({ message: "시작하지 않았습니다." }, 503));
+      });
+    const user = await renderFormulaStep({
+      formula: totals({ total: 2, ok: 1, skipped: 1 }),
+      rows: [
+        { id: 11, name: "가짜탕", display: "가짜탕.xlsx", overwrite: true },
+        { id: 12, name: "시험탕", display: "시험탕.xlsx", overwrite: false },
+      ],
+    });
+
+    await user.click(screen.getByRole("button", { name: /^가져오기 \(/ }));
+
+    await waitFor(() => expect(rowBox("시험탕")).toHaveAttribute("aria-disabled", "true"));
+    expect(screen.getByRole("button", { name: /^가져오기/ })).toBeDisabled();
+    await act(async () => release());
+    await waitFor(() => expect(rowBox("시험탕")).not.toHaveAttribute("aria-disabled", "true"));
   });
 });

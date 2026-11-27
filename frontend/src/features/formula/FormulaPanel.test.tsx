@@ -604,3 +604,45 @@ describe("확장 서식 줄", () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 });
+
+
+// ── 복용주의 그대로 딱지(ADR-007) ──
+describe("복용주의 그대로 딱지", () => {
+  it("내 서식 후보에 caution_kept가 참이면 그 줄에 딱지가 보이고, 거짓이거나 기본 서식 줄이면 없다", async () => {
+    respond({
+      "/api/formula/search": () =>
+        json({
+          candidates: [
+            { origin: "user", id: 7, formula_name: "가짜탕", formula_source: null, caution_kept: true },
+            { origin: "user", id: 8, formula_name: "시험탕", formula_source: null, caution_kept: false },
+            { origin: "template", id: 3, formula_name: "기본탕", formula_source: "가상출전" },
+          ],
+          unavailable: [],
+        }),
+    });
+    const { user } = renderPanel();
+
+    await user.type(screen.getByLabelText("처방 불러오기"), "탕");
+
+    const kept = await screen.findByRole("button", { name: "가짜탕 얹기" });
+    expect(within(kept).getByText("복용주의 그대로")).toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: "시험탕 얹기" })).queryByText("복용주의 그대로")).not.toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: "기본탕 얹기" })).queryByText("복용주의 그대로")).not.toBeInTheDocument();
+  });
+
+  it("caution_kept가 참이어도 기본 서식(template) 후보에는 딱지를 달지 않는다", async () => {
+    respond({
+      "/api/formula/search": () =>
+        json({
+          candidates: [{ origin: "template", id: 3, formula_name: "기본탕", formula_source: null, caution_kept: true }],
+          unavailable: [],
+        }),
+    });
+    const { user } = renderPanel();
+
+    await user.type(screen.getByLabelText("처방 불러오기"), "탕");
+
+    const row = await screen.findByRole("button", { name: "기본탕 얹기" });
+    expect(within(row).queryByText("복용주의 그대로")).not.toBeInTheDocument();
+  });
+});
