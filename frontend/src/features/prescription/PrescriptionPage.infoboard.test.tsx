@@ -161,7 +161,7 @@ describe("확장이 없을 때 정보판", () => {
     // 숫자 0은 그대로 보인다
     expect(within(area).getByText("0")).toBeInTheDocument();
 
-    const herbs = within(screen.getByRole("region", { name: "자주 쓰는 약재" })).getAllByRole("listitem");
+    const herbs = within(screen.getByRole("region", { name: "많이 쓰는 약재" })).getAllByRole("listitem");
     expect(herbs).toHaveLength(8);
     expect(herbs[0]).toHaveTextContent("약재가");
     expect(herbs[0]).toHaveTextContent("900");
@@ -182,7 +182,7 @@ describe("확장이 없을 때 정보판", () => {
     expect(await screen.findByText("아직 집계할 처방이 없습니다")).toBeInTheDocument();
     const area = screen.getByRole("heading", { name: "정보판" }).closest("section")!;
     expect(within(area).getAllByText("0")).toHaveLength(4);
-    expect(screen.queryByRole("region", { name: "자주 쓰는 약재" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "많이 쓰는 약재" })).toBeNull();
   });
 
   it("정보판 응답이 실패해도 한 줄 안내만 뜨고 처방전 화면은 그대로 쓸 수 있다", async () => {

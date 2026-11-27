@@ -53,7 +53,7 @@ function BoardBody({ board }: { board: Board }) {
           <section aria-labelledby="ib-herbs" className="ib-sec">
             <div className="ib-h">
               <h3 id="ib-herbs" className="m-0">
-                자주 쓰는 약재
+                많이 쓰는 약재
               </h3>
               <span className="ib-sub">{board.herbs_caption}</span>
             </div>

@@ -10,7 +10,7 @@ async function count(page: Page, label: string): Promise<number> {
   return Number(text);
 }
 
-test("확장이 없으면 저장한 처방이 정보판 숫자와 자주 쓰는 약재에 오르고 서식 저장은 내 서식 숫자를 올린다", async ({ page }) => {
+test("확장이 없으면 저장한 처방이 정보판 숫자와 많이 쓰는 약재에 오르고 서식 저장은 내 서식 숫자를 올린다", async ({ page }) => {
   await installLateBridge(page);
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "정보판" })).toBeVisible();
@@ -41,7 +41,7 @@ test("확장이 없으면 저장한 처방이 정보판 숫자와 자주 쓰는 
   await expect(page.getByRole("banner").getByText(/저장됨 \d\d:\d\d/)).toBeVisible();
 
   await expect.poll(() => count(page, "처방")).toBe(presBefore + 1);
-  const herbs = page.getByRole("region", { name: "자주 쓰는 약재" });
+  const herbs = page.getByRole("region", { name: "많이 쓰는 약재" });
   await expect(herbs.getByRole("listitem").filter({ hasText: "황기" })).toBeVisible();
 
   // 서식으로 저장하면 같은 화면에서 내 서식 숫자가 1 늘어난다

@@ -129,7 +129,7 @@ def test_year_window_drops_365_days_ago_and_keeps_the_next_day_and_today(conn, p
     assert board.prescriptions == "3"  # 총 처방 수는 창과 무관
 
 
-# ── 자주 쓰는 약재 ──────────────────────────────────────────────────────────────
+# ── 많이 쓰는 약재 ──────────────────────────────────────────────────────────────
 
 
 def test_herb_ranks_by_total_grams_not_prescription_count(conn, pid):
