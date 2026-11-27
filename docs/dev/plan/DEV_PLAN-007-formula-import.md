@@ -61,7 +61,7 @@ flowchart TD
 | 007-N2 | 설계 | 메인(메인) | 007-N1 | — | — | 완료 | docs/adr/ADR-007-formula-import.md · nodes/007-N2.md |
 | 007-N3 | 디자인 | 메인(메인) | 007-N2 | — | — | 완료 | docs/dev/design/formula-import/spec.md · nodes/007-N3.md |
 | 007-N4 | 구현 | 서브(메인) | 007-N2 | — | — | 완료 | nodes/007-N4.md |
-| 007-N5 | 구현 | 서브 | 007-N3·007-N4 | — | — | 대기 | — |
+| 007-N5 | 구현 | 서브(메인) | 007-N3·007-N4 | — | — | 진행 | — |
 | 007-N6 | 연구 | 사용자 | 007-N5 | — | — | 대기 | — |
 
 007-N5 사양서: docs/dev/design/formula-import/spec.md
