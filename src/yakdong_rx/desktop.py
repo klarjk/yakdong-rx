@@ -1010,6 +1010,37 @@ def _stop_server(server, thread: threading.Thread) -> None:
         logger.warning("서버 스레드가 제시간에 끝나지 않음 — 프로세스를 끝낸다")
 
 
+def _mac_print_webview(webview) -> None:
+    """맥 ``window.print()`` — pywebview 6.2.1 cocoa ``BrowserView.print_webview``에서 여백만 0으로 바꾼 것이다.
+
+    pywebview는 여백을 프린터의 인쇄 가능 영역(시험 프린터 위 18·아래 41pt)으로 둔다. WebKit 인쇄 작업은 CSS
+    ``@page { margin: 0 }`` 대신 이 여백을 써 쪽 높이가 783pt(276mm)로 줄고, 296mm 지면이 둘째 쪽으로 넘어갔다.
+    윈도우(크로미엄)는 ``@page`` 여백 0을 따르므로 같은 0이면 두 운영체제의 종이 자리가 같아진다.
+    지면은 가장자리 13mm 안에 아무것도 두지 않으므로 프린터가 못 찍는 테두리에 걸리지 않는다.
+    """
+    from AppKit import NSFitPagination, NSPrintInfo
+
+    info = NSPrintInfo.sharedPrintInfo().copy()
+    info.setHorizontalPagination_(NSFitPagination)
+    info.setHorizontallyCentered_(False)
+    info.setVerticallyCentered_(False)
+    info.setTopMargin_(0.0)
+    info.setBottomMargin_(0.0)
+    info.setLeftMargin_(0.0)
+    info.setRightMargin_(0.0)
+    operation = webview._printOperationWithPrintInfo_(info)
+    operation.runOperationModalForWindow_delegate_didRunSelector_contextInfo_(webview.window(), None, None, None)
+
+
+def _use_mac_print_margins() -> None:
+    """맥에서 pywebview의 인쇄 함수를 여백 0인 것으로 바꿔 끼운다. 윈도우 인쇄 경로는 건드리지 않는다."""
+    if sys.platform != "darwin":
+        return
+    from webview.platforms.cocoa import BrowserView
+
+    BrowserView.print_webview = staticmethod(_mac_print_webview)
+
+
 def _on_app_quit(callback: Callable[[], None]) -> object | None:
     """앱 종료 요청으로 프로세스가 끝나기 직전에 ``callback``을 부르게 건다. 돌려준 값은 쥐고 있어야 한다.
 
@@ -1095,6 +1126,8 @@ def main(extensions: Sequence[object] = ()) -> int:
         import webview
 
         from yakdong_rx.app import create_app
+
+        _use_mac_print_margins()
 
         app = create_app(extensions=extensions)
 

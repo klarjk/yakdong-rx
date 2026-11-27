@@ -1293,3 +1293,130 @@ def test_sigterm_watch_is_not_installed_on_windows(monkeypatch, restore_sigterm)
 
     assert desktop._on_terminate_signal(lambda: None) is None
     assert signal.getsignal(signal.SIGTERM) is restore_sigterm  # 처리기를 바꾸지 않는다
+
+
+# ── 맥 인쇄 여백 — 지면 A4 한 장 ─────────────────────────────────────────────
+
+
+class _FakePrintInfo:
+    """NSPrintInfo 흉내 — 프린터 EPSON A4(595×842pt)·인쇄 가능 영역 위 18·아래 41·좌우 18pt."""
+
+    def __init__(self):
+        self.margins = {"top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0}
+        self.pagination = None
+        self.centered = None
+
+    def copy(self):
+        return self
+
+    def imageablePageBounds(self):
+        return ((18.0, 41.0), (559.0, 783.0))
+
+    def paperSize(self):
+        return (595.0, 842.0)
+
+    def setHorizontalPagination_(self, value):
+        self.pagination = value
+
+    def setHorizontallyCentered_(self, value):
+        self.centered = value
+
+    def setVerticallyCentered_(self, value):
+        pass
+
+    def setTopMargin_(self, value):
+        self.margins["top"] = value
+
+    def setBottomMargin_(self, value):
+        self.margins["bottom"] = value
+
+    def setLeftMargin_(self, value):
+        self.margins["left"] = value
+
+    def setRightMargin_(self, value):
+        self.margins["right"] = value
+
+
+def _fake_mac_print(monkeypatch):
+    """AppKit·pywebview cocoa 흉내. 원래 인쇄 함수는 pywebview 6.2.1처럼 여백을 인쇄 가능 영역으로 둔다."""
+    info = _FakePrintInfo()
+    rec = {"info": info, "ran": []}
+
+    appkit = types.ModuleType("AppKit")
+    appkit.NSFitPagination = "fit"
+    appkit.NSPrintInfo = types.SimpleNamespace(sharedPrintInfo=lambda: info)
+    monkeypatch.setitem(sys.modules, "AppKit", appkit)
+
+    def pywebview_print(webview):
+        (x, y), (w, h) = info.imageablePageBounds()
+        pw, ph = info.paperSize()
+        info.setBottomMargin_(y)
+        info.setTopMargin_(ph - y - h)
+        info.setLeftMargin_(x)
+        info.setRightMargin_(pw - x - w)
+        op = webview._printOperationWithPrintInfo_(info)
+        op.runOperationModalForWindow_delegate_didRunSelector_contextInfo_(webview.window(), None, None, None)
+
+    class BrowserView:
+        print_webview = staticmethod(pywebview_print)
+
+    cocoa = types.ModuleType("webview.platforms.cocoa")
+    cocoa.BrowserView = BrowserView
+    platforms = types.ModuleType("webview.platforms")
+    platforms.cocoa = cocoa
+    webview_mod = types.ModuleType("webview")
+    webview_mod.platforms = platforms
+    monkeypatch.setitem(sys.modules, "webview", webview_mod)
+    monkeypatch.setitem(sys.modules, "webview.platforms", platforms)
+    monkeypatch.setitem(sys.modules, "webview.platforms.cocoa", cocoa)
+    rec["BrowserView"] = BrowserView
+    rec["original"] = pywebview_print
+    return rec
+
+
+class _FakeWebView:
+    def __init__(self, rec):
+        self.rec = rec
+        self.window_obj = object()
+
+    def window(self):
+        return self.window_obj
+
+    def _printOperationWithPrintInfo_(self, info):
+        rec = self.rec
+        margins = dict(info.margins)
+
+        class _Op:
+            def runOperationModalForWindow_delegate_didRunSelector_contextInfo_(self, window, *_):
+                rec["ran"].append(("modal", window, margins))
+
+        return _Op()
+
+
+def test_mac_print_uses_zero_margins_so_296mm_sheet_fits_one_a4_page(monkeypatch):
+    """pywebview는 여백을 프린터 인쇄 가능 영역(위 18·아래 41pt)으로 둔다 — WebKit이 CSS @page 여백 0 대신 그 값을
+    써 쪽 높이가 783pt(276mm)로 줄어 296mm 지면이 둘째 쪽으로 넘어갔다. 윈도우(크로미엄)처럼 여백 0으로 찍는다."""
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "darwin")
+    rec = _fake_mac_print(monkeypatch)
+    webview = _FakeWebView(rec)
+
+    # Act
+    desktop._use_mac_print_margins()
+    rec["BrowserView"].print_webview(webview)
+
+    # Assert
+    assert rec["ran"] == [("modal", webview.window_obj, {"top": 0.0, "bottom": 0.0, "left": 0.0, "right": 0.0})]
+    assert rec["info"].pagination == "fit"
+
+
+def test_mac_print_margins_are_left_alone_on_windows(monkeypatch):
+    # Arrange
+    monkeypatch.setattr(desktop.sys, "platform", "win32")
+    rec = _fake_mac_print(monkeypatch)
+
+    # Act
+    desktop._use_mac_print_margins()
+
+    # Assert
+    assert rec["BrowserView"].print_webview is rec["original"]
