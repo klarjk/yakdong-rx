@@ -25,30 +25,15 @@ import { DataCard, ImportCard, KindsCard, LiquidCard, PrintCard, UpdateCard } fr
 
 type SectionId = "kinds" | "liquid" | "print" | "data" | "update" | "import" | "report";
 
-/** 목차 — 이름은 그 묶음 카드의 제목과 같다. 「도구」의 둘은 「설정 저장」과 무관하게 바로 동작한다. */
-const GROUPS: ReadonlyArray<{ title: string; items: ReadonlyArray<{ id: SectionId; label: string }> }> = [
-  {
-    title: "처방 기본값",
-    items: [
-      { id: "kinds", label: "약종" },
-      { id: "liquid", label: "환산과 총물량" },
-    ],
-  },
-  { title: "인쇄·발행", items: [{ id: "print", label: "인쇄와 발행 파일" }] },
-  {
-    title: "자료",
-    items: [
-      { id: "data", label: "자료 위치와 백업" },
-      { id: "update", label: "자동 업데이트" },
-    ],
-  },
-  {
-    title: "도구",
-    items: [
-      { id: "import", label: "엑셀 처방전 가져오기" },
-      { id: "report", label: "오류 보고" },
-    ],
-  },
+/** 목차 — 이름은 그 묶음 카드의 제목과 같다. 끝의 둘(가져오기·오류 보고)은 「설정 저장」과 무관하게 바로 동작한다. */
+const SECTIONS: ReadonlyArray<{ id: SectionId; label: string }> = [
+  { id: "kinds", label: "약종" },
+  { id: "liquid", label: "환산과 총물량" },
+  { id: "print", label: "인쇄와 발행 파일" },
+  { id: "data", label: "자료 위치와 백업" },
+  { id: "update", label: "자동 업데이트" },
+  { id: "import", label: "엑셀 처방전 가져오기" },
+  { id: "report", label: "오류 보고" },
 ];
 
 /** 칸이 놓인 묶음 — 저장이 거절되면 사유가 붙은 묶음을 목차에 표시한다. 여기 없는 이름(`kinds`·`kind_<슬롯>_<칸>`)은 약종이다. */
@@ -137,10 +122,7 @@ function SettingsEditor({ initial }: { initial: SettingsOut }) {
   const nameExample = useNameExample(form.name_format, saved);
   const slots = useSlots();
   // 자동 업데이트는 업데이트를 하는 기계에서만 목차에 나온다.
-  const groups = GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => item.id !== "update" || saved.boot.update_supported),
-  }));
+  const sections = SECTIONS.filter((item) => item.id !== "update" || saved.boot.update_supported);
   const flagged = sectionsWithErrors(errors);
 
   const update = <K extends keyof SettingsForm>(key: K, value: SettingsForm[K]) =>
@@ -170,7 +152,7 @@ function SettingsEditor({ initial }: { initial: SettingsOut }) {
         setErrors(found);
         // 보고 있는 묶음에 고칠 칸이 없으면 고칠 칸이 있는 첫 묶음으로 옮긴다 — 빨간 칸이 안 보이는 채로 두지 않는다.
         const bad = sectionsWithErrors(found);
-        const first = groups.flatMap((group) => group.items).find((item) => bad.has(item.id));
+        const first = sections.find((item) => bad.has(item.id));
         if (!bad.has(active) && first) setActive(first.id);
         setNotice({
           tone: "error",
@@ -205,35 +187,30 @@ function SettingsEditor({ initial }: { initial: SettingsOut }) {
         </div>
       ) : null}
       <div className="grid grid-cols-[220px_minmax(0,760px)] items-start gap-5">
-        <nav aria-label="설정 묶음" className="flex flex-col gap-4">
-          {groups.map((group) => (
-            <div key={group.title}>
-              <p className="m-0 mb-1 px-3 text-caption text-muted">{group.title}</p>
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-                {group.items.map((item) => {
-                  const current = item.id === active;
-                  const bad = flagged.has(item.id);
-                  return (
-                    <li key={item.id}>
-                      <button
-                        type="button"
-                        aria-current={current ? "true" : undefined}
-                        aria-label={bad ? `${item.label}, 고칠 칸 있음` : undefined}
-                        onClick={() => setActive(item.id)}
-                        className={
-                          "flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-chip px-3 text-left text-body " +
-                          (current ? "bg-surface-soft font-bold text-ink" : "text-muted hover:bg-surface")
-                        }
-                      >
-                        {item.label}
-                        {bad ? <span aria-hidden="true" className="size-2 shrink-0 rounded-[4px] bg-danger-dot" /> : null}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+        <nav aria-label="설정 묶음">
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+            {sections.map((item) => {
+              const current = item.id === active;
+              const bad = flagged.has(item.id);
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={current ? "true" : undefined}
+                    aria-label={bad ? `${item.label}, 고칠 칸 있음` : undefined}
+                    onClick={() => setActive(item.id)}
+                    className={
+                      "flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-chip px-3 text-left text-body " +
+                      (current ? "bg-surface-soft font-bold text-ink" : "text-muted hover:bg-surface")
+                    }
+                  >
+                    {item.label}
+                    {bad ? <span aria-hidden="true" className="size-2 shrink-0 rounded-[4px] bg-danger-dot" /> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
         {active === "kinds" ? (
           <KindsCard kinds={form.kinds} errors={errors} onChange={updateKind} />
