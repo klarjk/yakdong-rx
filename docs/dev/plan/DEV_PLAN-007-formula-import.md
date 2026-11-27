@@ -39,6 +39,7 @@ tags: [dev-plan]
 
 - ADR 필요: 예 — 가져오기 세션·API 계약·샘플 템플릿 항목(복용주의)·다리 `choose_import` 열거값·내 서식 쓰기 경로가 바뀐다
 - docs/adr/ADR-007-formula-import.md — 예정 (ADR-003 개정 사항은 그 Status에 한 줄)
+- 설계 등급: Normal (원장님 2026-11-27 — ADR-003과 같은 등급. 앱 안 코드 작업이라 환자 정보가 모델에 들어오지 않음)
 
 ## 노드 흐름
 
