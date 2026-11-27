@@ -1,7 +1,7 @@
 ---
 title: 자동 업데이트 받기 알림과 끊긴 받기 즉시 재시작
 status: in-progress
-stage: attended
+stage: unattended
 created: 2026-11-27
 project: yakdong-rx
 tags: [dev-plan]
