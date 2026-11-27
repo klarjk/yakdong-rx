@@ -61,14 +61,12 @@ flowchart TD
 | 007-N2 | 설계 | 메인(메인) | 007-N1 | — | — | 완료 | docs/adr/ADR-007-formula-import.md · nodes/007-N2.md |
 | 007-N3 | 디자인 | 메인(메인) | 007-N2 | — | — | 완료 | docs/dev/design/formula-import/spec.md · nodes/007-N3.md |
 | 007-N4 | 구현 | 서브(메인) | 007-N2 | — | — | 완료 | nodes/007-N4.md |
-| 007-N5 | 구현 | 서브(메인) | 007-N3·007-N4 | — | — | 진행 | — |
+| 007-N5 | 구현 | 서브(메인) | 007-N3·007-N4 | — | — | 완료 | nodes/007-N5.md |
 | 007-N6 | 연구 | 사용자 | 007-N5 | — | — | 대기 | — |
 
 007-N5 사양서: docs/dev/design/formula-import/spec.md
 
 ## 대기 노드 실행 지시
-
-**007-N5** — 화면 쪽 전부. 먼저 `nodes/007-N4.md` 「다음 노드가 알 것」을 읽는다(`REASON_LABELS` 8개는 007-N4가 넣었다). 사양서 `docs/dev/design/formula-import/spec.md`(끝의 「계약 확인 결과」 포함)와 시안 `mockup.html`을 입력으로 한다. 대상: `frontend/src/features/import/`(`SourcesStep.tsx`·`ImportPage.tsx`·`fields.ts`·`upload.ts`)·`frontend/src/api/bridge.ts`(열거값 둘)·서식 찾기 후보(`frontend/src/features/formula/FormulaPanel.tsx`)의 딱지·`components/ui`의 `Badge` 강조색 없는 변형과 `Choice.tsx` 혼합 상태 체크 상자. 완료 기준: 사양서 「대조 항목」을 `design.md` 「구현 뒤 시안 대조」로 맞춰 보고, 기존 화면 시험(`npm test`)이 통과하며, 서식 갈래 단위 시험(갈래 두 칸 그리기·전체 선택 `all`·덮어쓰기 응답 뒤에만 체크 바뀜·보류 문장·딱지)과 E2E 1개(서식 폴더가 섞인 가짜 파일 묶음 → 미리보기 → 덮어쓰기 체크 → 가져오기 → 서식 찾기에 뜸)를 더해 `npm run e2e`가 통과한다. 가짜 파일은 앱 발행 함수로 만든 홍길동·0001 값만 쓴다.
 
 **007-N6** — 원장님이 실제 처방 폴더(원장님 앱·원장님 자료)로 서식 가져오기를 해 보고, 복용주의 읽기가 손으로 강조를 바꾼 실물 파일에서도 맞는지·새 사유 8개의 묶음 제목 문구·윈도우 폴더 드롭이 폴더 경로를 넘기는지를 확인한다. 결과는 `nodes/007-N6.md`에 적고, 어긋남은 후속 작업으로 올린다. 실물 파일 내용은 대화·문서에 옮기지 않는다.
 
