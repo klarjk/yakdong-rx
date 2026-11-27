@@ -56,3 +56,30 @@ test("CSP 위반 없이 뜨고 동봉 글꼴을 쓴다", async ({ page }) => {
   expect(violations).toEqual([]);
   expect(await page.evaluate(() => document.fonts.check('700 17px "Pretendard Variable"'))).toBe(true);
 });
+
+test("가장 좁은 창(1280)에서 받기 완료 알림 문구와 닫기 단추가 상단 띠 한 줄에 들어간다", async ({ page }) => {
+  // 개발용 서버는 자동 업데이트가 꺼진 실행이라 창구 응답만 바꿔 넣는다(ADR-006 16-4 — 줄 너비 확인).
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.route("**/api/settings/update-status", (route) =>
+    route.fulfill({ json: { active: true, started: 1, ready: 1 } }),
+  );
+  await installLateBridge(page);
+  await page.goto("/");
+
+  const line = page.getByRole("status").filter({ hasText: "새 판을 받았습니다" });
+  const text = line.getByText("새 판을 받았습니다 — 다시 켜면 새 판이 적용됩니다");
+  const close = line.getByRole("button", { name: "알림 닫기" });
+  await expect(text).toBeVisible();
+  await expect(close).toBeVisible();
+
+  const header = (await page.locator("header").boundingBox())!;
+  const box = (await close.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(header.x + header.width);
+  expect(box.y).toBeGreaterThanOrEqual(header.y);
+  expect(box.y + box.height).toBeLessThanOrEqual(header.y + header.height);
+  // 문구가 잘리지 않았다.
+  expect(await text.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+  await close.click();
+  await expect(text).toBeHidden();
+});
