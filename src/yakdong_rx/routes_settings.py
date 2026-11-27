@@ -16,7 +16,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from yakdong_rx import config, db, numfmt, publish, settings
+from yakdong_rx import __version__, config, db, numfmt, publish, settings
 
 # 접두·태그 줄은 001-N18이 쓰고 이후 아무도 고치지 않는다(ADR-002 2-2).
 router = APIRouter(prefix="/api/settings", tags=["settings"])
@@ -53,6 +53,8 @@ class BootOut(BaseModel):
     update_supported: bool
     #: 같은 판을 두 번 설치하지 못해 멈췄다 — 설정 화면에 한 줄 알린다(ADR-006 5-4).
     update_failed: bool
+    #: 지금 실행 중인 판 번호(`yakdong_rx.__version__`). 설정 목차 아래에 보인다.
+    version: str
 
 
 class SettingsOut(BaseModel):
@@ -187,6 +189,7 @@ def _settings_out() -> SettingsOut:
             auto_update_invalid=boot.auto_update_invalid,
             update_supported=boot.update_supported,
             update_failed=boot.update_failed,
+            version=__version__,
         ),
     )
 

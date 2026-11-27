@@ -9,7 +9,7 @@ import pytest
 from starlette.testclient import TestClient
 
 from yakdong_rx import app as app_module
-from yakdong_rx import config
+from yakdong_rx import __version__, config
 
 TOKEN = "test-token-0123456789"
 HEADERS = {"x-yakdong-token": TOKEN, "sec-fetch-site": "same-origin"}
@@ -242,6 +242,14 @@ def test_unknown_key_in_put_body_is_rejected_and_boot_db_path_unchanged(client, 
     assert json.loads(boot_file.read_text(encoding="utf-8")) == before
     assert before["db_path"] == str(db_path)
     assert get(client, "/api/settings").json()["boot"]["db_path"] == str(db_path)
+
+
+def test_boot_carries_running_version(client):
+    # Act
+    boot = get(client, "/api/settings").json()["boot"]
+
+    # Assert
+    assert boot["version"] == __version__
 
 
 # ── 파일 이름 예시 ───────────────────────────────────────────────────────────

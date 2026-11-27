@@ -211,6 +211,7 @@ function SettingsEditor({ initial }: { initial: SettingsOut }) {
               );
             })}
           </ul>
+          <p className="m-0 mt-3 px-3 text-caption text-muted">판 {saved.boot.version}</p>
         </nav>
         {active === "kinds" ? (
           <KindsCard kinds={form.kinds} errors={errors} onChange={updateKind} />

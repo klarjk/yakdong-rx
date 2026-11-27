@@ -54,6 +54,7 @@ function settingsOut(patch: Record<string, unknown> = {}) {
       auto_update_invalid: false,
       update_supported: false,
       update_failed: false,
+      version: "1.2.3",
     },
     ...patch,
   };
@@ -325,6 +326,13 @@ describe("설정 화면", () => {
     expect(screen.getByText("자동")).toBeInTheDocument();
     expect(screen.queryByLabelText("처방 DB 파일")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("포트")).not.toBeInTheDocument();
+  });
+
+  it("목차 아래에 서버가 준 지금 판 번호가 보인다", async () => {
+    serve({});
+    await renderPage();
+
+    expect(screen.getByText("판 1.2.3")).toBeInTheDocument();
   });
 
   describe("자동 업데이트(ADR-006 7-1·14-3)", () => {
