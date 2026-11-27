@@ -827,7 +827,7 @@ wheels = [
 
 [[package]]
 name = "yakdong-rx"
-version = "0.20.3"
+version = "0.21.0"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },
