@@ -1,4 +1,4 @@
-// 설정 화면의 카드 넷 — 사양서 3-4. 약종 · 환산과 총물량 · 인쇄와 발행 파일 · 자료 위치.
+// 설정 화면의 묶음별 카드 — 사양서 3-4. 약종 · 환산과 총물량 · 인쇄와 발행 파일 · 자료 위치와 백업 · 자동 업데이트.
 // 값은 전부 편집 상태의 문자열이고, 칸 아래 오류 문장은 서버가 준 사유다(사양서 2-1).
 import { canChooseFolder, chooseFolder } from "@/api/bridge";
 import { Button, Card, CheckboxField, Inset, TextField } from "@/components/ui";
@@ -24,7 +24,7 @@ export function KindsCard({
   onChange: (slot: number, patch: Partial<KindForm>) => void;
 }) {
   return (
-    <Card title="약종" className="self-start">
+    <Card title="약종">
       <p className="m-0 mb-4 text-small text-muted">
         약종을 고르면 첩수·용량·포수가 이 값으로 채워집니다. 약재 목록은 바뀌지 않습니다. 이름을 비운 칸은
         처방전에 나오지 않습니다. 줄 끝의 ✕는 그 칸을 통째로 비우고, 저장해야 반영됩니다.
@@ -341,7 +341,7 @@ export function DataCard({
   boot: SettingsOut["boot"];
 }) {
   return (
-    <Card title="자료 위치">
+    <Card title="자료 위치와 백업">
       <div className="flex flex-col gap-4">
         <ReadOnly label="자료 폴더" value={boot.app_dir} />
         <ReadOnly label="처방 DB 파일" value={boot.db_path} note="옮기려면 앱을 끄고 파일을 직접 옮겨야 합니다." />
@@ -369,23 +369,37 @@ export function DataCard({
           onChange={(value) => update("backup_keep", value)}
           className="w-40"
         />
-        {boot.update_supported && (
-          <>
-            <CheckboxField
-              label="자동 업데이트"
-              description="새 판을 받아 두었다가 다음에 켤 때 바꿉니다. 끄면 새 판 확인 접속을 하지 않습니다."
-              checked={form.auto_update}
-              onChange={(checked) => update("auto_update", checked)}
-            />
-            {boot.auto_update_invalid && (
-              <p className="m-0 -mt-2 text-small text-muted">값이 잘못되어 자동 업데이트를 꺼 두었습니다.</p>
-            )}
-            {boot.update_failed && (
-              <p className="m-0 -mt-2 text-small text-muted">
-                최근 업데이트를 설치하지 못했습니다 — 설치본을 직접 받아 설치하세요.
-              </p>
-            )}
-          </>
+      </div>
+    </Card>
+  );
+}
+
+/** 자동 업데이트 — 업데이트를 하는 기계(윈도우 설치본)에서만 목차에 나온다(ADR-006 7-1). */
+export function UpdateCard({
+  form,
+  update,
+  boot,
+}: {
+  form: SettingsForm;
+  update: Update;
+  boot: SettingsOut["boot"];
+}) {
+  return (
+    <Card title="자동 업데이트">
+      <div className="flex flex-col gap-4">
+        <CheckboxField
+          label="자동 업데이트"
+          description="새 판을 받아 두었다가 다음에 켤 때 바꿉니다. 끄면 새 판 확인 접속을 하지 않습니다."
+          checked={form.auto_update}
+          onChange={(checked) => update("auto_update", checked)}
+        />
+        {boot.auto_update_invalid && (
+          <p className="m-0 -mt-2 text-small text-muted">값이 잘못되어 자동 업데이트를 꺼 두었습니다.</p>
+        )}
+        {boot.update_failed && (
+          <p className="m-0 -mt-2 text-small text-muted">
+            최근 업데이트를 설치하지 못했습니다 — 설치본을 직접 받아 설치하세요.
+          </p>
         )}
       </div>
     </Card>

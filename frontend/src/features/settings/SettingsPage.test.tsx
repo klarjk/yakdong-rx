@@ -109,7 +109,12 @@ async function renderPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  await screen.findByLabelText("환산 1돈 (g)");
+  await screen.findByLabelText("약종 1");
+}
+
+/** 왼쪽 목차에서 묶음을 연다 — 오른쪽에는 고른 묶음 하나만 보인다. */
+async function open(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(screen.getByRole("button", { name: label }));
 }
 
 describe("설정 화면", () => {
@@ -124,7 +129,9 @@ describe("설정 화면", () => {
     const user = userEvent.setup();
     await renderPage();
 
+    await open(user, "환산과 총물량");
     expect(screen.getByLabelText("환산 1돈 (g)")).toHaveValue("3.75");
+    await open(user, "약종");
     expect(screen.getByLabelText("약종 1")).toHaveValue("탕약");
 
     await user.clear(screen.getByLabelText("약종 1"));
@@ -150,6 +157,7 @@ describe("설정 화면", () => {
     const user = userEvent.setup();
     await renderPage();
 
+    await open(user, "환산과 총물량");
     await user.clear(screen.getByLabelText("환산 1돈 (g)"));
     await user.type(screen.getByLabelText("환산 1돈 (g)"), "abc");
     await user.click(screen.getByRole("button", { name: "설정 저장" }));
@@ -173,6 +181,8 @@ describe("설정 화면", () => {
     expect(await screen.findByText("숫자가 아닙니다.")).toBeInTheDocument();
     expect(screen.getByLabelText("환산 1돈 (g)")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("환산 1돈 (g)")).toHaveValue("abc");
+    // 다른 묶음의 사유는 목차에 표시되고, 그 묶음을 열면 칸 아래에 있다
+    await open(user, "약종, 고칠 칸 있음");
     expect(screen.getByText("포수 — 0 이상이어야 합니다.")).toBeInTheDocument();
     expect(screen.getByLabelText("약종 1 포수")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByRole("button", { name: "설정 저장" })).toBeEnabled();
@@ -190,6 +200,7 @@ describe("설정 화면", () => {
     const user = userEvent.setup();
     await renderPage();
 
+    await open(user, "인쇄와 발행 파일");
     await user.clear(screen.getByLabelText("발행물 저장 폴더"));
     await user.click(screen.getByRole("button", { name: "설정 저장" }));
     await screen.findByText("설정을 저장했습니다.");
@@ -211,6 +222,7 @@ describe("설정 화면", () => {
     });
     const user = userEvent.setup();
     await renderPage();
+    await open(user, "인쇄와 발행 파일");
     const input = screen.getByLabelText("파일 이름 형식");
 
     await user.type(input, "a");
@@ -241,6 +253,7 @@ describe("설정 화면", () => {
     const user = userEvent.setup();
     await renderPage();
 
+    await open(user, "인쇄와 발행 파일");
     await user.click(screen.getByRole("button", { name: "발행물 저장 폴더 찾아보기" }));
     await waitFor(() => expect(screen.getByLabelText("발행물 저장 폴더")).toHaveValue("/home/hong/picked"));
     await user.click(screen.getByRole("button", { name: "설정 저장" }));
@@ -255,8 +268,14 @@ describe("설정 화면", () => {
   it("폴더 고르기 창을 쓸 수 없으면 찾아보기 단추가 없다", async () => {
     vi.mocked(canChooseFolder).mockReturnValue(false);
     serve({});
+    const user = userEvent.setup();
     await renderPage();
 
+    await open(user, "인쇄와 발행 파일");
+    expect(screen.getByLabelText("발행물 저장 폴더")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /찾아보기/ })).not.toBeInTheDocument();
+    await open(user, "자료 위치와 백업");
+    expect(screen.getByLabelText("백업 폴더")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /찾아보기/ })).not.toBeInTheDocument();
   });
 
@@ -298,8 +317,10 @@ describe("설정 화면", () => {
 
   it("DB 파일과 포트는 입력칸이 아니라 글자로만 보이고, 포트가 null이면 「자동」이다", async () => {
     serve({});
+    const user = userEvent.setup();
     await renderPage();
 
+    await open(user, "자료 위치와 백업");
     expect(screen.getByText("/home/hong/app/rx.db")).toBeInTheDocument();
     expect(screen.getByText("자동")).toBeInTheDocument();
     expect(screen.queryByLabelText("처방 DB 파일")).not.toBeInTheDocument();
@@ -315,7 +336,7 @@ describe("설정 화면", () => {
       const user = userEvent.setup();
       await renderPage();
 
-      expect(screen.queryByRole("checkbox", { name: /자동 업데이트/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "자동 업데이트" })).not.toBeInTheDocument();
       await user.click(screen.getByRole("button", { name: "설정 저장" }));
       await screen.findByText("설정을 저장했습니다.");
       expect(sent[0]!.auto_update).toBe(true);
@@ -330,6 +351,7 @@ describe("설정 화면", () => {
       const user = userEvent.setup();
       await renderPage();
 
+      await open(user, "자동 업데이트");
       const toggle = screen.getByRole("checkbox", { name: /자동 업데이트/ });
       expect(toggle).toBeChecked();
       await user.click(toggle);
@@ -344,8 +366,10 @@ describe("설정 화면", () => {
           boot({ update_supported: true, auto_update: false, auto_update_invalid: true, update_failed: true }),
         ),
       });
+      const user = userEvent.setup();
       await renderPage();
 
+      await open(user, "자동 업데이트");
       expect(screen.getByText("값이 잘못되어 자동 업데이트를 꺼 두었습니다.")).toBeInTheDocument();
       expect(screen.getByText(/최근 업데이트를 설치하지 못했습니다/)).toBeInTheDocument();
     });
@@ -362,7 +386,9 @@ describe("설정 화면", () => {
 
     it("확장이 없으면 발행 위치 안내가 없다", async () => {
       serve({ loaded: settingsOut({ export_dir: null }) });
+      const user = userEvent.setup();
       await renderPage();
+      await open(user, "인쇄와 발행 파일");
 
       expect(screen.queryByText(/이 형식은 쓰이지 않습니다/)).not.toBeInTheDocument();
       expect(screen.queryByText(/저장 폴더가 지정되지 않아/)).not.toBeInTheDocument();
@@ -370,7 +396,9 @@ describe("설정 화면", () => {
 
     it("발행 위치가 있으면 형식 칸 밑에 확장 이름으로 안내하고, 저장 폴더가 지정돼 있으면 경고는 없다", async () => {
       serve({ slots: withPlace });
+      const user = userEvent.setup();
       await renderPage();
+      await open(user, "인쇄와 발행 파일");
 
       expect(
         await screen.findByText("발행 위치와 이름은 가짜확장이 정합니다 — 이 형식은 쓰이지 않습니다."),
@@ -381,9 +409,114 @@ describe("설정 화면", () => {
 
     it("발행 위치가 있고 저장 폴더가 비었으면 지정하라고 경고한다", async () => {
       serve({ slots: withPlace, loaded: settingsOut({ export_dir: null }) });
+      const user = userEvent.setup();
       await renderPage();
+      await open(user, "인쇄와 발행 파일");
 
       expect(await screen.findByText(/저장 폴더가 지정되지 않아 앱 기본 자리에 놓습니다/)).toBeInTheDocument();
     });
+  });
+});
+
+describe("목차", () => {
+  it("묶음을 오가도 편집 값이 남고 한 번의 저장에 함께 실린다", async () => {
+    const sent: Record<string, unknown>[] = [];
+    serve({
+      put: (body) => {
+        sent.push(body);
+        return json(settingsOut());
+      },
+    });
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.clear(screen.getByLabelText("약종 1"));
+    await user.type(screen.getByLabelText("약종 1"), "물약");
+    await open(user, "환산과 총물량");
+    await user.clear(screen.getByLabelText("환산 1돈 (g)"));
+    await user.type(screen.getByLabelText("환산 1돈 (g)"), "4");
+    await open(user, "약종");
+    expect(screen.getByLabelText("약종 1")).toHaveValue("물약");
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+
+    await screen.findByText("설정을 저장했습니다.");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.don_to_gram).toBe("4");
+    expect((sent[0]!.kinds as Record<string, unknown>[])[0]).toMatchObject({ slot: 1, name: "물약" });
+  });
+
+  it("422 사유가 보던 묶음에 없으면 사유가 있는 첫 묶음으로 옮겨 그 칸의 사유를 보인다", async () => {
+    serve({
+      put: () =>
+        json({ errors: [{ field: "backup_keep", reason: "negative", message: "0 이상이어야 합니다." }] }, 422),
+    });
+    const user = userEvent.setup();
+    await renderPage();
+
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+
+    expect(await screen.findByText(/0 이상이어야 합니다\./)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "자료 위치와 백업, 고칠 칸 있음" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "약종" })).not.toHaveAttribute("aria-current");
+    expect(screen.queryByLabelText("약종 1")).not.toBeInTheDocument();
+  });
+
+  it("422 사유가 보던 묶음에도 있으면 옮기지 않고 다른 묶음에 표시하며, 저장에 성공하면 표시가 사라진다", async () => {
+    let calls = 0;
+    serve({
+      put: () => {
+        calls += 1;
+        return calls === 1
+          ? json(
+              {
+                errors: [
+                  { field: "don_to_gram", reason: "not_number", message: "숫자가 아닙니다." },
+                  { field: "backup_keep", reason: "negative", message: "0 이상이어야 합니다." },
+                ],
+              },
+              422,
+            )
+          : json(settingsOut());
+      },
+    });
+    const user = userEvent.setup();
+    await renderPage();
+
+    await open(user, "환산과 총물량");
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+
+    expect(await screen.findByText("숫자가 아닙니다.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "환산과 총물량, 고칠 칸 있음" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(screen.getByRole("button", { name: "자료 위치와 백업, 고칠 칸 있음" })).not.toHaveAttribute(
+      "aria-current",
+    );
+
+    await user.click(screen.getByRole("button", { name: "설정 저장" }));
+
+    await screen.findByText("설정을 저장했습니다.");
+    expect(screen.getByRole("button", { name: "자료 위치와 백업" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /고칠 칸 있음/ })).not.toBeInTheDocument();
+  });
+
+  it("고른 묶음 단추만 현재 표시이고 오른쪽에는 그 묶음 칸만 있다", async () => {
+    serve({});
+    const user = userEvent.setup();
+    await renderPage();
+
+    await open(user, "환산과 총물량");
+
+    expect(screen.getByRole("button", { name: "환산과 총물량" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "약종" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("button", { name: "인쇄와 발행 파일" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByLabelText("환산 1돈 (g)")).toBeInTheDocument();
+    expect(screen.queryByLabelText("약종 1")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("발행물 저장 폴더")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("백업 폴더")).not.toBeInTheDocument();
   });
 });

@@ -42,6 +42,7 @@ test("샘플로 칸을 맞추고 템플릿을 저장한 뒤 파일을 미리보�
 
   // J1 — 설정 화면에서 가져오기 화면으로
   await page.goto("/#/settings");
+  await page.getByRole("button", { name: "엑셀 처방전 가져오기" }).click();
   await page.getByRole("button", { name: "가져오기 시작" }).click();
   await expect(page).toHaveURL(/#\/settings\/import/);
   await expect(page.getByRole("heading", { name: "엑셀 처방전 가져오기" })).toBeVisible();

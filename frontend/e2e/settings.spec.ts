@@ -10,6 +10,9 @@ test("설정 화면에서 환산·계산식·약종을 맞추면 새 처방이 �
   await expect(page.getByRole("heading", { name: "설정" })).toBeVisible();
 
   // 빈 칸은 기본값으로 채우지 않고 그 칸에 사유를 보인다(서버 검증 하나)
+  // 왼쪽 목차에서 묶음을 열면 오른쪽에 그 묶음 하나만 보인다
+  const menu = page.getByRole("navigation", { name: "설정 묶음" });
+  await menu.getByRole("button", { name: "환산과 총물량" }).click();
   const conversion = page.getByLabel("환산 1돈 (g)");
   await conversion.fill("");
   await page.getByRole("button", { name: "설정 저장" }).click();
@@ -22,6 +25,7 @@ test("설정 화면에서 환산·계산식·약종을 맞추면 새 처방이 �
   await page.getByLabel("첫째 줄 상수").fill("800");
   await page.getByLabel("둘째 줄 계수").fill("2");
   await page.getByLabel("둘째 줄 상수").fill("300");
+  await menu.getByRole("button", { name: "약종" }).click();
   await page.getByLabel("약종 1", { exact: true }).fill("한재");
   await page.getByLabel("약종 1 첩수").fill("20");
   await page.getByLabel("약종 1 용량 cc").fill("120");
@@ -32,6 +36,7 @@ test("설정 화면에서 환산·계산식·약종을 맞추면 새 처방이 �
   await page.getByLabel("약종 2 포수").fill("21");
 
   // 결제 정보 인쇄 끄기(성공 조건 6)
+  await menu.getByRole("button", { name: "인쇄와 발행 파일" }).click();
   await page.getByText("결제일·결제수단 인쇄").click();
 
   // 파일 이름 예시는 서버가 만든다
@@ -43,8 +48,10 @@ test("설정 화면에서 환산·계산식·약종을 맞추면 새 처방이 �
 
   // 다시 열어도 저장값이 그대로다
   await page.reload();
-  await expect(page.getByLabel("환산 1돈 (g)")).toHaveValue("3.75");
   await expect(page.getByLabel("약종 1", { exact: true })).toHaveValue("한재");
+  await menu.getByRole("button", { name: "환산과 총물량" }).click();
+  await expect(page.getByLabel("환산 1돈 (g)")).toHaveValue("3.75");
+  await menu.getByRole("button", { name: "인쇄와 발행 파일" }).click();
   await expect(page.getByRole("checkbox", { name: /결제일·결제수단 인쇄/ })).not.toBeChecked();
 
   // 처방전 화면 — 약종은 이름 있는 둘만, 고르면 세 칸이 프리셋 값으로 채워진다
@@ -59,9 +66,10 @@ test("설정 화면에서 환산·계산식·약종을 맞추면 새 처방이 �
 });
 
 // 003-N10 — 오류 보고 카드는 「설정 저장」과 무관하게 바로 파일을 만들고 이름만 보인다.
-test("설정 화면 약종 카드 아래 오류 보고 카드에서 보고 파일을 만든다", async ({ page }) => {
+test("설정 화면 목차의 오류 보고 묶음에서 보고 파일을 만든다", async ({ page }) => {
   await installLateBridge(page);
   await page.goto("/#/settings");
+  await page.getByRole("navigation", { name: "설정 묶음" }).getByRole("button", { name: "오류 보고" }).click();
   await expect(page.getByText("들어가는 것")).toBeVisible();
   await expect(page.getByText(/— 앱 판 번호, 운영체제 판, 최근 오류의 종류와 난 자리, 설정값\(폴더 경로 제외\)$/)).toBeVisible();
   await expect(page.getByText(/— 환자 이름·차트번호, 처방 내용, 파일 이름과 폴더 경로$/)).toBeVisible();
