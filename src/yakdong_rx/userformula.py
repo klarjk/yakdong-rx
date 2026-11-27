@@ -14,7 +14,9 @@
    행이 남는 경로를 없앤다. 약재 행은 ``ON DELETE CASCADE``로 함께 사라진다.
 4. **환자 관련 검증을 두지 않는다.** ``rules.validate_for_save``를 부르지 않는다 — 차트번호·처방일을
    막아 "환자 없는 빈 처방전에서도 서식은 저장된다"를 깬다. 저장 입력에 환자 칸 자체가 없다.
-5. 복용주의 ``''``은 "전부 해제"라는 값이다(컬럼이 ``NOT NULL``) — 얹을 때 언제나 목록(빈 목록 포함)이다.
+5. 복용주의 ``''``은 "전부 해제"라는 값이다(컬럼이 ``NOT NULL``) — 얹을 때 목록(빈 목록 포함)이다.
+   단 ``caution_kept``가 참인 서식(가져올 때 복용주의를 못 읽음, ADR-007 6-5)은 얹을 때 ``None``
+   — 복용주의를 건드리지 않는다. 그때 ``caution_tags``는 언제나 ``''``이다.
 """
 from __future__ import annotations
 
@@ -31,12 +33,21 @@ from yakdong_rx.settings import Settings
 USER_LIMIT = 10
 
 
-class Blocked(Exception):
-    """저장하지 않았다 — 막는 사유 문장 목록."""
+@dataclass(frozen=True)
+class Problem:
+    """저장을 막는 문제 하나 — 사유 코드와 화면 문장(ADR-007 3-3)."""
 
-    def __init__(self, reasons: list[str]):
+    code: str
+    message: str
+
+
+class Blocked(Exception):
+    """저장하지 않았다 — 막는 사유 문장 목록과 같은 순서의 사유 코드 목록."""
+
+    def __init__(self, reasons: list[str], codes: list[str] | None = None):
         super().__init__("; ".join(reasons))
         self.reasons = reasons
+        self.codes = codes or []
 
 
 class NameTaken(Exception):
@@ -55,6 +66,8 @@ class Draft:
     don_to_gram: str
     items: tuple[DraftItem, ...]
     caution_tags: tuple[str, ...]
+    #: 얹을 때 복용주의를 건드리지 않는다(ADR-007 6-5). 참이면 ``caution_tags``는 버린다.
+    caution_kept: bool = False
 
 
 @dataclass(frozen=True)
@@ -67,31 +80,36 @@ class Saved:
 # --------------------------------------------------------------------------- 저장
 
 
-def _validate(draft: Draft, computed: rules.Computed) -> list[str]:
-    reasons: list[str] = []
+def _validate(draft: Draft, computed: rules.Computed) -> list[Problem]:
+    reasons: list[Problem] = []
     name = textnorm.clean(draft.formula_name)
     if not name:
-        reasons.append("처방명 칸이 비어 있습니다 — 서식 이름이 됩니다.")
+        reasons.append(Problem("no_formula_name", "처방명 칸이 비어 있습니다 — 서식 이름이 됩니다."))
     if not any(textnorm.clean(item.herb_name) for item in draft.items):
-        reasons.append("약재가 한 줄도 없습니다.")
+        reasons.append(Problem("no_herbs", "약재가 한 줄도 없습니다."))
     if len(draft.items) > sheetmap.ITEM_ROW_COUNT:
-        reasons.append(f"약재는 {sheetmap.ITEM_ROW_COUNT}줄까지 넣을 수 있습니다 — 줄을 줄여 주세요.")
+        reasons.append(
+            Problem(
+                "too_many_herbs",
+                f"약재는 {sheetmap.ITEM_ROW_COUNT}줄까지 넣을 수 있습니다 — 줄을 줄여 주세요.",
+            )
+        )
 
     def too_long(value: str) -> bool:
         return len(textnorm.clean(value)) > rules.MAX_SHORT_TEXT
 
     limit = f"{rules.MAX_SHORT_TEXT}자 이내로 줄여 주세요."
     if too_long(draft.formula_name):
-        reasons.append(f"처방명 칸이 너무 깁니다 — {limit}")
+        reasons.append(Problem("too_long", f"처방명 칸이 너무 깁니다 — {limit}"))
     if too_long(draft.formula_source):
-        reasons.append(f"출전 칸이 너무 깁니다 — {limit}")
+        reasons.append(Problem("too_long", f"출전 칸이 너무 깁니다 — {limit}"))
     for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
         if too_long(item.herb_name):
-            reasons.append(f"{row_no}번째 약재명 칸이 너무 깁니다 — {limit}")
+            reasons.append(Problem("too_long", f"{row_no}번째 약재명 칸이 너무 깁니다 — {limit}"))
         if too_long(item.processing):
-            reasons.append(f"{row_no}번째 수치 칸이 너무 깁니다 — {limit}")
+            reasons.append(Problem("too_long", f"{row_no}번째 수치 칸이 너무 깁니다 — {limit}"))
     # 숫자로 읽히지 않는 칸은 막는다 — 그대로 두면 빈 값(NULL)으로 조용히 저장된다.
-    reasons.extend(computed.warnings)
+    reasons.extend(Problem("not_number", warning) for warning in computed.warnings)
     return reasons
 
 
@@ -105,6 +123,11 @@ def _compute(draft: Draft, settings: Settings) -> rules.Computed:
     for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
         form[f"don_{row_no}"] = item.don
     return rules.compute(form, settings)
+
+
+def check(draft: Draft, *, settings: Settings) -> list[Problem]:
+    """저장을 막는 문제 목록(빈 목록 = 저장할 수 있음). 저장(:func:`save`)과 가져오기 미리보기가 함께 지난다."""
+    return _validate(draft, _compute(draft, settings))
 
 
 def fingerprint(conn: sqlite3.Connection, formula_id: int) -> str | None:
@@ -143,9 +166,9 @@ def save(
     확장 입구 두 프로세스 사이에서 대조와 덮기가 끼어들지 않게 하려는 순서다.
     """
     computed = _compute(draft, settings)
-    reasons = _validate(draft, computed)
-    if reasons:
-        raise Blocked(reasons)
+    problems = _validate(draft, computed)
+    if problems:
+        raise Blocked([p.message for p in problems], [p.code for p in problems])
 
     name = textnorm.clean(draft.formula_name)
     if expect is not None:
@@ -170,7 +193,7 @@ def save(
         for row_no, item in enumerate(draft.items, start=1)
         if textnorm.clean(item.herb_name)
     ]
-    selected = {textnorm.clean(key) for key in draft.caution_tags}
+    selected = set() if draft.caution_kept else {textnorm.clean(key) for key in draft.caution_tags}
     caution_tags = ",".join(key for key, _ in sheetmap.CAUTION_ITEMS if key in selected)
 
     try:
@@ -178,8 +201,8 @@ def save(
             conn.execute("DELETE FROM user_formula WHERE formula_name = ?", (name,))
         cur = conn.execute(
             "INSERT INTO user_formula "
-            "(formula_name, formula_source, chub_count, dose_cc, po_count, don_to_gram, caution_tags) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "(formula_name, formula_source, chub_count, dose_cc, po_count, don_to_gram, caution_tags, "
+            "caution_kept) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 name,
                 textnorm.clean(draft.formula_source) or None,
@@ -189,6 +212,7 @@ def save(
                 # 환산 1돈 기본값을 박지 않는다 — 칸이 비었으면 NULL이고, 얹을 때 화면 값을 그대로 둔다.
                 rules.parse_number(draft.don_to_gram),
                 caution_tags,
+                1 if draft.caution_kept else 0,
             ),
         )
         formula_id = int(cur.lastrowid)
@@ -230,7 +254,7 @@ def search(conn: sqlite3.Connection, query: str | None, limit: int = USER_LIMIT)
     if not normalized:
         return []
     rows = conn.execute(
-        "SELECT id, formula_name, formula_source FROM user_formula "
+        "SELECT id, formula_name, formula_source, caution_kept FROM user_formula "
         "WHERE formula_name LIKE ? ESCAPE '\\'",
         (f"%{formulary.escape_like(normalized)}%",),
     ).fetchall()
@@ -247,7 +271,8 @@ def applied(conn: sqlite3.Connection, formula_id: int) -> formulary.Applied | No
         "WHERE formula_id = ? ORDER BY item_no, id",
         (formula_id,),
     ).fetchall()
-    return formulary.to_applied(row, items, formulary.caution_keys(row["caution_tags"] or ""))
+    cautions = None if row["caution_kept"] else formulary.caution_keys(row["caution_tags"] or "")
+    return formulary.to_applied(row, items, cautions)
 
 
 def delete(conn: sqlite3.Connection, formula_id: int) -> str | None:

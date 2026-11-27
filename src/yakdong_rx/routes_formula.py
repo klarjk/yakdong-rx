@@ -56,6 +56,8 @@ class FormulaCandidate(BaseModel):
     id: int
     formula_name: str
     formula_source: str | None
+    #: 참이면 얹을 때 복용주의를 건드리지 않는 내 서식 — 화면이 「복용주의 그대로」 딱지를 단다(ADR-007 5-1).
+    caution_kept: bool = False
 
 
 class ExtFormulaCandidate(BaseModel):

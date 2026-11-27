@@ -61,7 +61,17 @@ Reason = Literal[
     "chart_conflict",
     "duplicate",
     "import_failed",
+    # 서식 갈래(ADR-007 3-2)
+    "no_formula_name",
+    "no_herbs",
+    "too_many_herbs",
+    "too_long",
+    "not_number",
+    "name_repeated",
+    "name_taken",
+    "formula_changed",
 ]
+Kind = Literal["patient", "formula"]
 
 
 class ImportError_(BaseModel):
@@ -100,14 +110,39 @@ class TemplateOut(BaseModel):
 class SourceOut(BaseModel):
     id: int
     display: str
+    kind: Kind = "patient"
 
 
-class CountsOut(BaseModel):
+_ZERO = {"total": 0, "unchecked": 0, "ok": 0, "skipped": 0, "imported": 0}
+
+
+class KindCounts(BaseModel):
     total: int
     unchecked: int
     ok: int
     skipped: int
     imported: int
+
+
+class ByKindCounts(BaseModel):
+    patient: KindCounts
+    formula: KindCounts
+
+
+class CountsOut(BaseModel):
+    """두 갈래 합계 다섯 칸 + 갈래별 개수(ADR-007 5-1). 화면은 갈래별 수를 빼서 셈하지 않는다."""
+
+    total: int
+    unchecked: int
+    ok: int
+    skipped: int
+    imported: int
+    # 기본값은 생성 타입을 선택 칸으로 두려는 것이다 — 서버는 언제나 채워 보낸다(007-N4 선택지 결정).
+    by_kind: ByKindCounts = Field(
+        default_factory=lambda: ByKindCounts(patient=KindCounts(**_ZERO), formula=KindCounts(**_ZERO))
+    )
+    #: 세션 전체에서 덮어쓰기로 고른 서식 수.
+    overwrite_selected: int = Field(default_factory=int)
 
 
 class SessionOut(BaseModel):
@@ -118,6 +153,8 @@ class SessionOut(BaseModel):
     round_size: int
     template: TemplateOut | None
     template_broken: bool
+    #: 확인하지 않은 서식이 남아 서식 저장을 미루는 중이면 그 문장(ADR-007 3-4), 아니면 ``None``.
+    formula_hold_note: str | None = None
 
 
 class GridMerge(BaseModel):
@@ -188,6 +225,14 @@ class FileResultOut(BaseModel):
     message: str | None
     new_patient: bool
     notes: list[str]
+    # 서식 갈래(ADR-007 5-1) — 환자 결과는 모두 기본값이다.
+    kind: Kind = "patient"
+    patient_info: bool = False
+    formula_name: str | None = None
+    overwrite: bool = False
+    replaced: bool = False
+    caution: Literal["read", "none", "unknown"] | None = None
+    caution_note: str | None = None
 
 
 class ResultsOut(BaseModel):
@@ -199,6 +244,28 @@ class SkippedOut(BaseModel):
     results: list[FileResultOut]
     #: 사유별 전체 개수.
     by_reason: dict[Reason, int]
+    #: 갈래별 사유 개수. 기본값은 생성 타입용 — 서버는 언제나 채워 보낸다.
+    by_kind_reason: dict[Kind, dict[Reason, int]] = Field(default_factory=dict)
+
+
+class OverwriteIn(BaseModel):
+    ids: list[int] = Field(default_factory=list, max_length=importing.MAX_IDS_PER_REQUEST)
+    on: bool
+    #: 참이면 ``ids``를 보지 않고 세션의 「같은 이름 있음」 서식 전부에 적용한다.
+    all: bool = False
+
+
+class OverwriteOut(BaseModel):
+    #: 바뀐 결과 앞 50개.
+    results: list[FileResultOut]
+    #: 바뀐 개수.
+    changed: int
+
+
+class FlagsOut(BaseModel):
+    #: 표시(환자 정보 있음·복용주의 못 읽음)가 달린 서식 결과, 넣은 순서로 앞 ``LISTED_FORMULA_FLAGS``개.
+    results: list[FileResultOut]
+    truncated: bool
 
 
 class BeginOut(BaseModel):
@@ -252,11 +319,18 @@ def _session_out() -> SessionOut:
         loaded = tpl.load(conn)
     return SessionOut(
         sample=None if sample is None else SourceOut(id=sample.id, display=sample.display),
-        counts=CountsOut(**importing.SESSION.counts()),
-        first_sources=[SourceOut(id=s.id, display=s.display) for s in sources[: importing.LISTED_SOURCES]],
+        counts=CountsOut(
+            **importing.SESSION.counts(),
+            by_kind=ByKindCounts(**importing.SESSION.counts_by_kind()),
+            overwrite_selected=importing.SESSION.overwrite_selected(),
+        ),
+        first_sources=[
+            SourceOut(id=s.id, display=s.display, kind=s.kind) for s in sources[: importing.LISTED_SOURCES]
+        ],
         round_size=importing.ROUND_SIZE,
         template=None if loaded.template is None else _template_out(loaded.template),
         template_broken=loaded.broken,
+        formula_hold_note=importing.SESSION.formula_hold_note(),
     )
 
 
@@ -271,6 +345,13 @@ def _results_out(results: list[importing.FileResult]) -> ResultsOut:
                 message=r.message,
                 new_patient=r.new_patient,
                 notes=list(r.notes),
+                kind=r.kind,
+                patient_info=r.patient_info,
+                formula_name=r.formula_name,
+                overwrite=r.overwrite,
+                replaced=r.replaced,
+                caution=r.caution,
+                caution_note=r.caution_note,
             )
             for r in results
         ]
@@ -359,16 +440,21 @@ async def upload_sample(request: Request) -> SourceOut:
     openapi_extra=_UPLOAD_DOC,
     responses={409: {"model": ImportError_}, 413: {"model": ImportError_}},
 )
-async def upload_source(request: Request) -> SourceOut:
-    """다리 없는 개발 실행(또는 폴더 드롭이 안 될 때)의 파일 올리기. 원본 바이트 하나."""
+async def upload_source(request: Request, kind: Kind = "patient") -> SourceOut:
+    """다리 없는 개발 실행(또는 폴더 드롭이 안 될 때)의 파일 올리기. 원본 바이트 하나.
+
+    올린 파일은 이름뿐이라 자동 분류가 없다 — ``kind=formula``가 서식 갈래로 넣는다(ADR-007 2-2).
+    """
     data = await _read_body(request)
     if data is None:
         return _error(413, importing.MESSAGES["too_large"])  # type: ignore[return-value]
     try:
-        source = await run_in_threadpool(importing.SESSION.add_bytes, _filename(request), data)
+        source = await run_in_threadpool(
+            lambda: importing.SESSION.add_bytes(_filename(request), data, formula=kind == "formula")
+        )
     except importing.SourceLimit as exc:
         return _error(409, str(exc))  # type: ignore[return-value]
-    return SourceOut(id=source.id, display=source.display)
+    return SourceOut(id=source.id, display=source.display, kind=source.kind)
 
 
 # --------------------------------------------------------------------------- 샘플·템플릿
@@ -455,14 +541,34 @@ def _current_template() -> tpl.Template | None:
 @router.get("/next")
 def next_round(stage: Literal["check", "commit"]) -> list[SourceOut]:
     """다음 차례의 파일 — ``check``는 아직 확인하지 않은 것, ``commit``은 확인해서 가져올 수 있는 것."""
-    return [SourceOut(id=s.id, display=s.display) for s in importing.SESSION.next_round(stage)]
+    return [SourceOut(id=s.id, display=s.display, kind=s.kind) for s in importing.SESSION.next_round(stage)]
 
 
 @router.get("/skipped")
 def skipped() -> SkippedOut:
     """이 세션에서 건너뛴 파일 — 차례를 넘어 쌓인다. 이름은 앞 일부만, 사유별 개수는 전부."""
     listed, by_reason = importing.SESSION.skipped()
-    return SkippedOut(results=_results_out(listed).results, by_reason=by_reason)  # type: ignore[arg-type]
+    return SkippedOut(
+        results=_results_out(listed).results,
+        by_reason=by_reason,  # type: ignore[arg-type]
+        by_kind_reason=importing.SESSION.skipped_by_kind(),  # type: ignore[arg-type]
+    )
+
+
+@router.get("/formula-flags")
+def formula_flags() -> FlagsOut:
+    """표시(환자 정보 있음·복용주의 못 읽음)가 달린 서식 결과 — 상태와 무관하게(ADR-007 5-1)."""
+    listed, truncated = importing.SESSION.formula_flags()
+    return FlagsOut(results=_results_out(listed).results, truncated=truncated)
+
+
+@router.post("/overwrite", responses={409: {"model": ImportError_}})
+def overwrite(body: OverwriteIn) -> OverwriteOut:
+    """「같은 이름 있음」 서식의 덮어쓰기 체크(ADR-007 4-4). 조건에 맞지 않는 번호는 바꾸지 않고 응답에서 뺀다."""
+    if _current_template() is None:
+        return _no_template()  # type: ignore[return-value]
+    changed, count = importing.SESSION.set_overwrite(body.ids, body.on, every=body.all)
+    return OverwriteOut(results=_results_out(changed).results, changed=count)
 
 
 @router.post("/check", responses={409: {"model": ImportError_}})

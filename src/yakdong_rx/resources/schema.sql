@@ -189,6 +189,9 @@ CREATE TABLE IF NOT EXISTS user_formula (
     -- 값이 화면 체크 상태를 통째로 갈아끼우므로 "값 없음"이라는 제3의 상태가 있으면 그
     -- 자리에서 무엇을 해야 하는지가 정의되지 않는다.
     caution_tags   TEXT NOT NULL DEFAULT '',
+    -- 1 = 얹을 때 복용주의를 건드리지 않는다(가져올 때 복용주의 도형을 못 읽은 서식, ADR-007 6-5).
+    -- 이때 `caution_tags`는 언제나 ''이다. 판 4 마이그레이션(`db._v4_caution_kept`)과 같은 글자다.
+    caution_kept   INTEGER NOT NULL DEFAULT 0 CHECK (caution_kept IN (0, 1)),
     -- 같은 이름의 서식은 하나뿐이다("물어본 뒤 덮어쓴다"가 성립하는 근거).
     -- SQLite가 이 제약에 인덱스를 자동으로 붙이므로 검색용 인덱스를 따로 만들지 않는다.
     UNIQUE(formula_name)
@@ -267,4 +270,4 @@ CREATE INDEX IF NOT EXISTS idx_user_formula_item     ON user_formula_item(formul
 INSERT OR IGNORE INTO app_setting (id) VALUES (1);
 INSERT OR IGNORE INTO medicine_kind (slot) VALUES (1), (2), (3), (4), (5);
 
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;

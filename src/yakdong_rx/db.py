@@ -24,7 +24,7 @@ from typing import NamedTuple
 from yakdong_rx import backup, config, textnorm
 
 #: 이 판이 요구하는 스키마 버전. ``resources/schema.sql`` 끝의 ``PRAGMA user_version``과 같아야 한다.
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 class Migration(NamedTuple):
@@ -89,12 +89,24 @@ def _v3_import(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v4_caution_kept(conn: sqlite3.Connection) -> None:
+    """v3 → v4: 내 서식 「복용주의를 건드리지 않음」 칸(ADR-007 6-5). 기존 행은 0 — 지금 동작 그대로다.
+
+    칸 정의 글자는 ``resources/schema.sql``의 같은 칸과 같아야 한다.
+    """
+    conn.execute(
+        "ALTER TABLE user_formula ADD COLUMN caution_kept INTEGER NOT NULL DEFAULT 0 "
+        "CHECK (caution_kept IN (0, 1))"
+    )
+
+
 #: 새 DB는 ``resources/schema.sql`` 하나로 완전한 모양을 한 번에 만들므로 이 목록을 지나지
 #: 않는다. 이미 쓰던 DB만 여기를 지난다 — 이것이 없으면 업데이트에서 사용자에게 "DB를 지우고
 #: 다시 시작하라"고 말해야 하고, 이 앱에서 그 말은 "처방 기록을 버려라"와 같다.
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, _v2_name_format),
     Migration(3, _v3_import),
+    Migration(4, _v4_caution_kept),
 )
 
 

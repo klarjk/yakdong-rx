@@ -157,7 +157,11 @@ def test_session_post_clears_list_and_sample(client):
 
     assert body["sample"] is None
     assert body["first_sources"] == []
-    assert body["counts"] == {"total": 0, "unchecked": 0, "ok": 0, "skipped": 0, "imported": 0}
+    assert body["counts"] == {
+        **_ZERO_KIND,
+        "by_kind": {"patient": _ZERO_KIND, "formula": _ZERO_KIND},
+        "overwrite_selected": 0,
+    }
 
 
 # ── 샘플·템플릿 ──────────────────────────────────────────────────────────────
@@ -386,8 +390,16 @@ def check_ids(client, ids, restart=False):
     return response.json()["results"]
 
 
+_ZERO_KIND = {"total": 0, "unchecked": 0, "ok": 0, "skipped": 0, "imported": 0}
+
+
 def counts_of(client) -> dict:
-    return client.get("/api/import/session", headers=HEADERS).json()["counts"]
+    """합계 다섯 칸. 환자 파일만 넣은 세션이므로 갈래별 개수(ADR-007)는 환자 = 합계, 서식 = 0이어야 한다."""
+    counts = client.get("/api/import/session", headers=HEADERS).json()["counts"]
+    by_kind, selected = counts.pop("by_kind"), counts.pop("overwrite_selected")
+    assert by_kind == {"patient": counts, "formula": _ZERO_KIND}
+    assert selected == 0
+    return counts
 
 
 def commit_ids(client, ids) -> list[dict]:
@@ -684,3 +696,176 @@ def test_logs_do_not_contain_uploaded_file_names_or_patient_names(client, caplog
     assert caplog.records
     for needle in ("홍길동", "0777", "0778", ".xlsx"):
         assert needle not in caplog.text
+
+
+# ── 서식 갈래(ADR-007) ───────────────────────────────────────────────────────
+
+
+def formula_file(name="가상탕", herb="황기", don=2) -> bytes:
+    """서식용 xlsx(처방명·약재만) — 가짜 값."""
+    wb = openpyxl.load_workbook(config.BUNDLED_TEMPLATE_PATH)
+    ws = wb.worksheets[0]
+    ws["G3"] = name
+    ws["C5"] = herb
+    ws["E5"] = don
+    buffer = BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+def add_formula(client, data: bytes, filename: str = "f.xlsx") -> dict:
+    response = upload(client, "/api/import/sources/upload?kind=formula", data, filename)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def seed_formula(db_path, name="가상탕", herb="감초"):
+    from yakdong_rx import settings as settings_module
+    from yakdong_rx import userformula
+    from yakdong_rx.prescriptions import DraftItem
+
+    with db.connect(db_path) as conn:
+        userformula.save(
+            conn,
+            userformula.Draft(
+                formula_name=name, formula_source="", chub_count="", dose_cc="", po_count="", don_to_gram="",
+                items=(DraftItem(herb_name=herb, processing="", don="1"),), caution_tags=(),
+            ),
+            settings=settings_module.load_snapshot(conn),
+            overwrite=False,
+        )
+
+
+def test_upload_with_kind_formula_marks_source_formula_and_default_is_patient(client):
+    # Act
+    formula = add_formula(client, formula_file())
+    patient = upload(client, "/api/import/sources/upload", fake(), "p.xlsx").json()
+    session = client.get("/api/import/session", headers=HEADERS).json()
+
+    # Assert
+    assert (formula["kind"], patient["kind"]) == ("formula", "patient")
+    assert [(s["kind"]) for s in session["first_sources"]] == ["formula", "patient"]
+    assert session["counts"]["by_kind"]["formula"]["total"] == 1
+    assert session["counts"]["by_kind"]["patient"]["total"] == 1
+
+
+def test_overwrite_route_all_true_selects_every_name_taken_and_skips_unqualified_ids(client, db_path):
+    # Arrange
+    save_app_template(client)
+    seed_formula(db_path, "가상탕")
+    seed_formula(db_path, "가상환")
+    taken1 = add_formula(client, formula_file("가상탕"))["id"]
+    taken2 = add_formula(client, formula_file("가상환"))["id"]
+    fresh = add_formula(client, formula_file("새처방"))["id"]
+    client.post("/api/import/check", json={"ids": [taken1, taken2, fresh], "restart": True}, headers=HEADERS)
+
+    # Act — 번호 지정: 조건 안 맞는 번호는 응답에서 빠진다
+    some = client.post(
+        "/api/import/overwrite", json={"ids": [taken1, fresh, 9999], "on": True}, headers=HEADERS
+    ).json()
+    everything = client.post("/api/import/overwrite", json={"on": True, "all": True}, headers=HEADERS).json()
+    session = client.get("/api/import/session", headers=HEADERS).json()
+    undone = client.post("/api/import/overwrite", json={"on": False, "all": True}, headers=HEADERS).json()
+
+    # Assert
+    assert [r["id"] for r in some["results"]] == [taken1] and some["changed"] == 1
+    assert some["results"][0]["overwrite"] is True and some["results"][0]["status"] == "ok"
+    assert everything["changed"] == 1 and [r["id"] for r in everything["results"]] == [taken2]  # 이미 고른 것은 그대로
+    assert session["counts"]["overwrite_selected"] == 2
+    assert undone["changed"] == 2 and all(r["overwrite"] is False for r in undone["results"])
+
+
+def test_skipped_route_lists_checked_name_taken_with_by_kind_reason(client, db_path):
+    # Arrange
+    save_app_template(client)
+    seed_formula(db_path, "가상탕")
+    taken = add_formula(client, formula_file("가상탕"))["id"]
+    bad = add_source(client, b"not a zip", "bad.xlsx")
+    client.post("/api/import/check", json={"ids": [taken, bad], "restart": True}, headers=HEADERS)
+    client.post("/api/import/overwrite", json={"ids": [taken], "on": True}, headers=HEADERS)
+
+    # Act
+    body = client.get("/api/import/skipped", headers=HEADERS).json()
+
+    # Assert
+    assert [r["id"] for r in body["results"]] == [taken, bad]
+    assert body["by_reason"] == {"name_taken": 1, "unreadable": 1}
+    assert body["by_kind_reason"] == {"patient": {"unreadable": 1}, "formula": {"name_taken": 1}}
+
+
+def test_formula_import_round_trip_saves_formula_and_replaces_chosen_one(client, db_path):
+    # Arrange
+    save_app_template(client)
+    seed_formula(db_path, "가상탕", herb="감초")
+    replace_id = add_formula(client, formula_file("가상탕", herb="황기"))["id"]
+    new_id = add_formula(client, formula_file("새처방", herb="인삼"))["id"]
+    patient_id = add_source(client, fake(), "p.xlsx")
+    client.post("/api/import/check", json={"ids": [replace_id, new_id, patient_id], "restart": True}, headers=HEADERS)
+    client.post("/api/import/overwrite", json={"ids": [replace_id], "on": True}, headers=HEADERS)
+    batch = client.post("/api/import/begin", headers=HEADERS).json()["batch"]
+
+    # Act
+    response = client.post(
+        "/api/import/commit", json={"batch": batch, "ids": [replace_id, new_id, patient_id]}, headers=HEADERS
+    )
+
+    # Assert
+    assert response.status_code == 200, response.text
+    by_id = {r["id"]: r for r in response.json()["results"]}
+    assert by_id[replace_id]["status"] == "imported" and by_id[replace_id]["replaced"] is True
+    assert by_id[new_id]["status"] == "imported" and by_id[new_id]["replaced"] is False
+    assert by_id[new_id]["kind"] == "formula" and by_id[patient_id]["kind"] == "patient"
+    assert query(
+        db_path,
+        "SELECT f.formula_name, i.herb_name FROM user_formula f JOIN user_formula_item i ON i.formula_id = f.id "
+        "ORDER BY f.formula_name",
+    ) == [("가상탕", "황기"), ("새처방", "인삼")]
+    assert query(db_path, "SELECT COUNT(*) FROM prescription") == [(1,)]
+
+
+def test_formula_flags_route_lists_flagged_formula_results_regardless_of_status(client):
+    # Arrange — 도형 없는 파일은 복용주의 unknown 표시, 환자 갈래 파일은 싣지 않는다
+    save_app_template(client)
+    flagged = add_formula(client, formula_file("가상탕"))["id"]
+    patient_id = add_source(client, fake(), "p.xlsx")
+    client.post("/api/import/check", json={"ids": [flagged, patient_id], "restart": True}, headers=HEADERS)
+
+    # Act
+    body = client.get("/api/import/formula-flags", headers=HEADERS).json()
+
+    # Assert
+    assert [r["id"] for r in body["results"]] == [flagged]
+    assert body["results"][0]["caution"] == "unknown" and body["results"][0]["caution_note"]
+    assert body["truncated"] is False
+
+
+def test_session_route_reports_hold_note_while_unchecked_formula_remains(client):
+    # Arrange
+    save_app_template(client)
+    first = add_formula(client, formula_file("가상탕"))["id"]
+    add_formula(client, formula_file("가상환"))
+    client.post("/api/import/check", json={"ids": [first], "restart": True}, headers=HEADERS)
+
+    # Act
+    held = client.get("/api/import/session", headers=HEADERS).json()
+    nxt = client.get("/api/import/next?stage=commit", headers=HEADERS).json()
+
+    # Assert
+    assert held["formula_hold_note"] == importing.FORMULA_HOLD_MESSAGE
+    assert nxt == []
+
+
+def test_formula_import_does_not_log_names(client, caplog):
+    # Arrange
+    caplog.set_level(logging.DEBUG)
+    save_app_template(client)
+    ids = [add_formula(client, formula_file("특이한처방명", herb="특이약재"), "특이파일.xlsx")["id"]]
+    client.post("/api/import/check", json={"ids": ids, "restart": True}, headers=HEADERS)
+    batch = client.post("/api/import/begin", headers=HEADERS).json()["batch"]
+
+    # Act
+    client.post("/api/import/commit", json={"batch": batch, "ids": ids}, headers=HEADERS)
+
+    # Assert
+    for secret in ("특이한처방명", "특이약재", "특이파일"):
+        assert secret not in caplog.text

@@ -469,6 +469,8 @@ class FormulaFull:
     items: tuple[FormulaHerb, ...]
     cautions: tuple[str, ...]
     fingerprint: str
+    #: 참이면 얹을 때 복용주의를 건드리지 않는 서식이다 — 그때 ``cautions``는 ``()``(ADR-007 6-5).
+    cautions_kept: bool = False
 
 
 @dataclass(frozen=True)
@@ -570,6 +572,7 @@ class _Formulas:
             items=tuple(FormulaHerb(i.herb_name, i.processing, i.don or "") for i in applied.items),
             cautions=tuple(applied.caution_tags or ()),
             fingerprint=print_,
+            cautions_kept=applied.caution_tags is None,
         )
 
     def get(self, formula_id: int) -> FormulaFull | None:

@@ -36,6 +36,8 @@ class Suggestion:
     id: int
     formula_name: str
     formula_source: str | None
+    #: 내 서식이 얹을 때 복용주의를 건드리지 않는가(ADR-007 6-5). 기본 서식은 언제나 거짓.
+    caution_kept: bool = False
 
 
 @dataclass(frozen=True)
@@ -95,7 +97,12 @@ def rank(rows: list[sqlite3.Row], normalized: str, limit: int) -> list[Suggestio
         ),
     )
     return [
-        Suggestion(id=row["id"], formula_name=row["formula_name"], formula_source=row["formula_source"])
+        Suggestion(
+            id=row["id"],
+            formula_name=row["formula_name"],
+            formula_source=row["formula_source"],
+            caution_kept="caution_kept" in row.keys() and bool(row["caution_kept"]),
+        )
         for row in ranked[: max(0, limit)]
     ]
 

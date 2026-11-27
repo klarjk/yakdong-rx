@@ -851,8 +851,8 @@ class Bridge:
         return self._choose_import(kind)
 
 
-#: 다리 ``choose_import``가 받는 값(ADR-003 3-2). 이 밖의 값이면 아무 창도 열지 않는다.
-IMPORT_KINDS = ("sample", "files", "folder")
+#: 다리 ``choose_import``가 받는 값(ADR-003 3-2, 서식 둘은 ADR-007 2-1). 이 밖의 값이면 아무 창도 열지 않는다.
+IMPORT_KINDS = ("sample", "files", "folder", "formula_files", "formula_folder")
 
 
 def _add_import_paths(kind: str, paths: list[Path]) -> int:
@@ -862,7 +862,7 @@ def _add_import_paths(kind: str, paths: list[Path]) -> int:
     if kind == "sample":
         importing.SESSION.set_sample_path(paths[0])
         return 1
-    return importing.SESSION.add_paths(importing.expand_paths(paths))
+    return importing.SESSION.add_paths(importing.expand_paths(paths), formula=kind.startswith("formula_"))
 
 
 def make_bridge(token: str, origin: str, current_url: Callable[[], str | None],
@@ -1123,12 +1123,12 @@ def main(extensions: Sequence[object] = ()) -> int:
             return chosen[0] if chosen else None
 
         def pick_import(kind: str) -> list[str] | None:
-            if kind == "folder":
+            if kind in ("folder", "formula_folder"):
                 chosen = window.create_file_dialog(webview.FileDialog.FOLDER)
             else:
                 chosen = window.create_file_dialog(
                     webview.FileDialog.OPEN,
-                    allow_multiple=kind == "files",
+                    allow_multiple=kind in ("files", "formula_files"),
                     file_types=("엑셀 파일 (*.xlsx)",),
                 )
             return list(chosen) if chosen else None

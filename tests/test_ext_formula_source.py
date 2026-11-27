@@ -123,7 +123,9 @@ def test_search_without_extension_lists_user_then_template_with_template_cap_of_
     origins = _origins(body)
     assert origins == ["user"] * 3 + ["template"] * 17
     assert body["unavailable"] == []
-    assert all(set(c) == {"origin", "id", "formula_name", "formula_source"} for c in body["candidates"])
+    assert all(
+        set(c) == {"origin", "id", "formula_name", "formula_source", "caution_kept"} for c in body["candidates"]
+    )
 
 
 def test_slots_formula_source_is_null_without_extension(make_client):

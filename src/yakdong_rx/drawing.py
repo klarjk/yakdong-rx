@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import posixpath
 from typing import Iterator
 
 from lxml import etree
@@ -27,6 +28,9 @@ DRAWING_PART = "xl/drawings/drawing1.xml"
 
 NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 NS_XDR = "http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"
+NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+NS_R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+NS_PKG_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
 
 # XML 파서를 **명시 생성한다.** lxml 기본값도 외부 엔티티를 해석하지 않고 네트워크도 타지
 # 않지만, 그 안전이 의존성 기본값에 얹혀 있으면 업그레이드 한 번에 조용히 뒤집힌다. 공개판은
@@ -51,3 +55,85 @@ def iter_shapes(root) -> Iterator[tuple[object, list, str]]:
         if not runs:
             continue
         yield shape, runs, textnorm.nfc("".join((run.findtext(f"{{{NS_A}}}t") or "") for run in runs))
+
+
+# --------------------------------------------------------------------------- 남이 만든 xlsx 읽기(ADR-007 6절)
+
+
+def _relations(parts: dict[str, bytes], rels_name: str) -> dict[str, tuple[str, str]]:
+    """관계 파트 → ``{관계 번호: (종류, 대상)}``. 바깥 대상(``TargetMode="External"``)은 뺀다."""
+    root = etree.fromstring(parts[rels_name], PARSER)
+    out: dict[str, tuple[str, str]] = {}
+    for rel in root.iter(f"{{{NS_PKG_REL}}}Relationship"):
+        if rel.get("TargetMode") == "External":
+            continue
+        rid, target = rel.get("Id"), rel.get("Target")
+        if rid and target:
+            out[rid] = (rel.get("Type") or "", target)
+    return out
+
+
+def _resolve(base_dir: str, target: str, parts: dict[str, bytes]) -> str | None:
+    """관계 대상 → 꾸러미 안 파트 이름. 꾸러미에 없거나 꾸러미 밖으로 나가면 ``None``."""
+    path = target.lstrip("/") if target.startswith("/") else posixpath.join(base_dir, target)
+    path = posixpath.normpath(path)
+    if path == ".." or path.startswith("../") or path.startswith("/"):
+        return None
+    return path if path in parts else None
+
+
+def drawing_part_for_first_sheet(parts: dict[str, bytes]) -> str | None:
+    """첫 워크시트의 도형 파트 이름을 시트 관계로 찾는다. 어느 단계든 없거나 깨졌으면 ``None``.
+
+    ``parts``는 ``xlsxsafe.read_entries``를 지난 항목(이름 → 바이트)이다 — 압축을 다시 풀지 않는다.
+    발행의 고정 경로 :data:`DRAWING_PART`와 달리 남이 만든 파일은 파트 이름을 믿을 수 없다.
+    첫 시트는 가져오기가 값을 읽는 ``wb.worksheets[0]``과 같다(차트 시트는 건너뛴다).
+    """
+    try:
+        book = etree.fromstring(parts["xl/workbook.xml"], PARSER)
+        book_rels = _relations(parts, "xl/_rels/workbook.xml.rels")
+        sheet_part: str | None = None
+        for sheet in book.iter(f"{{{NS_MAIN}}}sheet"):
+            rel = book_rels.get(sheet.get(f"{{{NS_R}}}id") or "")
+            if rel is None or not rel[0].endswith("/worksheet"):
+                continue
+            sheet_part = _resolve("xl", rel[1], parts)
+            break
+        if sheet_part is None:
+            return None
+        found = etree.fromstring(parts[sheet_part], PARSER).find(f"{{{NS_MAIN}}}drawing")
+        if found is None:
+            return None
+        folder, name = posixpath.split(sheet_part)
+        rel = _relations(parts, f"{folder}/_rels/{name}.rels").get(found.get(f"{{{NS_R}}}id") or "")
+        if rel is None:
+            return None
+        return _resolve(folder, rel[1], parts)
+    except Exception:  # noqa: BLE001 - 남이 만든 파일: 어떤 실패든 「도형 없음」이다
+        return None
+
+
+def run_emphasized(run) -> bool:
+    """글자 조각(``a:r``)이 강조인가 — 굵게·밑줄·검정 아닌 글자색 중 하나라도(합집합, 007-N1).
+
+    발행(``export._patch_drawing_xml``)이 쓰는 강조는 굵게 + 색(흑백은 + 밑줄)이고, 손으로 고친
+    파일은 그중 일부만 남길 수 있어 셋을 따로 본다.
+    """
+    rpr = run.find(f"{{{NS_A}}}rPr")
+    if rpr is None:
+        return False
+    if rpr.get("b") in ("1", "true"):
+        return True
+    underline = rpr.get("u")
+    if underline is not None and underline != "none":
+        return True
+    fill = rpr.find(f"{{{NS_A}}}solidFill")
+    color = None if fill is None else next((c for c in fill if isinstance(c.tag, str)), None)
+    if color is None:
+        return False
+    kind = etree.QName(color).localname
+    if kind == "srgbClr":
+        return (color.get("val") or "").upper() != "000000"
+    if kind == "sysClr":
+        return not (color.get("val") == "windowText" or (color.get("lastClr") or "").upper() == "000000")
+    return True

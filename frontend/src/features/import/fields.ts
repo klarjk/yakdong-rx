@@ -54,6 +54,15 @@ export const REASON_LABELS: Record<SkipReason, string> = {
   chart_conflict: "정리를 기다리는 차트번호",
   duplicate: "중복",
   import_failed: "가져오는 중 오류",
+  // 서식 갈래(ADR-007 3-2)
+  name_taken: "같은 이름 있음",
+  name_repeated: "같은 이름이 둘 이상",
+  no_formula_name: "처방명 없음",
+  no_herbs: "약재 없음",
+  too_many_herbs: "약재 줄이 너무 많음",
+  too_long: "글자가 너무 김",
+  not_number: "숫자로 읽을 수 없음",
+  formula_changed: "그 사이 바뀐 내 서식",
 };
 
 export function fieldSpec(key: string) {

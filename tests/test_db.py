@@ -367,6 +367,7 @@ def _make_v1(path: Path) -> None:
         conn.execute("ALTER TABLE app_setting DROP COLUMN name_format")
         conn.execute("ALTER TABLE prescription DROP COLUMN import_batch")
         conn.execute("DROP TABLE import_template")
+        conn.execute("ALTER TABLE user_formula DROP COLUMN caution_kept")
         conn.execute("PRAGMA user_version = 1")
         conn.commit()
 
@@ -517,6 +518,7 @@ def _make_v2(path: Path) -> None:
     with db.connect(path) as conn:
         conn.execute("ALTER TABLE prescription DROP COLUMN import_batch")
         conn.execute("DROP TABLE import_template")
+        conn.execute("ALTER TABLE user_formula DROP COLUMN caution_kept")
         conn.execute("PRAGMA user_version = 2")
         conn.commit()
 
@@ -555,7 +557,7 @@ def test_v3_migration_strips_leading_zero_of_a_lone_patient_and_its_prescription
     # Assert — 환자·처방 행은 고치고, 발행 당시 스냅샷(이력)은 그대로 둔다.
     assert result.migrated_from == 2
     with db.connect(db_file) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
         assert conn.execute("SELECT chart_no FROM patient").fetchone()[0] == "123"
         assert (
             conn.execute("SELECT patient_no FROM prescription WHERE id = ?", (pres_id,)).fetchone()[0]
@@ -638,7 +640,13 @@ def test_v3_migration_runs_after_the_migration_backup_is_taken(
         db._v3_import(conn)
 
     monkeypatch.setattr(
-        db, "MIGRATIONS", (db.Migration(2, db._v2_name_format), db.Migration(3, wrapped))
+        db,
+        "MIGRATIONS",
+        (
+            db.Migration(2, db._v2_name_format),
+            db.Migration(3, wrapped),
+            db.Migration(4, db._v4_caution_kept),
+        ),
     )
 
     # Act
@@ -647,3 +655,40 @@ def test_v3_migration_runs_after_the_migration_backup_is_taken(
     # Assert
     assert seen == [1]
     assert result.backup_path is not None and result.backup_path.exists()
+
+
+# ── v3 → v4: 내 서식 「복용주의를 건드리지 않음」 칸(ADR-007 6-5) ─────────────
+
+
+def _make_v3(path: Path) -> None:
+    """v3 DB의 모양 — v4의 `user_formula.caution_kept` 칸이 없다."""
+    db.open_or_die(path)
+    with db.connect(path) as conn:
+        conn.execute("ALTER TABLE user_formula DROP COLUMN caution_kept")
+        conn.execute(
+            "INSERT INTO user_formula (formula_name, caution_tags) VALUES ('가짜서식', 'coffee')"
+        )
+        conn.execute("PRAGMA user_version = 3")
+        conn.commit()
+
+
+def test_v4_migration_adds_caution_kept_as_zero_and_keeps_existing_cautions(
+    db_file: Path, backup_root: Path
+):
+    # Arrange
+    _make_v3(db_file)
+
+    # Act
+    result = db.open_or_die(db_file)
+
+    # Assert — 기존 서식은 0(지금 동작 그대로)이고 얹을 때 저장된 복용주의를 그대로 낸다.
+    from yakdong_rx import userformula
+
+    assert result.migrated_from == 3
+    with db.connect(db_file) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        row = conn.execute("SELECT id, caution_kept FROM user_formula").fetchone()
+        assert row["caution_kept"] == 0
+        assert userformula.applied(conn, row["id"]).caution_tags == ("coffee",)
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("UPDATE user_formula SET caution_kept = 2")
