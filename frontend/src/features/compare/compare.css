@@ -63,6 +63,8 @@
 }
 .cmp-strip .c-mark { border-right: 1px solid #000; font-size: 13px; }
 .cmp-strip .gone { color: #999; }
+/* 같은 약재 같은 줄에서 마우스를 올린 줄 — 모든 칸의 같은 줄에 긋는 형광펜 */
+.cmp-strip tr.cmp-same td { background: #fff3a8; }
 
 .cmp-foot {
   display: grid;

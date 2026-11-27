@@ -44,6 +44,8 @@ export default function ComparePage() {
   const navigate = useNavigate();
   const [mode, setModeState] = useState<Mode>(keptMode);
   const [diffOnly, setDiffOnly] = useState(false);
+  // 같은 약재 같은 줄에서 마우스를 올린 줄 — 모든 칸의 같은 줄에 형광펜을 긋는다. 원래 순서에서는 긋지 않는다.
+  const [hoverLine, setHoverLine] = useState<number | null>(null);
   const setMode = (next: Mode) => {
     keptMode = next;
     setModeState(next);
@@ -89,6 +91,7 @@ export default function ComparePage() {
       ? rows.length
       : Math.max(0, ...allColumns.map((column) => (column?.status === "ok" ? column.items.length : 0))),
   );
+  const hot = mode === "align" && hoverLine !== null && hoverLine < rows.length ? hoverLine : null;
   const linesFor = (index: number, column: Column): Array<Item | "gone" | null> => {
     const lines: Array<Item | "gone" | null> =
       mode === "align"
@@ -182,7 +185,7 @@ export default function ComparePage() {
         aria-busy={query.isFetching}
         className={"flex min-h-0 flex-1 gap-3 overflow-y-auto p-3 " + (stale ? "opacity-60" : "")}
       >
-        {draft ? <DraftColumn column={draft} lines={linesFor(0, draft)} /> : null}
+        {draft ? <DraftColumn column={draft} lines={linesFor(0, draft)} hot={hot} onHover={setHoverLine} /> : null}
         {out
           ? out.columns.map((column, i) => {
               const pick = shownPicks[i]!;
@@ -191,6 +194,8 @@ export default function ComparePage() {
                   key={pickKey(pick)}
                   column={column}
                   lines={linesFor(i + 1, column)}
+                  hot={hot}
+                  onHover={setHoverLine}
                   applyDisabled={frozen}
                   onApply={() => apply(pick, column)}
                   onRemove={() => remove(pick)}
@@ -244,7 +249,9 @@ function Head({ draft, children }: { draft?: boolean; children: ReactNode }) {
   );
 }
 
-function DraftColumn({ column, lines }: { column: Column; lines: Array<Item | "gone" | null> }) {
+type Hover = { hot: number | null; onHover: (line: number | null) => void };
+
+function DraftColumn({ column, lines, hot, onHover }: { column: Column; lines: Array<Item | "gone" | null> } & Hover) {
   return (
     <section aria-label={`${column.title} (작성 중)`} className="flex min-w-0 flex-[1_1_0] flex-col gap-2">
       <Head draft>
@@ -256,7 +263,7 @@ function DraftColumn({ column, lines }: { column: Column; lines: Array<Item | "g
         </div>
         <p className="m-0 flex-1 font-mono text-caption text-muted">{column.summary}</p>
       </Head>
-      <Paper column={column} lines={lines} draft />
+      <Paper column={column} lines={lines} hot={hot} onHover={onHover} draft />
     </section>
   );
 }
@@ -267,13 +274,15 @@ function PickedColumn({
   applyDisabled,
   onApply,
   onRemove,
+  hot,
+  onHover,
 }: {
   column: Column;
   lines: Array<Item | "gone" | null>;
   applyDisabled: boolean;
   onApply: () => void;
   onRemove: () => void;
-}) {
+} & Hover) {
   const counts = column.counts;
   return (
     <section aria-label={column.title} className="flex min-w-0 flex-[1_1_0] flex-col gap-2">
@@ -306,7 +315,7 @@ function PickedColumn({
           ) : null}
         </div>
       </Head>
-      <Paper column={column} lines={lines} />
+      <Paper column={column} lines={lines} hot={hot} onHover={onHover} />
     </section>
   );
 }
@@ -375,7 +384,17 @@ function LoadingColumn({ lines }: { lines: number }) {
 }
 
 /** 흰 지면 — Code 줄 · 머리 줄 · 약재 줄 · 발(사양서 5-1). 표시는 담은 칸에만 있다. */
-function Paper({ column, lines, draft = false }: { column: Column; lines: Array<Item | "gone" | null>; draft?: boolean }) {
+function Paper({
+  column,
+  lines,
+  hot,
+  onHover,
+  draft = false,
+}: { column: Column; lines: Array<Item | "gone" | null>; draft?: boolean } & Hover) {
+  const rowProps = (i: number) => ({
+    className: i === hot ? "cmp-same" : undefined,
+    onMouseEnter: () => onHover(i),
+  });
   return (
     <div className="cmp-body">
       <div className="cmp-codeline">
@@ -401,10 +420,10 @@ function Paper({ column, lines, draft = false }: { column: Column; lines: Array<
             <th>그램</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody onMouseLeave={() => onHover(null)}>
           {lines.map((line, i) =>
             line === "gone" ? (
-              <tr key={i}>
+              <tr key={i} {...rowProps(i)}>
                 <td className="c-mark" />
                 <td />
                 <td className="gone">
@@ -414,7 +433,7 @@ function Paper({ column, lines, draft = false }: { column: Column; lines: Array<
                 <td />
               </tr>
             ) : line === null ? (
-              <tr key={i}>
+              <tr key={i} {...rowProps(i)}>
                 <td className="c-mark" />
                 <td />
                 <td />
@@ -422,7 +441,7 @@ function Paper({ column, lines, draft = false }: { column: Column; lines: Array<
                 <td />
               </tr>
             ) : (
-              <tr key={i}>
+              <tr key={i} {...rowProps(i)}>
                 <td className="c-mark">
                   {!draft && line.mark && MARK_GLYPH[line.mark] ? (
                     <b className="cmp-pen" aria-label={MARK_LABEL[line.mark]}>
