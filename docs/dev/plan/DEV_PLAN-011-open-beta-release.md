@@ -129,7 +129,7 @@ flowchart TD
 | 011-N4 | 조사 | 서브 | — | — | — | 완료 | `docs/dev/research/code-signing-options.md` · `docs/dev/plan/nodes/011-N4.md` |
 | 011-N5 | 디자인 | 메인 | — | — | — | 완료 | `docs/dev/design/landing-page/spec.md` · `docs/dev/plan/nodes/011-N5.md` |
 | 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 진행 | 위임처: tmux dev-yakdong-rx-011n6 · 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n6` · 브랜치 node/011-n6 |
-| 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` | 진행 | 위임처: tmux dev-yakdong-rx-011n7 · 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n7` · 브랜치 node/011-n7 |
+| 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` · `src/yakdong_rx/opener.py` · `src/yakdong_rx/report.py` · `src/yakdong_rx/routes_common.py` · 그 시험(2026-11-29 넓힘 — 신고 주소 고정 값·여는 길) | 진행 | 위임처: tmux dev-yakdong-rx-011n7 · 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n7` · 브랜치 node/011-n7 |
 | 011-N8 | 구현 | 서브 | 011-N4·011-N5·011-N22 | — | `site/**` · `.github/workflows/`(페이지 게시, 새 파일) | 대기 | — |
 | 011-N9 | 실행 | 메인 | 011-N2·011-N22(갈래면 011-N10) | 이력 문제 없음·고칠 수 있음(「지울 수 없음」이면 011-N10 뒤) | — | 대기 | — |
 | 011-N10 | 연구 | 메인 | 011-N2 | 이력에 지울 수 없는 문제 | — | 대기 | — |
