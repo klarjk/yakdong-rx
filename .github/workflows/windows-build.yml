@@ -32,6 +32,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30 # 성공 빌드는 8~12분 — 멈춘 시험이 러너를 붙들지 않게
     outputs:
       channel: ${{ steps.plan.outputs.channel }}
       version: ${{ steps.plan.outputs.version }}
@@ -43,19 +44,7 @@ jobs:
 
       # 설치기 스크립트가 자료 폴더를 건드리지 않는지 먼저 본다(제거해도 처방 자료가 남아야 한다).
       - name: Check installer script has no delete sections or data-folder constants
-        shell: python
-        run: |
-          import sys
-          banned = ("[uninstalldelete]", "[installdelete]", "[dirs]", "{localappdata}", "{userappdata}")
-          bad = []
-          with open("packaging/yakdong-rx.iss", encoding="utf-8-sig") as f:
-              for number, line in enumerate(f, 1):
-                  text = line.strip().lower()
-                  if text.startswith(";") or text.startswith("//"):
-                      continue
-                  bad += [f"{number}: {word}" for word in banned if word in text]
-          if bad:
-              sys.exit("installer script must not contain: " + ", ".join(bad))
+        run: python -I tools/installer_scan.py
 
       # 공개 일반 패턴 검사(ADR-004 7-3) — 사설망 주소·루프백 아닌 ws 주소·주민등록번호 모양.
       - name: Check tracked files for private-network addresses and ID-number shapes
@@ -105,6 +94,7 @@ jobs:
 
       # 윈도우 분기 코드가 윈도우에서 시험되는 유일한 자리다.
       - name: Test server
+        timeout-minutes: 10 # 평소 4~5분 — 멈춘 시험을 일찍 실패로 끝낸다
         run: uv run python -m pytest -q
 
       - name: Test and build frontend

@@ -1,0 +1,6 @@
+#!/bin/sh
+# 푸시 전 검사 — 윈도우 빌드 첫머리의 검사 둘을 맥에서 먼저 돌린다. 켜기: git config core.hooksPath .githooks
+set -e
+root="$(git rev-parse --show-toplevel)"
+"$root/.venv/bin/python" -I "$root/tools/installer_scan.py"
+"$root/.venv/bin/python" -I "$root/tools/public_scan.py"

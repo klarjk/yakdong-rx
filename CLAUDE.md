@@ -46,6 +46,7 @@ React 화면을 띄운다(ADR-002).
 
 ```bash
 uv sync --extra dev                    # 파이썬 환경 (창까지 띄우려면 --extra desktop 추가)
+git config core.hooksPath .githooks    # 클론마다 한 번 — 푸시 전에 윈도우 빌드 첫머리 검사를 맥에서 돌린다
 (cd frontend && npm ci)                # 화면 의존성 — 락 파일대로. package.json을 고치지 않는다
 .venv/bin/python -m pytest             # 서버 테스트
 (cd frontend && npm test)              # 화면 테스트 (typecheck·build도 타입 생성이 먼저 돈다)
@@ -62,6 +63,12 @@ uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — 자료 폴�
 생성 타입(`frontend/src/api/schema.d.ts`)은 커밋하지 않는다. `npm run gen:api`가 만든다.
 이 저장소의 설치본은 GitHub 윈도우 빌드(`.github/workflows/windows-build.yml`)만 만든다 — 이 저장소에서 PyInstaller·Inno Setup을 로컬로 돌리지 않는다.
 제작자 맥 앱은 비공개 확장 저장소가 제작자 맥에서 묶는다(ADR-004 §8-2).
+
+main에 푸시하면 그 커밋의 윈도우 빌드(`gh run list --commit <sha>`)를 `gh run watch`로 뒤에서 지켜보며 다른 작업을 잇는다.
+실패하면 `gh run view --log-failed`로 원인을 확정하고 디버깅 절차(재현 시험 먼저)로 고친다. 고침 푸시가 만든 빌드도 같이 지켜보고,
+고침 푸시는 한 작업 흐름에 2회까지다 — 2회째 빌드까지 실패하면 멈추고 원인·시도를 원장님께 보고한다.
+윈도우에 없는 기능(파일 권한 등)을 단언하는 시험에만 플랫폼 조건을 단다. 통과만을 위해 단언을 느슨하게 하지 않고,
+맥에서 재현 못 한 실패는 그 사유를 커밋 메시지에 적는다.
 
 ## 설계 규칙
 
