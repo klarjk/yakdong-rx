@@ -117,7 +117,7 @@ flowchart TD
 | 011-N2 | 연구 | 서브 | — | — | — | 대기 | — |
 | 011-N3 | 조사 | 서브 | — | — | — | 대기 | — |
 | 011-N4 | 조사 | 서브 | — | — | — | 대기 | — |
-| 011-N5 | 디자인 | 메인 | — | — | — | 대기 | — |
+| 011-N5 | 디자인 | 메인 | — | — | 위임처: 메인 | 진행 | — |
 | 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 대기 | — |
 | 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` | 대기 | — |
 | 011-N8 | 구현 | 서브 | 011-N5·011-N6 | — | `site/**` · `.github/workflows/`(페이지 게시, 새 파일) | 대기 | — |
