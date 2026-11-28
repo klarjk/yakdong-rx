@@ -170,16 +170,26 @@ function Editor({ options }: { options: Options }) {
     [options.new_draft, clearNotices],
   );
 
+  /**
+   * 오늘 처방을 복사한 초안의 원본 번호와 그 초안의 판 번호(ADR-004 결정 17-1). 그 판에서 고치지 않았으면 처방이 필요한
+   * 확장 단추의 대상은 원본이다 — 처방일까지 원본과 같아 확장이 읽는 저장값과 화면이 같다. 판이 바뀌면 쓰지 않는다.
+   */
+  const [copiedToday, setCopiedToday] = useState<{ id: number; revision: number } | null>(null);
+  const todayCopy =
+    state.prescriptionId === null && copiedToday !== null && copiedToday.revision === state.revision && !dirty
+      ? copiedToday.id
+      : null;
+
   // 커스텀 단추의 대상 — 번호만 알린다(ADR-004 §2).
   const { set: setExtTarget } = useExtTarget();
   useEffect(() => {
     setExtTarget({
       patientId: state.patient?.id ?? null,
       pickId: state.pending?.pickId ?? null,
-      prescriptionId: state.prescriptionId,
-      saved: state.prescriptionId !== null && !dirty,
+      prescriptionId: state.prescriptionId ?? todayCopy,
+      saved: (state.prescriptionId !== null && !dirty) || todayCopy !== null,
     });
-  }, [state.patient?.id, state.pending?.pickId, state.prescriptionId, dirty, setExtTarget]);
+  }, [state.patient?.id, state.pending?.pickId, state.prescriptionId, dirty, todayCopy, setExtTarget]);
   useEffect(
     () => () => setExtTarget({ patientId: null, pickId: null, prescriptionId: null, saved: false }),
     [setExtTarget],
@@ -476,7 +486,7 @@ function Editor({ options }: { options: Options }) {
 
   // ── 과거 처방: 복사해 새 처방 쓰기(ADR-004 결정 17-1) ─────────────────────
   const copySeq = useRef(0);
-  const copyFrom = async (entry: Pick<HistoryEntry, "id">) => {
+  const copyFrom = async (entry: Pick<HistoryEntry, "id"> & Partial<Pick<HistoryEntry, "date">>) => {
     const patient = stateRef.current.patient;
     if (patient === null) return;
     // 마지막에 누른 줄만 반영한다. 기다리는 사이에 더 친 글자가 있으면 덮지 않는다.
@@ -493,6 +503,9 @@ function Editor({ options }: { options: Options }) {
         // 처방 번호가 없는 새 처방이다 — 저장하면 새 행이 생기고 원본은 바뀌지 않는다.
         dispatch({ type: "start", draft: data.draft, patient: data.patient });
         clearNotices();
+        // 오늘 판정은 서버 문자열끼리 — 원본 줄의 처방일과 복사 초안의 처방일(서버가 준 오늘). "start"가 판을 하나 올린다.
+        // 날짜가 없는 부름(비교 탭에서 온 복사)은 오늘이 아닌 것으로 본다.
+        setCopiedToday(entry.date === data.draft.pres_date ? { id: entry.id, revision: atRevision + 1 } : null);
       } else {
         setResult({
           tone: "error",

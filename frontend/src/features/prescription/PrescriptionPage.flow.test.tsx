@@ -412,3 +412,60 @@ describe("결과 자리의 위치", () => {
     expect(area.compareDocumentPosition(publish) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
+
+describe("오늘 처방을 복사한 초안 — 처방이 필요한 확장 단추의 대상(ADR-004 결정 17-1)", () => {
+  const ROW_TODAY = { id: 5, date: "2026.11.24", formula_name: "오늘탕", unexported: false };
+  const TODAY_COPY = () => json({ patient: PATIENT, draft: { ...NEW_DRAFT, pres_date: "2026.11.24", formula_name: "오늘탕" } });
+  const WITH_ACTION = {
+    ...EMPTY_SLOTS,
+    actions: [{ ext_id: "ext-a", action_id: "act-a", label: "단추A", needs: "prescription" }],
+  };
+  const extButton = () => screen.getByRole("button", { name: "단추A" });
+
+  beforeEach(() => {
+    routes["GET /api/ext/slots"] = () => json(WITH_ACTION);
+  });
+
+  it("편집 없이 오늘 처방을 복사하면 단추가 서고, 누르면 원본 처방 번호로 확장을 부른다", async () => {
+    routes["GET /api/prescription/patient/7"] = () => json({ entries: [ROW_TODAY], total: 1, latest_date: "2026.11.24" });
+    routes["GET /api/prescription/5/copy"] = TODAY_COPY;
+    const user = await openPatientPage();
+    await screen.findByRole("button", { name: "단추A" });
+    expect(extButton()).toHaveAttribute("aria-disabled", "true");
+
+    await user.click(screen.getByRole("button", { name: "2026.11.24 오늘탕 복사해 새 처방 쓰기" }));
+
+    await waitFor(() => expect(nameBox()).toHaveValue("오늘탕"));
+    await waitFor(() => expect(extButton()).not.toHaveAttribute("aria-disabled"));
+    await user.click(extButton());
+    const step = "/api/ext/ext-a/actions/act-a/step";
+    await waitFor(() => expect(callsTo("POST", step)).toHaveLength(1));
+    const body = callsTo("POST", step)[0]!.body as Record<string, unknown>;
+    expect(body.prescription_id).toBe(5);
+    expect(body.patient_id).toBe(7);
+  });
+
+  it("복사한 뒤 한 글자라도 고치면 다시 막힌다", async () => {
+    routes["GET /api/prescription/patient/7"] = () => json({ entries: [ROW_TODAY], total: 1, latest_date: "2026.11.24" });
+    routes["GET /api/prescription/5/copy"] = TODAY_COPY;
+    const user = await openPatientPage();
+    await user.click(await screen.findByRole("button", { name: "2026.11.24 오늘탕 복사해 새 처방 쓰기" }));
+    await waitFor(() => expect(extButton()).not.toHaveAttribute("aria-disabled"));
+
+    await user.type(nameBox(), "가");
+
+    await waitFor(() => expect(extButton()).toHaveAttribute("aria-disabled", "true"));
+    expect(extButton()).toHaveAccessibleDescription("저장한 뒤 쓸 수 있습니다");
+  });
+
+  it("오늘이 아닌 처방을 복사하면 편집이 없어도 막힌다", async () => {
+    routes["GET /api/prescription/5/copy"] = TODAY_COPY; // 원본 줄은 2026.9.1, 복사 초안은 서버의 오늘
+    const user = await openPatientPage();
+
+    await user.click(screen.getByRole("button", { name: "2026.9.1 옛탕 복사해 새 처방 쓰기" }));
+
+    await waitFor(() => expect(nameBox()).toHaveValue("오늘탕"));
+    expect(extButton()).toHaveAttribute("aria-disabled", "true");
+    expect(extButton()).toHaveAccessibleDescription("저장한 뒤 쓸 수 있습니다");
+  });
+});
