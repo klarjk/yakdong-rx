@@ -94,6 +94,8 @@ flowchart TD
     011-N6 --> 011-N20["011-N20 실행·사용자<br/>구글 폼 만들기·링크 전달"]
     011-N6 --> 011-N8
   end
+  011-N6 --> 011-N22["011-N22 실행·메인<br/>011-N6·011-N7 합류(머지·전체 시험·e2e)"]
+  011-N7 --> 011-N22
   011-N2 --> D1{"이력에 문제?"}
   D1 -->|없음·고칠 수 있음| 011-N9["011-N9 실행·메인<br/>정리 뒤 공개 전환(원장님 승인)"]
   D1 -->|지울 수 없음| 011-N10["011-N10 연구·메인<br/>재계획 — 이력 없이 새로 시작"] --> 011-N9
@@ -126,10 +128,10 @@ flowchart TD
 | 011-N3 | 조사 | 서브 | — | — | — | 완료 | `docs/dev/research/third-party-licenses.md` · `docs/dev/plan/nodes/011-N3.md` |
 | 011-N4 | 조사 | 서브 | — | — | — | 완료 | `docs/dev/research/code-signing-options.md` · `docs/dev/plan/nodes/011-N4.md` |
 | 011-N5 | 디자인 | 메인 | — | — | — | 완료 | `docs/dev/design/landing-page/spec.md` · `docs/dev/plan/nodes/011-N5.md` |
-| 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 대기 | — |
-| 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` | 대기 | — |
-| 011-N8 | 구현 | 서브 | 011-N4·011-N5·011-N6 | — | `site/**` · `.github/workflows/`(페이지 게시, 새 파일) | 대기 | — |
-| 011-N9 | 실행 | 메인 | 011-N2·011-N6·011-N7(갈래면 011-N10) | 이력 문제 없음·고칠 수 있음(「지울 수 없음」이면 011-N10 뒤) | — | 대기 | — |
+| 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 진행 | 위임처: tmux dev-yakdong-rx-011n6 · 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n6` · 브랜치 node/011-n6 |
+| 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` | 진행 | 위임처: tmux dev-yakdong-rx-011n7 · 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n7` · 브랜치 node/011-n7 |
+| 011-N8 | 구현 | 서브 | 011-N4·011-N5·011-N22 | — | `site/**` · `.github/workflows/`(페이지 게시, 새 파일) | 대기 | — |
+| 011-N9 | 실행 | 메인 | 011-N2·011-N22(갈래면 011-N10) | 이력 문제 없음·고칠 수 있음(「지울 수 없음」이면 011-N10 뒤) | — | 대기 | — |
 | 011-N10 | 연구 | 메인 | 011-N2 | 이력에 지울 수 없는 문제 | — | 대기 | — |
 | 011-N11 | 구현 | 서브 | 011-N4·011-N9 | — | — | 대기 | — |
 | 011-N12 | 실행 | 사용자 | 011-N11·011-N21 | — | — | 대기 | — |
@@ -140,12 +142,13 @@ flowchart TD
 | 011-N16 | 구현 | 서브 | 011-N15 | 코드 서명을 하기로 판정 | — | 대기 | — |
 | 011-N18 | 실행 | 메인 | 011-N15(서명 갈래면 011-N16) | — | — | 대기 | — |
 | 011-N19 | 실행 | 사용자 | 011-N18 | — | — | 대기 | — |
-| 011-N20 | 실행 | 사용자 | 011-N6 | — | — | 대기 | — |
-| 011-N21 | 구현 | 서브 | 011-N7·011-N8·011-N20 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리(011-N7이 정한 곳) · `site/**` | 대기 | — |
+| 011-N20 | 실행 | 사용자 | 011-N22 | — | — | 대기 | — |
+| 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리(011-N7이 정한 곳) · `site/**` | 대기 | — |
+| 011-N22 | 실행 | 메인 | 011-N6·011-N7 | — | — | 대기 | — |
 
 - 상태: 대기 / 진행 / 완료 / 실패 / 건너뜀
 - 011-N8 사양서: docs/dev/design/landing-page/spec.md (확정 시안 mockup.html 같은 폴더)
-- 011-N6·011-N7은 병렬이다 — 담당 파일이 겹치지 않는다. 011-N8은 011-N6의 설명서 글을 입력으로 받아 직렬이다.
+- 011-N6·011-N7은 병렬이다 — 담당 파일이 겹치지 않는다. 011-N22가 둘을 합류한다(2026-11-29 추가 — 병렬 구현에 합류 노드가 없었다). 011-N8은 011-N6의 설명서 글을 입력으로 받아 합류 뒤 직렬이다.
 - 성공 조건 배분: 1 → 011-N2·011-N9 / 2 → 011-N6·011-N14 / 3 → 011-N12·011-N13·011-N14 / 4 → 011-N6·011-N7·011-N8 /
   5 → 011-N8·011-N17·011-N18 / 6 → 011-N15 / 7 → 011-N19
 
