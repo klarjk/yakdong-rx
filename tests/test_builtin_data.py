@@ -142,7 +142,7 @@ def test_each_data_file_has_a_distinct_book():
 def _write(path: Path, formulas: list[dict], *, head_extra: dict | None = None, book: str = "동의보감") -> Path:
     data = {"format": 1, "book": book, "source": "가짜 출처", "data_version": "2026-01-01", **(head_extra or {})}
     data["formulas"] = formulas
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
