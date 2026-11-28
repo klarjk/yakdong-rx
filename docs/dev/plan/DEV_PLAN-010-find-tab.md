@@ -1,6 +1,6 @@
 ---
 title: 찾기 탭 — 환자와 처방을 한 칸에서
-status: in-progress
+status: done
 stage: unattended
 created: 2026-11-28
 project: yakdong-rx
@@ -48,16 +48,13 @@ flowchart TD
 | 010-N2 | 디자인 | 메인 | — | — | — | 완료 | [사양서](../design/find-tab/spec.md) |
 | 010-N3 | 구현 | 서브 | 010-N1 | — | — | 완료 | [nodes/010-N3.md](nodes/010-N3.md) |
 | 010-N4 | 구현 | 서브 | 010-N2·010-N3 | — | — | 완료 | [nodes/010-N4.md](nodes/010-N4.md) |
-| 010-N5 | 실행 | 메인 | 010-N4 | — | — | 진행 | 판 0.26.0·태그 v0.26.0 로컬 완료(2026-11-28 원장님 지시 — 맥 앱 재빌드용). CLAUDE.md 설계 규칙 한 줄·main 푸시·윈도우 빌드 지켜보기 남음 |
+| 010-N5 | 실행 | 메인 | 010-N4 | — | — | 완료 | [nodes/010-N5.md](nodes/010-N5.md) |
 
 - 상태: 대기 / 진행 / 완료 / 실패 / 건너뜀
 - 010-N4 사양서: docs/dev/design/find-tab/spec.md (확정 시안 mockup.html 같은 폴더)
 - 010-N3·010-N4는 직렬이다 — 화면이 서버의 생성 타입(`npm run gen:api`)을 입력으로 받는다.
 
 ## 대기 노드 실행 지시
-
-**010-N5** — `uv version --bump minor` → `__version__` 같은 값 → 커밋 → 태그. CLAUDE.md 「설계 규칙」에 ADR-009가 세운
-상시 규칙이 있으면 한 줄로 더한다. 푸시하면 그 커밋의 윈도우 빌드를 지켜본다.
 
 ## 후속 작업
 - [ ] 처방명별 묶어 보기와 횟수 — 자주 쓴 처방 순위, 「여러 번 썼는데 내 서식에 없는 처방」을 서식 저장 후보로 보이기
