@@ -151,7 +151,7 @@ begin
 end;
 
 { 0.24.x까지의 앱 이름 「약동 처방전」으로 만든 바로가기. 이름을 바꾼 판으로 덮어 깔 때 옛 바로가기가 남지 않게 지운다.
-  없으면 조용히 넘어간다. 지우는 절([InstallDelete])은 이 파일에 두지 않으므로 여기서 지운다. }
+  없으면 조용히 넘어간다. 설치 단계의 파일 지우기 절은 이 파일에 두지 않는 규칙이라 여기서 지운다. }
 procedure RemoveOldShortcuts();
 begin
   DeleteFile(ExpandConstant('{userprograms}\약동 처방전.lnk'));

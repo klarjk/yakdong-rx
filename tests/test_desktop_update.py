@@ -410,3 +410,17 @@ def test_installer_names_shortcuts_yakdong_and_removes_old_name_shortcuts():
     assert "DeleteFile(ExpandConstant('{userdesktop}\\약동 처방전.lnk'));" in iss
     post = iss.index("if CurStep <> ssPostInstall then")
     assert post < iss.index("RemoveOldShortcuts();", post) < iss.index("if WebView2Installed() then", post)
+
+
+def test_installer_script_passes_windows_build_forbidden_words_check():
+    # 윈도우 빌드의 「지우기 절·자료 폴더 상수 금지」 검사와 같은 규칙 — 주석 줄(; //)만 빼고 글자로 찾으므로
+    # 중괄호 주석 안에 금지 낱말을 적어도 빌드가 멎는다. 푸시 전에 여기서 잡는다.
+    banned = ("[uninstalldelete]", "[installdelete]", "[dirs]", "{localappdata}", "{userappdata}")
+    iss = (Path(__file__).resolve().parents[1] / "packaging" / "yakdong-rx.iss").read_text(encoding="utf-8-sig")
+    bad = []
+    for number, line in enumerate(iss.splitlines(), 1):
+        text = line.strip().lower()
+        if text.startswith(";") or text.startswith("//"):
+            continue
+        bad += [f"{number}: {word}" for word in banned if word in text]
+    assert bad == []
