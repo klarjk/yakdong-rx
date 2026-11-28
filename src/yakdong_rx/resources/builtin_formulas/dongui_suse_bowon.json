@@ -38,14 +38,14 @@
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -53,7 +53,7 @@
    "name": "인삼계지부자탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "4"
     },
@@ -88,14 +88,14 @@
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -103,7 +103,7 @@
    "name": "승양익기부자탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "2"
     },
@@ -128,7 +128,7 @@
      "don": "1"
     },
     {
-     "herb": "官桂",
+     "herb": "관계",
      "processing": "",
      "don": "1"
     },
@@ -148,14 +148,14 @@
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -163,12 +163,12 @@
    "name": "인삼관계부자탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "5"
     },
     {
-     "herb": "官桂",
+     "herb": "관계",
      "processing": "",
      "don": "3"
     },
@@ -198,14 +198,14 @@
      "don": "2"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -213,7 +213,7 @@
    "name": "승양익기탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "2"
     },
@@ -238,7 +238,7 @@
      "don": "1"
     },
     {
-     "herb": "官桂",
+     "herb": "관계",
      "processing": "",
      "don": "1"
     },
@@ -253,14 +253,14 @@
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -268,7 +268,7 @@
    "name": "보중익기탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "3"
     },
@@ -308,14 +308,14 @@
      "don": "0.3"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -353,14 +353,14 @@
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -398,14 +398,14 @@
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -453,14 +453,14 @@
      "don": null
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -503,7 +503,7 @@
      "don": "0.5"
     },
     {
-     "herb": "大腹皮",
+     "herb": "대복피",
      "processing": "",
      "don": "0.5"
     },
@@ -528,14 +528,14 @@
      "don": "0.5"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -543,7 +543,7 @@
    "name": "팔물군자탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "2"
     },
@@ -583,14 +583,14 @@
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -638,14 +638,14 @@
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -693,7 +693,7 @@
    "name": "향사양위탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "1"
     },
@@ -748,14 +748,14 @@
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -773,7 +773,7 @@
      "don": "1"
     },
     {
-     "herb": "良薑",
+     "herb": "양강",
      "processing": "",
      "don": "1"
     },
@@ -803,9 +803,9 @@
      "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -848,19 +848,19 @@
      "don": "1"
     },
     {
-     "herb": "罌粟殼",
+     "herb": "앵속각",
      "processing": "",
      "don": "1"
     },
     {
-     "herb": "강",
+     "herb": "생강",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     },
     {
      "herb": "대산",
@@ -878,7 +878,7 @@
    "name": "인삼진피탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "10"
     },
@@ -898,9 +898,9 @@
      "don": "1"
     },
     {
-     "herb": "조",
+     "herb": "대조",
      "processing": "",
-     "don": null
+     "don": "1"
     }
    ]
   },
@@ -908,7 +908,7 @@
    "name": "인삼오수유탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "10"
     },
@@ -933,7 +933,7 @@
      "don": "1"
     },
     {
-     "herb": "官桂",
+     "herb": "관계",
      "processing": "",
      "don": "1"
     }
@@ -943,7 +943,7 @@
    "name": "관계부자이중탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "3"
     },
@@ -958,7 +958,7 @@
      "don": "2"
     },
     {
-     "herb": "官桂",
+     "herb": "관계",
      "processing": "",
      "don": "2"
     },
@@ -988,7 +988,7 @@
    "name": "오수유부자이중탕",
    "items": [
     {
-     "herb": "人蔘",
+     "herb": "인삼",
      "processing": "",
      "don": "2"
     },
@@ -1003,7 +1003,7 @@
      "don": "2"
     },
     {
-     "herb": "官桂",
+     "herb": "관계",
      "processing": "",
      "don": "2"
     },
@@ -1028,12 +1028,12 @@
      "don": "1"
     },
     {
-     "herb": "小茴香",
+     "herb": "소회향",
      "processing": "",
      "don": "1"
     },
     {
-     "herb": "破故紙",
+     "herb": "파고지",
      "processing": "",
      "don": "1"
     },
@@ -1059,7 +1059,7 @@
     },
     {
      "herb": "백작약",
-     "processing": "微炒",
+     "processing": "미초",
      "don": "2"
     },
     {
@@ -1193,7 +1193,7 @@
      "don": "3"
     },
     {
-     "herb": "木通",
+     "herb": "목통",
      "processing": "",
      "don": "2"
     },
@@ -1263,7 +1263,7 @@
      "don": "1"
     },
     {
-     "herb": "羗活",
+     "herb": "강활",
      "processing": "",
      "don": "1"
     },
@@ -1358,17 +1358,17 @@
      "don": "2"
     },
     {
-     "herb": "苦蔘",
+     "herb": "고삼",
      "processing": "",
      "don": "2"
     },
     {
-     "herb": "川黃連",
+     "herb": "천황련",
      "processing": "",
      "don": "1"
     },
     {
-     "herb": "黃栢",
+     "herb": "황백",
      "processing": "",
      "don": "1"
     },
@@ -1418,7 +1418,7 @@
      "don": "1.5"
     },
     {
-     "herb": "牧丹皮",
+     "herb": "목단피",
      "processing": "",
      "don": "1"
     },
@@ -1463,7 +1463,7 @@
      "don": "1"
     },
     {
-     "herb": "羗活",
+     "herb": "강활",
      "processing": "",
      "don": "1"
     },
@@ -1508,7 +1508,7 @@
      "don": "1.5"
     },
     {
-     "herb": "牧丹皮",
+     "herb": "목단피",
      "processing": "",
      "don": "1"
     },
@@ -1518,7 +1518,7 @@
      "don": "1"
     },
     {
-     "herb": "玄蔘",
+     "herb": "현삼",
      "processing": "",
      "don": "1"
     },
@@ -1683,22 +1683,22 @@
      "don": "2"
     },
     {
-     "herb": "川黃連",
+     "herb": "천황련",
      "processing": "",
      "don": "1"
     },
     {
-     "herb": "黃栢",
+     "herb": "황백",
      "processing": "",
      "don": "1"
     },
     {
-     "herb": "玄蔘",
+     "herb": "현삼",
      "processing": "",
      "don": "1"
     },
     {
-     "herb": "苦蔘",
+     "herb": "고삼",
      "processing": "",
      "don": "1"
     },
@@ -1773,12 +1773,12 @@
      "don": "1"
     },
     {
-     "herb": "黃栢",
+     "herb": "황백",
      "processing": "",
      "don": "1"
     },
     {
-     "herb": "苦蔘",
+     "herb": "고삼",
      "processing": "",
      "don": "1"
     }
@@ -1788,7 +1788,7 @@
    "name": "목통대안탕",
    "items": [
     {
-     "herb": "木通",
+     "herb": "목통",
      "processing": "",
      "don": "5"
     },
@@ -1813,7 +1813,7 @@
      "don": "1"
     },
     {
-     "herb": "川黃連",
+     "herb": "천황련",
      "processing": "",
      "don": "1"
     },
@@ -1843,7 +1843,7 @@
      "don": "4"
     },
     {
-     "herb": "木通",
+     "herb": "목통",
      "processing": "",
      "don": "2"
     },
@@ -1868,12 +1868,12 @@
      "don": "1"
     },
     {
-     "herb": "川黃連",
+     "herb": "천황련",
      "processing": "",
      "don": "1"
     },
     {
-     "herb": "羗活",
+     "herb": "강활",
      "processing": "",
      "don": "1"
     },
@@ -1893,12 +1893,12 @@
      "don": "3"
     },
     {
-     "herb": "乾栗",
+     "herb": "건율",
      "processing": "",
      "don": "3"
     },
     {
-     "herb": "蘿葍子",
+     "herb": "나복자",
      "processing": "",
      "don": "2"
     },
@@ -1913,7 +1913,7 @@
      "don": "1"
     },
     {
-     "herb": "石菖蒲",
+     "herb": "석창포",
      "processing": "",
      "don": "1"
     },
@@ -1973,12 +1973,12 @@
      "don": "3"
     },
     {
-     "herb": "乾栗",
+     "herb": "건율",
      "processing": "",
      "don": "3"
     },
     {
-     "herb": "蘿葍子",
+     "herb": "나복자",
      "processing": "",
      "don": "1.5"
     },
@@ -2003,7 +2003,7 @@
      "don": "1"
     },
     {
-     "herb": "石菖蒲",
+     "herb": "석창포",
      "processing": "",
      "don": "1"
     },
@@ -2058,7 +2058,7 @@
      "don": "1"
     },
     {
-     "herb": "石菖蒲",
+     "herb": "석창포",
      "processing": "",
      "don": "1"
     },
@@ -2073,7 +2073,7 @@
      "don": "1"
     },
     {
-     "herb": "栢子仁",
+     "herb": "백자인",
      "processing": "",
      "don": "1"
     },
@@ -2083,7 +2083,7 @@
      "don": "1"
     },
     {
-     "herb": "蘿葍子",
+     "herb": "나복자",
      "processing": "",
      "don": "1"
     },
@@ -2113,7 +2113,7 @@
      "don": "1"
     },
     {
-     "herb": "蘿葍子",
+     "herb": "나복자",
      "processing": "",
      "don": "1"
     },
@@ -2158,7 +2158,7 @@
      "don": "2"
     },
     {
-     "herb": "蘿葍子",
+     "herb": "나복자",
      "processing": "",
      "don": "2"
     },
@@ -2168,7 +2168,7 @@
      "don": "1"
     },
     {
-     "herb": "石菖蒲",
+     "herb": "석창포",
      "processing": "",
      "don": "1"
     },
@@ -2198,12 +2198,12 @@
      "don": "1"
     },
     {
-     "herb": "栢子仁",
+     "herb": "백자인",
      "processing": "",
      "don": "1"
     },
     {
-     "herb": "乾栗",
+     "herb": "건율",
      "processing": "",
      "don": null
     }
@@ -2228,7 +2228,7 @@
      "don": "2"
     },
     {
-     "herb": "蘿葍子",
+     "herb": "나복자",
      "processing": "",
      "don": "1"
     },
@@ -2258,7 +2258,7 @@
      "don": "3"
     },
     {
-     "herb": "蘿葍子",
+     "herb": "나복자",
      "processing": "",
      "don": "2"
     },
@@ -2288,7 +2288,7 @@
      "don": "1"
     },
     {
-     "herb": "乾栗",
+     "herb": "건율",
      "processing": "",
      "don": null
     }
@@ -2358,7 +2358,7 @@
      "don": "1"
     },
     {
-     "herb": "蘿葍子",
+     "herb": "나복자",
      "processing": "",
      "don": "1"
     }
@@ -2493,7 +2493,7 @@
      "don": "3"
     },
     {
-     "herb": "蘿葍子",
+     "herb": "나복자",
      "processing": "",
      "don": "2"
     },
@@ -2503,7 +2503,7 @@
      "don": "2"
     },
     {
-     "herb": "紫背浮萍",
+     "herb": "자배부평",
      "processing": "",
      "don": "1"
     },
@@ -2523,7 +2523,7 @@
    "name": "건율제조탕",
    "items": [
     {
-     "herb": "乾栗",
+     "herb": "건율",
      "processing": "",
      "don": null
     },
@@ -2538,7 +2538,7 @@
    "name": "건율저근피탕",
    "items": [
     {
-     "herb": "乾栗",
+     "herb": "건율",
      "processing": "",
      "don": "10"
     },
@@ -2563,7 +2563,7 @@
      "don": "1"
     },
     {
-     "herb": "石菖蒲",
+     "herb": "석창포",
      "processing": "",
      "don": "1"
     },
@@ -2593,7 +2593,7 @@
      "don": "2"
     },
     {
-     "herb": "葡萄根",
+     "herb": "포도근",
      "processing": "",
      "don": "1"
     },
@@ -2618,7 +2618,7 @@
    "name": "미후등식장탕",
    "items": [
     {
-     "herb": "獼猴桃",
+     "herb": "미후도",
      "processing": "",
      "don": "4"
     },
@@ -2628,7 +2628,7 @@
      "don": "2"
     },
     {
-     "herb": "葡萄根",
+     "herb": "포도근",
      "processing": "",
      "don": "2"
     },
