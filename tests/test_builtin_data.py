@@ -192,3 +192,11 @@ def test_checks_reject_non_canonical_don_too_many_herbs_and_duplicates(tmp_path)
         check_content(_write(tmp_path / "dup.json", dup))
     with pytest.raises(AssertionError):
         check_canonical(spaced)
+
+
+def test_data_files_are_pinned_to_lf_line_endings_for_windows_checkout():
+    # 윈도우 빌드 러너는 체크아웃 때 줄 끝을 CRLF로 바꾼다 — 정규형 바이트 단언(check_canonical)이 실패하고
+    # 지문도 맥과 달라진다. 자료 폴더는 저장소 설정으로 LF에 고정한다(ADR-008 미룬 방어를 되살림).
+    root = Path(__file__).resolve().parents[1]
+    attributes = (root / ".gitattributes").read_text(encoding="utf-8") if (root / ".gitattributes").exists() else ""
+    assert "src/yakdong_rx/resources/builtin_formulas/*.json text eol=lf" in attributes.splitlines()

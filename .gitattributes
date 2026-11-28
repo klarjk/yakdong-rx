@@ -1,0 +1,2 @@
+# 기본 서식 자료 파일은 정규형 바이트(LF)로 고정한다 — 윈도우 체크아웃의 CRLF 변환이 자료 파일 시험과 지문을 깬다(ADR-008).
+src/yakdong_rx/resources/builtin_formulas/*.json text eol=lf

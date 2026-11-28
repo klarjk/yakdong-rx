@@ -79,5 +79,5 @@ flowchart TD
 - [ ] [미룬 방어] 담은 참조 대조(비교 담기·얹기 요청에 처방명을 실어 서버가 같은지 확인) — 되살릴 조건: 실행 중에 `formula_template`을 바꾸는 코드 경로가 생김(lifespan 밖에서 `builtinformula.sync`를 부르는 변경). (ADR-008)
 - [ ] [미룬 방어] 갱신 직전 백업 라벨 — 되살릴 조건: `sync`가 `formula_template`·`formula_template_item`·`builtin_formula_state` 밖의 표에 쓰는 변경. (ADR-008)
 - [ ] [미룬 방어] `formula_template_item(template_id, item_no)` UNIQUE — 되살릴 조건: 한 서식 안 약재 번호 중복 행이 발견된 사건 1건. (ADR-008)
-- [ ] [미룬 방어] 자료 파일 줄 끝 고정(`.gitattributes`에 자료 폴더 `eol=lf`) — 되살릴 조건: 윈도우 빌드 러너에서 자료 파일 시험(정규형 바이트 단언)이 실패한 기록 1건. (ADR-008)
+<!-- 2026-11-28 닫힌 항목 1건 제거 (자료 파일 줄 끝 고정 — 윈도우 빌드에서 조건 발생, 되살려 처리) -->
 - [ ] [미룬 방어] 제작자 맥 앱 묶음의 자료 파일 확인 — 되살릴 조건: 제작자 맥 앱에서 기본 서식이 0건이고 그 기계 로그에 `기본 서식 적재 실패` 기록이 있는 사건 1건. (ADR-008)
