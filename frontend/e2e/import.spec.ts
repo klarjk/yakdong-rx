@@ -59,7 +59,7 @@ test("샘플로 칸을 맞추고 템플릿을 저장한 뒤 파일을 미리보�
   await expect(row("차트번호 \\*")).toContainText("C1");
   await expect(row("이름 \\*")).toContainText("B2");
   await expect(row("처방명 \\*")).toContainText("G3");
-  await expect(row("처방명 \\*")).toContainText("보중익기탕");
+  await expect(row("처방명 \\*")).toContainText("가짜처방갑");
 
   // 성공 조건 2 — 항목을 고르고 다른 칸을 누르면 그 항목의 칸이 바뀐다. 원래 칸으로 되돌린다
   await row("처방명 \\*").click();

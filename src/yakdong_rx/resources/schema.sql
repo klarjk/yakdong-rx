@@ -1,7 +1,8 @@
--- yakdong-rx 스키마 v3 (공개 배포판). v1 → v2는 `app_setting.name_format` 한 칸이다.
+-- yakdong-rx 스키마 v5 (공개 배포판). v1 → v2는 `app_setting.name_format` 한 칸이다.
 -- v2 → v3은 차트번호 앞 0 정리 · `prescription.import_batch` · `import_template` 표다(ADR-003 §2).
+-- v3 → v4는 `user_formula.caution_kept` 한 칸(ADR-007 6-5), v4 → v5는 `builtin_formula_state` 표다(ADR-008 2-2).
 --
--- 테이블 12개다. 새 DB는 이 파일 하나로 **완전한 모양을 한 번에** 만든다 —
+-- 테이블 13개다. 새 DB는 이 파일 하나로 **완전한 모양을 한 번에** 만든다 —
 -- 컬럼을 나중에 붙이는 `ALTER TABLE` 목록이 없다. 이미 쓰던 사용자의 DB에 컬럼이
 -- 늘어나는 경우는 `db.MIGRATIONS`가 맡고, 이 파일은 그때도 손대지 않는다.
 --
@@ -169,6 +170,13 @@ CREATE TABLE IF NOT EXISTS formula_template_item (
     gram        REAL
 );
 
+-- 기본 서식 적재 상태. 한 행만 있다. fingerprint = 지금 formula_template에 실린 자료 파일 묶음의 지문,
+-- '' = 아무것도 싣지 않았다. builtinformula.sync만 쓴다.
+CREATE TABLE IF NOT EXISTS builtin_formula_state (
+    id          INTEGER PRIMARY KEY CHECK(id = 1),
+    fingerprint TEXT NOT NULL
+);
+
 -- 사용자가 처방전 화면에서 직접 저장하는 처방 서식.
 -- 환자 식별정보 칸이 **없다** — 서식은 환자 기록이 아니고, 컬럼이 없으므로 이 테이블로
 -- 환자 정보가 새어 들어갈 통로 자체가 없다.
@@ -269,5 +277,6 @@ CREATE INDEX IF NOT EXISTS idx_user_formula_item     ON user_formula_item(formul
 -- 시드. `INSERT OR IGNORE`라 재적용이 멱등이다.
 INSERT OR IGNORE INTO app_setting (id) VALUES (1);
 INSERT OR IGNORE INTO medicine_kind (slot) VALUES (1), (2), (3), (4), (5);
+INSERT OR IGNORE INTO builtin_formula_state (id, fingerprint) VALUES (1, '');
 
-PRAGMA user_version = 4;
+PRAGMA user_version = 5;

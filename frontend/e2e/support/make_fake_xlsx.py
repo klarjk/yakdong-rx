@@ -31,10 +31,10 @@ def make(path: Path, chart, name, formula, herb) -> None:
 
 def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    make(out / "샘플.xlsx", 1, "홍길동", "보중익기탕", "황기")
-    make(out / "정상-1.xlsx", 2, "김가짜", "사물탕", "당귀")
-    make(out / "정상-2.xlsx", 3, "이가짜", "사군자탕", "인삼")
-    make(out / "이름비움.xlsx", 4, None, "팔물탕", "백출")
+    make(out / "샘플.xlsx", 1, "홍길동", "가짜처방갑", "황기")
+    make(out / "정상-1.xlsx", 2, "김가짜", "가짜처방을", "당귀")
+    make(out / "정상-2.xlsx", 3, "이가짜", "가짜처방병", "인삼")
+    make(out / "이름비움.xlsx", 4, None, "가짜처방정", "백출")
 
 
 if __name__ == "__main__":

@@ -115,6 +115,10 @@ INSTANCE_LOCK_PATH = APP_DIR / "instance.lock"
 #: (파일 자체는 발행 노드가 넣는다 — 이 모듈은 자리만 안다.)
 BUNDLED_TEMPLATE_PATH = Path(__file__).resolve().parent / "resources" / "처방전.xlsx"
 
+#: 기본 서식 자료 파일(ADR-008 1-1). **고정 목록이다** — 폴더를 훑지 않는다. 순서가 지문의 일부다.
+#: 파일을 넣을 때 윈도우 빌드의 필수 파일 목록과 ``tests/test_config.py``의 자원 경로 시험을 같은 커밋에서 고친다.
+BUILTIN_FORMULA_FILES: tuple[Path, ...] = ()
+
 #: 서식 xlsx가 갖고 있어야 하는 zip 항목. 좌표가 맞는지는 확인할 수 없고(좌표는
 #: 코드에 있다), 확인할 수 있는 것은 "엑셀 통합문서이고 첫 시트가 있다"까지다.
 _REQUIRED_TEMPLATE_PARTS: tuple[str, ...] = ("xl/workbook.xml", "xl/worksheets/sheet1.xml")

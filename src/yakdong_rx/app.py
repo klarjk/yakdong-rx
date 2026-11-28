@@ -26,6 +26,7 @@ from starlette.responses import FileResponse, PlainTextResponse, Response
 
 from yakdong_rx import (
     backup,
+    builtinformula,
     config,
     db,
     exthost,
@@ -139,7 +140,7 @@ def _operation_id(route: APIRoute) -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """기동 게이트 → 기동 백업 → 확장 상주 작업 → (요청 처리) → 확장 멈춤 → 종료 백업.
+    """기동 게이트 → 기본 서식 적재 → 기동 백업 → 확장 상주 작업 → (요청 처리) → 확장 멈춤 → 종료 백업.
 
     기동 게이트(`db.open_or_die`)가 예외를 내면 **그 예외를 `app.state.startup_error`에
     남기고** 그대로 전파한다 — 앱을 띄우지 않는다. 설치본은 콘솔 창이 없어 표준 오류가
@@ -155,6 +156,8 @@ async def lifespan(app: FastAPI):
         logger.error("기동 게이트 실패 (reason=%s)", type(exc).__name__)
         raise
     logger.info("기동 게이트 통과 (db_created=%s)", app.state.boot_result.db_created)
+    # 기본 서식은 요청을 받기 전에만 갈아끼운다 — 실행 중 formula_template이 바뀌지 않는다(ADR-008 결정 5).
+    builtinformula.sync()
     app.state.backup_result = backup.run_startup_backup()
     logger.info("기동 백업 결과=%s", app.state.backup_result)
     # 게이트가 실패하면 위에서 끝나므로 여기 닿지 않는다 — 확장 작업은 게이트 뒤에만 뜬다(ADR-004 1-8).

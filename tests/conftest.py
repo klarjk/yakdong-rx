@@ -14,6 +14,16 @@ import pytest
 from yakdong_rx import config, db
 
 
+@pytest.fixture(autouse=True)
+def no_builtin_formulas(monkeypatch: pytest.MonkeyPatch):
+    """기본 서식 자료를 비운다 — 기존 시험의 기본 서식 0건 전제를 지킨다(ADR-008 결정 10).
+
+    빈 목록의 지문은 ``""``이고 새 DB의 기록도 ``""``라 기동의 적재가 아무것도 쓰지 않는다. 시험이 기동 뒤
+    직접 넣은 가짜 기본 서식도 다시 기동해 지워지지 않는다. 자료 파일 시험은 원래 목록을 따로 잡아 둔다.
+    """
+    monkeypatch.setattr(config, "BUILTIN_FORMULA_FILES", ())
+
+
 @pytest.fixture
 def schema_sql() -> str:
     return config.SCHEMA_PATH.read_text(encoding="utf-8")

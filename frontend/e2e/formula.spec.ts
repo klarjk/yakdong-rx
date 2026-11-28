@@ -9,7 +9,7 @@ test("처방전을 서식으로 저장하고 처방명으로 찾아 다시 얹�
   await page.goto("/");
 
   // 환자 없이도 서식은 저장된다 — 서식은 환자 기록이 아니다
-  await page.getByLabel("처방명", { exact: true }).fill("보중익기탕");
+  await page.getByLabel("처방명", { exact: true }).fill("가짜처방갑");
   await page.getByLabel("첩수").fill("2");
   await page.getByLabel("약재 1 이름").fill("황기");
   await page.getByLabel("약재 1 돈수").fill("3.75");
@@ -18,7 +18,7 @@ test("처방전을 서식으로 저장하고 처방명으로 찾아 다시 얹�
 
   // 서식 찾기 판은 가운데 열에 늘 있다. 결과와 확인은 단추 위 줄글로 뜬다
   await page.getByRole("button", { name: "서식으로 저장" }).click();
-  await expect(page.getByText("서식으로 저장했습니다 — 보중익기탕")).toBeVisible();
+  await expect(page.getByText("서식으로 저장했습니다 — 가짜처방갑")).toBeVisible();
 
   // 같은 이름으로 다시 저장하면 묻는다 — [덮어씁니다]를 누르지 않으면 덮지 않는다
   await page.getByRole("button", { name: "서식으로 저장" }).click();
@@ -30,10 +30,10 @@ test("처방전을 서식으로 저장하고 처방명으로 찾아 다시 얹�
   await page.getByLabel("약재 1 이름").fill("당귀");
   await page.getByLabel("약재 1 돈수").fill("2");
   await page.getByLabel("약재 3 이름").fill("천궁");
-  await page.getByLabel("처방 불러오기").fill("보중");
-  await page.getByRole("button", { name: "보중익기탕 얹기" }).click();
+  await page.getByLabel("처방 불러오기").fill("가짜처방");
+  await page.getByRole("button", { name: "가짜처방갑 얹기" }).click();
 
-  await expect(page.getByLabel("처방명", { exact: true })).toHaveValue("보중익기탕");
+  await expect(page.getByLabel("처방명", { exact: true })).toHaveValue("가짜처방갑");
   await expect(page.getByLabel("약재 1 이름")).toHaveValue("황기");
   await expect(page.getByLabel("약재 1 돈수")).toHaveValue("3.75"); // 서버의 format_exact 그대로
   await expect(page.getByLabel("약재 2 이름")).toHaveValue("감초");
@@ -42,6 +42,6 @@ test("처방전을 서식으로 저장하고 처방명으로 찾아 다시 얹�
   // 그램은 얹은 뒤 서버 미리보기가 다시 계산한다(3.75돈 × 4g × 2첩 = 30g)
   await expect(page.getByLabel("약재 1 그램")).toHaveText("30");
   // 고르면 후보만 비우고 찾기 칸은 남는다
-  await expect(page.getByLabel("처방 불러오기")).toHaveValue("보중");
-  await expect(page.getByRole("button", { name: "보중익기탕 얹기" })).toBeHidden();
+  await expect(page.getByLabel("처방 불러오기")).toHaveValue("가짜처방");
+  await expect(page.getByRole("button", { name: "가짜처방갑 얹기" })).toBeHidden();
 });

@@ -24,7 +24,7 @@ from typing import NamedTuple
 from yakdong_rx import backup, config, textnorm
 
 #: 이 판이 요구하는 스키마 버전. ``resources/schema.sql`` 끝의 ``PRAGMA user_version``과 같아야 한다.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 class Migration(NamedTuple):
@@ -100,6 +100,17 @@ def _v4_caution_kept(conn: sqlite3.Connection) -> None:
     )
 
 
+def _v5_builtin_state(conn: sqlite3.Connection) -> None:
+    """v4 → v5: 기본 서식 적재 상태 표(ADR-008 2-2). **표만 만들고 자료를 싣지 않는다** — 싣는 일은 언제나
+    ``builtinformula.sync``다. 글자는 ``resources/schema.sql``의 같은 표와 같아야 한다.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS builtin_formula_state ("
+        "id INTEGER PRIMARY KEY CHECK(id = 1), fingerprint TEXT NOT NULL)"
+    )
+    conn.execute("INSERT OR IGNORE INTO builtin_formula_state (id, fingerprint) VALUES (1, '')")
+
+
 #: 새 DB는 ``resources/schema.sql`` 하나로 완전한 모양을 한 번에 만들므로 이 목록을 지나지
 #: 않는다. 이미 쓰던 DB만 여기를 지난다 — 이것이 없으면 업데이트에서 사용자에게 "DB를 지우고
 #: 다시 시작하라"고 말해야 하고, 이 앱에서 그 말은 "처방 기록을 버려라"와 같다.
@@ -107,6 +118,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(2, _v2_name_format),
     Migration(3, _v3_import),
     Migration(4, _v4_caution_kept),
+    Migration(5, _v5_builtin_state),
 )
 
 

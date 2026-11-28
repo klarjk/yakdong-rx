@@ -21,6 +21,7 @@ _TABLES = {
     "app_setting",
     "medicine_kind",
     "import_template",
+    "builtin_formula_state",
 }
 
 
@@ -59,7 +60,7 @@ def _add_prescription(conn: sqlite3.Connection, patient_id: int, **overrides) ->
 # ── 스키마: 정상 경로 ────────────────────────────────────────────────────────
 
 
-def test_schema_creates_twelve_tables(conn):
+def test_schema_creates_thirteen_tables(conn):
     assert _table_names(conn) == _TABLES
 
 
@@ -646,6 +647,7 @@ def test_v3_migration_runs_after_the_migration_backup_is_taken(
             db.Migration(2, db._v2_name_format),
             db.Migration(3, wrapped),
             db.Migration(4, db._v4_caution_kept),
+            db.Migration(5, db._v5_builtin_state),
         ),
     )
 
@@ -686,9 +688,40 @@ def test_v4_migration_adds_caution_kept_as_zero_and_keeps_existing_cautions(
 
     assert result.migrated_from == 3
     with db.connect(db_file) as conn:
-        assert conn.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == db.SCHEMA_VERSION
         row = conn.execute("SELECT id, caution_kept FROM user_formula").fetchone()
         assert row["caution_kept"] == 0
         assert userformula.applied(conn, row["id"]).caution_tags == ("coffee",)
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("UPDATE user_formula SET caution_kept = 2")
+
+
+# ── v4 → v5: 기본 서식 적재 상태 표(ADR-008 2-2) ─────────────────────────────
+
+
+def _make_v4(path: Path) -> None:
+    """v4 DB의 모양 — v5의 `builtin_formula_state` 표가 없다. 기존 기본 서식 행 하나를 둔다."""
+    db.open_or_die(path)
+    with db.connect(path) as conn:
+        conn.execute("DROP TABLE builtin_formula_state")
+        conn.execute("INSERT INTO formula_template (formula_name) VALUES ('가짜처방갑')")
+        conn.execute("PRAGMA user_version = 4")
+        conn.commit()
+
+
+def test_v5_migration_creates_the_state_table_only_and_keeps_existing_rows(
+    db_file: Path, backup_root: Path
+):
+    # Arrange
+    _make_v4(db_file)
+
+    # Act
+    result = db.open_or_die(db_file)
+
+    # Assert — 표와 빈 지문 한 행만 생기고, 자료는 싣지 않는다(싣는 일은 builtinformula.sync).
+    assert result.migrated_from == 4
+    with db.connect(db_file) as conn:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 5
+        assert _table_names(conn) == _TABLES
+        assert [tuple(r) for r in conn.execute("SELECT id, fingerprint FROM builtin_formula_state")] == [(1, "")]
+        assert [r[0] for r in conn.execute("SELECT formula_name FROM formula_template")] == ["가짜처방갑"]

@@ -1,8 +1,7 @@
 """기본 처방 서식(``formula_template``) 찾기와 「현재 처방전에 얹기」 변환.
 
 원본 ``formulary``에서 찾기와 얹기만 옮겼다. 원본의 폴더 xlsx 적재(``sync_templates``)는 옮기지
-않는다 — 공개판에는 그 폴더가 없고, 기본 탑재 데이터는 별도 계획서다. 그래서 이 테이블은 지금
-비어 있는 것이 정상이고, 찾기는 빈 목록을 돌려준다.
+않는다 — 공개판에는 그 폴더가 없다. 이 테이블은 기동 때 ``builtinformula.sync``가 자료 파일로 채운다(ADR-008).
 
 얹기 결과(:class:`Applied`)는 화면 계약 ``AppliedFormula``(ADR-002 2-6 #13)의 모양이다.
 
@@ -160,10 +159,15 @@ def search_templates(
     normalized = normalize_query(query)
     if not normalized:
         return []
+    # 정렬·자르기를 SQL에서 한다(ADR-008 결정 8). 순서가 ``rank``와 같다 — LIKE는 영문 A~Z만 대소문자를
+    # 무시하고, BINARY 정렬은 코드 포인트 순이다. 끝 키 id가 동명 처방을 자료 파일 순서로 고정한다.
+    escaped = escape_like(normalized)
     rows = conn.execute(
         "SELECT id, formula_name, formula_source FROM formula_template "
-        "WHERE formula_name LIKE ? ESCAPE '\\'",
-        (f"%{escape_like(normalized)}%",),
+        "WHERE formula_name LIKE :contains ESCAPE '\\' "
+        "ORDER BY NOT (formula_name LIKE :prefix ESCAPE '\\'), formula_name, id "
+        "LIMIT :limit",
+        {"contains": f"%{escaped}%", "prefix": f"{escaped}%", "limit": max(0, limit)},
     ).fetchall()
     return rank(rows, normalized, limit)
 

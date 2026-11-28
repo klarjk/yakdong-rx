@@ -35,9 +35,9 @@ def make(target: Path, herb: str, **overrides) -> None:
 
 
 def main(out: Path) -> None:
-    make(out / "샘플.xlsx", "황기", formula_name="보중익기탕")
+    make(out / "샘플.xlsx", "황기", formula_name="가짜처방갑")
     # 환자 처방은 실제로 환자가 등록된다 — 다른 E2E의 홍길동과 겹치지 않게 다른 가짜 이름을 쓴다.
-    make(out / "환자.xlsx", "당귀", formula_name="사물탕", patient_no="0009", patient_name="박가짜")
+    make(out / "환자.xlsx", "당귀", formula_name="가짜처방을", patient_no="0009", patient_name="박가짜")
     make(out / "서식" / "가짜서식탕.xlsx", "생강", formula_name="가짜서식탕", caution_tags="alcohol")
     make(
         out / "서식" / "새가짜서식탕.xlsx", "대추", formula_name="새가짜서식탕",
