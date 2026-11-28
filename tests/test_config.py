@@ -258,7 +258,7 @@ def test_resource_paths_live_inside_the_package_and_exist():
     package_dir = Path(yakdong_rx.__file__).resolve().parent
 
     # Act & Assert
-    for resource in (config.SCHEMA_PATH, config.BUNDLED_TEMPLATE_PATH):
+    for resource in (config.SCHEMA_PATH, config.BUNDLED_TEMPLATE_PATH, *config.BUILTIN_FORMULA_FILES):
         assert resource.is_relative_to(package_dir)
         assert resource.is_file()
 

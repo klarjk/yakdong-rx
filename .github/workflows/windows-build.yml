@@ -138,7 +138,7 @@ jobs:
           from pathlib import Path
           root = Path("packaging/dist/yakdong-rx")
           need = ("yakdong_rx/resources/schema.sql", "yakdong_rx/resources/처방전.xlsx", "yakdong_rx/web/index.html",
-                  "yakdong_rx/update_channel.txt")
+                  "yakdong_rx/update_channel.txt", "yakdong_rx/resources/builtin_formulas/donguibogam.json")
           found = {p.as_posix() for p in root.rglob("*") if p.is_file()}
           missing = [n for n in need if not any(f.endswith("/" + n) for f in found)]
           if not (root / "yakdong-rx.exe").is_file():
