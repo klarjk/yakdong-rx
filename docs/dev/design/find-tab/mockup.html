@@ -1,0 +1,193 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>찾기 화면 — 확정 시안 (DEV_PLAN-010 · 010-N2)</title><style>
+@font-face{font-family:"Pretendard Variable";font-weight:45 920;src:url("../../../../frontend/public/fonts/PretendardVariable.woff2") format("woff2")}
+:root{--bg:#191715;--sunken:#141210;--surface:#221f1c;--soft:#36302b;--ink:#ece6e1;--muted:#a99c91;--faint:#6b6159;
+--line:#36302b;--line2:#4a423b;--primary:#6ebc44;--primary-h:#82c95a;--on-primary:#0f1a0a;--ok:#9fd67a;--ok-soft:#1c2a14;
+--warn:#fed7ca;--warn-soft:#4a3128;--danger:#ffdad6;--danger-soft:#5e1512;--wood:#c9a294;--wood-soft:#3a2f2a;
+--sans:"Pretendard Variable","Malgun Gothic","Apple SD Gothic Neo",sans-serif;--mono:"SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/23px var(--sans);min-width:1280px;display:flex;flex-direction:column;color-scheme:dark}
+button,input{font:inherit;color:inherit}button{border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.mock{flex:none;min-height:36px;flex-wrap:wrap;padding-top:4px;padding-bottom:4px;background:#3b2a66;color:#e6dcff;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:12px}
+.mock b{margin-right:6px}.mock button{white-space:nowrap;background:#55409a;color:#fff;height:24px;padding:0 9px;border-radius:4px;font-size:12px}
+.mock button.on{background:#e6dcff;color:#2a1a55;font-weight:700}.mock span{margin-left:auto;opacity:.8}
+.nav{flex:none;height:48px;background:var(--ok-soft);color:var(--ok);display:flex;align-items:center;gap:14px;padding:0 20px}
+.nav img{width:32px;height:32px}.nav .app{font-size:17px;font-weight:500}.nav nav{display:flex;gap:2px}
+.nav a{border:1px solid transparent;border-radius:6px;padding:2px 10px;opacity:.7;color:var(--ok);text-decoration:none}
+.nav a.on{border-color:currentColor;font-weight:700;opacity:1}
+.nav .cnt{margin-left:4px;background:var(--primary);color:var(--on-primary);font:700 12px var(--mono);padding:1px 6px;border-radius:6px}
+.page{flex:1;min-height:0;display:flex;flex-direction:column;gap:14px;padding:20px 28px 24px}
+h1{margin:0;font-size:21px;line-height:28px;white-space:nowrap;flex:none}
+.field{position:relative}
+.field input{width:100%;height:48px;background:var(--sunken);border:0;border-radius:8px;padding:0 16px 0 44px;font-size:17px}
+.field input::placeholder,.per input::placeholder{color:var(--faint)}
+.field svg{position:absolute;left:16px;top:15px;color:var(--muted)}
+.per{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;white-space:nowrap}
+.per input{width:112px;height:36px;background:var(--sunken);border:0;border-radius:6px;padding:0 10px;font:13px var(--mono);color:var(--ink)}
+.per input.bad{box-shadow:inset 0 0 0 2px #ff5449}
+.per{position:relative}.per .help{color:var(--muted);font-size:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:36px;padding:0 14px;border-radius:6px;background:var(--soft);color:var(--ink);white-space:nowrap;flex:none}
+.btn:hover{background:var(--line2)}.btn.pri{background:var(--primary);color:var(--on-primary);font-weight:600}.btn.pri:hover{background:var(--primary-h)}
+.rb{display:inline-flex;align-items:center;height:30px;padding:0 10px;border-radius:6px;background:var(--soft);color:var(--muted);font-size:13px;white-space:nowrap;flex:none}
+.rb:hover{background:var(--line2);color:var(--ink)}
+.rb.cmp{background:none;border:1px solid var(--line2);min-width:62px;justify-content:center}.rb.cmp.in{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.rb.txt{background:none;padding:0 6px}
+.panel{background:var(--surface);border-radius:10px;display:flex;flex-direction:column;min-height:0;min-width:0}
+.ph{flex:none;display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.ph h2{margin:0;font-size:15px;font-weight:700}.ph .n{font:13px var(--mono);color:var(--muted)}.ph .cap{font-size:12px;color:var(--muted)}
+.ph .sp{flex:1}.ph h2,.ph .n,.ph .cap{white-space:nowrap;flex:none}
+.chip{font-size:12px;line-height:16px;border-radius:6px;padding:2px 7px;background:var(--wood-soft);color:var(--wood);white-space:nowrap}
+.chip.per-read{font-family:var(--mono)}
+.list{flex:1;min-height:0;overflow-y:auto;margin:0;padding:6px;list-style:none}
+.mono{font-family:var(--mono);color:var(--muted);font-size:13px}
+.pt{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 8px;border-radius:6px}
+.pt:hover,.rx-line:hover{background:var(--soft)}
+.pt .nm{font-size:17px}.pt .acts,.rx-line .acts{margin-left:auto;display:flex;gap:6px}
+.pt .who{min-width:0}.pt .last{display:block;font:12px/14px var(--mono);color:var(--muted);white-space:nowrap}
+.rx{border-radius:6px}.rx.open{background:var(--sunken);margin:4px 0}
+.rx-line{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 8px;border-radius:6px}
+.rx-line .d{width:88px;flex:none}.rx-line .nm{flex:1;min-width:0;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rx-line .nm.none{font-weight:400;color:var(--faint);font-size:15px}
+.rx-line .src{width:84px;flex:none;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rx-line .chub{width:40px;flex:none;text-align:right;font:13px var(--mono);color:var(--muted)}
+.rx-line .who{width:124px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg{display:inline-flex;align-items:center;gap:10px;background:none;padding:0;min-width:0;flex:1;height:52px;text-align:left}
+.tg svg{flex:none;color:var(--muted);transition:transform .12s}.rx.open .tg svg{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.tg svg{transition:none}}
+.herbs-wrap{display:none;padding:4px 14px 12px 36px}.rx.open .herbs-wrap{display:block}
+.herbs-cap{font-size:12px;color:var(--muted);margin:0 0 6px}
+.herbs{margin:0;padding:0;list-style:none;columns:3;column-gap:28px}
+.herbs li{display:flex;gap:8px;align-items:baseline;height:28px;border-bottom:1px dotted var(--line2);break-inside:avoid;font-size:15px}
+.herbs .no{width:18px;font:12px var(--mono);color:var(--faint)}.herbs .h{flex:1}.herbs .p{font-size:12px;color:var(--wood)}
+.herbs .don{font:13px var(--mono);color:var(--ink)}.herbs .don i{font-style:normal;color:var(--faint);margin-left:2px}
+.gone{margin:0;color:var(--muted);font-size:13px}
+.save{display:none;padding:10px 14px 12px 36px;border-top:1px solid var(--line)}
+.save:not([data-f=none]){display:block}
+.save .row1{display:flex;align-items:center;gap:8px}
+.save label{font-size:13px;color:var(--muted);white-space:nowrap}
+.save input{flex:1;min-width:0;max-width:320px;height:36px;background:var(--bg);border:0;border-radius:6px;padding:0 10px}
+.rx.open .save input{background:var(--surface)}.side .save input{background:var(--sunken)}
+.save input:focus{outline:2px solid var(--primary);outline-offset:0}
+.save .msg{display:none;margin:8px 0 0;font-size:13px;line-height:18px;border-radius:6px;padding:6px 10px}
+.save .m-hint{padding:0;color:var(--muted)}
+.save[data-f=name] .m-hint,.save[data-f=confirm] .m-warn,.save[data-f=reject] .m-bad,.save[data-f=saved] .m-ok{display:block}
+.save .m-warn{background:var(--warn-soft);color:var(--warn)}.save .m-bad{background:var(--danger-soft);color:var(--danger)}
+.save .m-ok{background:var(--ok-soft);color:var(--ok);margin:0;font-size:15px;line-height:23px}
+.save[data-f=saved] .row1{display:none}
+.save .b-over{display:none}.save[data-f=confirm] .b-over{display:inline-flex}.save[data-f=confirm] .b-save{display:none}
+.more{margin:8px 8px 6px;font-size:13px;color:var(--muted)}
+.blank{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:32px 24px;text-align:center;color:var(--muted)}
+.blank p{margin:0}.blank .sub{font-size:13px;color:var(--muted);opacity:.85}.blank .btn{margin-top:10px}
+.note{margin:10px;border-radius:6px;padding:10px 12px;display:flex;align-items:center;gap:12px}
+.note.warn{background:var(--warn-soft);color:var(--warn)}.note.bad{background:var(--danger-soft);color:var(--danger)}
+.note .btn{margin-left:auto;height:30px;font-size:13px}
+[data-show]{display:none!important}
+body[data-s=empty] [data-show~=empty]{display:revert!important}
+body[data-s=results] [data-show~=results]{display:revert!important}
+body[data-s=period] [data-show~=period]{display:revert!important}
+body[data-s=zero] [data-show~=zero]{display:revert!important}
+body[data-s=reject] [data-show~=reject]{display:revert!important}
+body[data-s=fail] [data-show~=fail]{display:revert!important}
+body[data-s=empty] .list[data-show~=empty]{display:block!important}body[data-s=empty] .blank[data-show~=empty],body[data-s=empty] .note[data-show~=empty]{display:flex!important}
+body[data-s=results] .list[data-show~=results]{display:block!important}body[data-s=results] .blank[data-show~=results],body[data-s=results] .note[data-show~=results]{display:flex!important}
+body[data-s=period] .list[data-show~=period]{display:block!important}body[data-s=period] .blank[data-show~=period],body[data-s=period] .note[data-show~=period]{display:flex!important}
+body[data-s=zero] .list[data-show~=zero]{display:block!important}body[data-s=zero] .blank[data-show~=zero],body[data-s=zero] .note[data-show~=zero]{display:flex!important}
+body[data-s=reject] .list[data-show~=reject]{display:block!important}body[data-s=reject] .blank[data-show~=reject],body[data-s=reject] .note[data-show~=reject]{display:flex!important}
+body[data-s=fail] .list[data-show~=fail]{display:block!important}body[data-s=fail] .blank[data-show~=fail],body[data-s=fail] .note[data-show~=fail]{display:flex!important}
+
+.split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(440px,36%,600px);gap:16px}
+.left{display:flex;flex-direction:column;gap:12px;min-height:0;min-width:0}
+.left .field input{height:48px}
+.left .pts{flex:0 1 auto;max-height:calc(52px*3 + 64px)}body[data-s=empty] .left .pts{flex:1;max-height:none}
+.left .rxs{flex:1}body[data-s=empty] .left .rxs{flex:none}
+.pts .blank{padding:14px 24px}.pts .blank .sub{display:none}
+button.rx-line{width:100%;background:none;text-align:left}button.rx-line svg{flex:none;color:var(--faint)}
+button.rx-line.sel{background:var(--soft);box-shadow:inset 3px 0 0 var(--primary)}button.rx-line.sel svg{color:var(--ink)}
+.side{padding:0;overflow:hidden}.rxs .ph .cap{display:none!important}.rxs .per input{width:104px}.mock i{width:10px}
+.side .sh{flex:none;padding:14px 16px 12px}.side .sh .k{font-size:12px;color:var(--muted)}.per .help{display:none;position:absolute;top:calc(100% + 6px);right:0;background:var(--sunken);border:1px solid var(--line2);border-radius:6px;padding:4px 8px;z-index:2}.per:focus-within .help{display:block}.save:not([data-f=none]):not([data-f=saved])~.acts [data-act=open-save]{color:var(--faint);pointer-events:none}
+.side .sh h2{margin:2px 0 4px;font-size:21px;line-height:28px}.side .sh .meta{font-size:13px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.paper-wrap{flex:1;min-height:0;overflow-y:auto;padding:0 16px}
+.paper{background:#fff;color:#000;font-family:"Dotum","돋움","Apple SD Gothic Neo","AppleGothic",sans-serif;border:1.5px solid #000}
+.paper table{width:100%;border-collapse:collapse;font-size:16px}
+.paper .code td{height:34px;border-bottom:1.5px solid #000;font-weight:700}.paper .code td:first-child{width:64px;text-align:center;border-right:1px solid #000;font-weight:400}
+.paper th{height:26px;font-size:12px;font-weight:400;border-bottom:1px solid #000;text-align:left;padding:0 8px}
+.paper td{height:30px;padding:0 8px;border-bottom:1px dotted #777}
+.paper .no{width:34px;text-align:center;color:#444}.paper .pr{width:70px;font-size:13px}.paper .dn{width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.paper tr.blankrow td{color:transparent}
+.paper .foot{display:flex;gap:18px;padding:6px 10px;font-size:13px;border-top:1.5px solid #000}
+.ro{font-size:12px;color:var(--muted);margin:6px 2px 0}
+.side .save{padding:10px 16px;border-top:0;margin:0}.side .save input{max-width:none}
+.side .acts{flex:none;display:flex;gap:8px;padding:12px 16px 16px;border-top:1px solid var(--line)}
+.side .acts .btn{height:44px;flex:1}.side .acts .btn.cmpb{flex:0 0 96px;background:none;border:1px solid var(--line2)}.side .acts .btn.cmpb.in{color:var(--ok);border-color:var(--ok);background:var(--ok-soft)}
+.side .acts .btn.open{flex:0 0 96px}
+.side-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--muted);text-align:center;padding:24px;
+ background:repeating-linear-gradient(to bottom,transparent 0 29px,rgba(255,255,255,.035) 29px 30px)}
+.side-empty p{margin:0}.side-empty .sub{font-size:13px;color:var(--muted)}
+body:not([data-s=results]):not([data-s=period]) .side-full{display:none}
+body[data-s=results] .side-empty,body[data-s=period] .side-empty{display:none}
+.side-full{display:flex;flex-direction:column;flex:1;min-height:0}
+.side-msg{display:none;flex-direction:column;align-items:center;gap:6px;padding:56px 16px;text-align:center;color:var(--muted)}.side-msg p{margin:0}.side-msg .sub{font-size:13px}.side-msg .btn{margin-top:8px}
+body[data-side=loading] .paper tr:not(.code) td{color:transparent}body[data-side=loading] .paper .foot span:last-child{color:transparent}
+body[data-side=gone] .paper,body[data-side=gone] .ro,body[data-side=rfail] .paper,body[data-side=rfail] .ro{display:none}
+body[data-side=gone] .m-gone,body[data-side=rfail] .m-rfail{display:flex}
+body[data-side=gone] .side .acts [data-act=open-save],body[data-side=gone] .side .acts .cmpb{color:var(--faint);pointer-events:none}
+.save[data-f=pending] .m-pend{display:block;padding:0;color:var(--muted)}.save[data-f=pending] .row1 button,.save[data-f=pending] .row1 input{color:var(--faint);pointer-events:none}.save[data-f=pending] .btn.pri{background:var(--sunken)}
+.rx-line.pick:focus-visible{outline-offset:-2px}
+</style></head><body data-s="results"><div class="mock"><b>시안 조작</b><button data-state="empty">빈 검색칸</button><button data-state="results">「쌍화」 찾음</button><button data-state="period">기간만</button><button data-state="zero">0건</button><button data-state="reject">기간 거절</button><button data-state="fail">찾기 실패</button><i></i><button data-side="ok">옆판: 읽음</button><button data-side="loading">불러오는 중</button><button data-side="gone">지워진 처방</button><button data-side="rfail">읽기 실패</button><i></i><button data-f="name">저장: 이름 칸</button><button data-f="confirm">덮어쓰기 확인</button><button data-f="reject">거절</button><button data-f="pending">저장 중</button><button data-f="saved">저장 완료</button><span>이 보라색 띠는 실제 화면에 없습니다</span></div><header class="nav"><img src="../../../../frontend/public/brand-mark.png" alt=""><span class="app">약동</span><nav aria-label="메뉴"><a href="#">처방전</a><a href="#">비교<span class="cnt">1/3</span></a><a href="#" class="on">찾기</a><a href="#">설정</a></nav></header><main class="page"><div class="split">
+<div class="left"><div style="display:flex;align-items:center;gap:16px"><h1>찾기</h1><div style="flex:1"><div class="field"><input id="q" type="search" aria-label="찾기" placeholder="환자 이름·차트번호, 처방명, 약재명" autocomplete="off"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="7" cy="7" r="4.75" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg></div></div></div>
+<section class="panel pts" aria-label="환자"><div class="ph"><h2>환자</h2><span class="n" data-show="empty period reject">9명</span><span class="n" data-show="results zero">0명</span><span class="n" data-show="fail">2명</span><span class="cap" data-show="empty period reject">최근 처방 순</span><span class="sp"></span><button class="btn">새 환자 등록</button></div><ul class="list" data-show="empty period reject"><li class="pt"><span class="mono">0001</span><span class="who"><span class="nm">홍길동</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.11.20</span><span class="acts"><button class="rb" aria-label="0001 홍길동 고치기">고치기</button><button class="rb" aria-label="0001 홍길동 처방 목록">처방 목록</button><button class="rb" aria-label="0001 홍길동 처방 쓰기">처방 쓰기</button></span></li><li class="pt"><span class="mono">0002</span><span class="who"><span class="nm">김철수</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.11.12</span><span class="acts"><button class="rb" aria-label="0002 김철수 고치기">고치기</button><button class="rb" aria-label="0002 김철수 처방 목록">처방 목록</button><button class="rb" aria-label="0002 김철수 처방 쓰기">처방 쓰기</button></span></li><li class="pt"><span class="mono">0003</span><span class="who"><span class="nm">이영희</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.10.30</span><span class="acts"><button class="rb" aria-label="0003 이영희 고치기">고치기</button><button class="rb" aria-label="0003 이영희 처방 목록">처방 목록</button><button class="rb" aria-label="0003 이영희 처방 쓰기">처방 쓰기</button></span></li><li class="pt"><span class="mono">0004</span><span class="who"><span class="nm">박민수</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.10.2</span><span class="acts"><button class="rb" aria-label="0004 박민수 고치기">고치기</button><button class="rb" aria-label="0004 박민수 처방 목록">처방 목록</button><button class="rb" aria-label="0004 박민수 처방 쓰기">처방 쓰기</button></span></li><li class="pt"><span class="mono">0005</span><span class="who"><span class="nm">최지우</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.9.18</span><span class="acts"><button class="rb" aria-label="0005 최지우 고치기">고치기</button><button class="rb" aria-label="0005 최지우 처방 목록">처방 목록</button><button class="rb" aria-label="0005 최지우 처방 쓰기">처방 쓰기</button></span></li><li class="pt"><span class="mono">0006</span><span class="who"><span class="nm">홍길순</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.8.7</span><span class="acts"><button class="rb" aria-label="0006 홍길순 고치기">고치기</button><button class="rb" aria-label="0006 홍길순 처방 목록">처방 목록</button><button class="rb" aria-label="0006 홍길순 처방 쓰기">처방 쓰기</button></span></li><li class="pt"><span class="mono">0007</span><span class="who"><span class="nm">정하늘</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.6.30</span><span class="acts"><button class="rb" aria-label="0007 정하늘 고치기">고치기</button><button class="rb" aria-label="0007 정하늘 처방 목록">처방 목록</button><button class="rb" aria-label="0007 정하늘 처방 쓰기">처방 쓰기</button></span></li><li class="pt"><span class="mono">0008</span><span class="who"><span class="nm">강바다</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.3.14</span><span class="acts"><button class="rb" aria-label="0008 강바다 고치기">고치기</button><button class="rb" aria-label="0008 강바다 처방 목록">처방 목록</button><button class="rb" aria-label="0008 강바다 처방 쓰기">처방 쓰기</button></span></li><li class="pt"><span class="mono">0009</span><span class="who"><span class="nm">윤보람</span></span><span class="mono" style="margin-left:18px">처방 없음</span><span class="acts"><button class="rb" aria-label="0009 윤보람 고치기">고치기</button><button class="rb" aria-label="0009 윤보람 처방 목록">처방 목록</button><button class="rb" aria-label="0009 윤보람 처방 쓰기">처방 쓰기</button></span></li></ul><ul class="list" data-show="fail"><li class="pt"><span class="mono">0001</span><span class="who"><span class="nm">홍길동</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.11.20</span><span class="acts"><button class="rb" aria-label="0001 홍길동 고치기">고치기</button><button class="rb" aria-label="0001 홍길동 처방 목록">처방 목록</button><button class="rb" aria-label="0001 홍길동 처방 쓰기">처방 쓰기</button></span></li><li class="pt"><span class="mono">0006</span><span class="who"><span class="nm">홍길순</span></span><span class="mono" style="margin-left:18px">마지막 처방 2026.8.7</span><span class="acts"><button class="rb" aria-label="0006 홍길순 고치기">고치기</button><button class="rb" aria-label="0006 홍길순 처방 목록">처방 목록</button><button class="rb" aria-label="0006 홍길순 처방 쓰기">처방 쓰기</button></span></li></ul><div class="blank" data-show="results zero"><p>찾는 환자가 없습니다</p><p class="sub">이름이나 차트번호에 이 글자가 든 환자가 없습니다.</p></div></section>
+<section class="panel rxs" aria-label="처방"><div class="ph"><h2>처방</h2><span class="n" data-show="results">7건</span><span class="n" data-show="period">50건 이상</span><span class="n" data-show="zero">0건</span><span class="chip per-read" data-show="period">2026.11.1 ~ 2026.11.28</span><span class="chip per-read" data-show="zero">2026.1.1 ~ 2026.6.30</span><span class="cap" data-show="results period">최근 처방일 순</span><span class="sp"></span><div class="per" role="group" aria-label="처방일 기간"><input id="ps" aria-label="기간 시작일" placeholder="시작일"><span>~</span><input id="pe" aria-label="기간 끝일" placeholder="끝일"><button class="rb txt" data-show="period reject">기간 지우기</button><span class="help">엔터를 누르거나 칸을 벗어나면 찾습니다</span></div></div>
+<ul class="list" data-show="results"><li class="rx"><button class="rx-line pick sel" data-pick aria-pressed="true" aria-label="2026.11.20 쌍화탕 펼쳐 보기" data-d="2026.11.20" data-n="쌍화탕" data-m="동의보감" data-c="20" data-w="0001 홍길동"><span class="mono d">2026.11.20</span><span class="nm">쌍화탕</span><span class="src">동의보감</span><span class="chub">20첩</span><span class="who"><span class="mono">0001</span> 홍길동</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.12 쌍화탕 가미 펼쳐 보기" data-d="2026.11.12" data-n="쌍화탕 가미" data-m="" data-c="20" data-w="0002 김철수"><span class="mono d">2026.11.12</span><span class="nm">쌍화탕 가미</span><span class="src"></span><span class="chub">20첩</span><span class="who"><span class="mono">0002</span> 김철수</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.10.30 쌍화탕 펼쳐 보기" data-d="2026.10.30" data-n="쌍화탕" data-m="동의보감" data-c="10" data-w="0003 이영희"><span class="mono d">2026.10.30</span><span class="nm">쌍화탕</span><span class="chip">가져옴</span><span class="src">동의보감</span><span class="chub">10첩</span><span class="who"><span class="mono">0003</span> 이영희</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.10.2 가미쌍화탕 펼쳐 보기" data-d="2026.10.2" data-n="가미쌍화탕" data-m="" data-c="20" data-w="0004 박민수"><span class="mono d">2026.10.2</span><span class="nm">가미쌍화탕</span><span class="src"></span><span class="chub">20첩</span><span class="who"><span class="mono">0004</span> 박민수</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.8.7 쌍화탕 펼쳐 보기" data-d="2026.8.7" data-n="쌍화탕" data-m="동의보감" data-c="20" data-w="0001 홍길동"><span class="mono d">2026.8.7</span><span class="nm">쌍화탕</span><span class="src">동의보감</span><span class="chub">20첩</span><span class="who"><span class="mono">0001</span> 홍길동</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.3.14 쌍화탕 펼쳐 보기" data-d="2026.3.14" data-n="쌍화탕" data-m="" data-c="15" data-w="0008 강바다"><span class="mono d">2026.3.14</span><span class="nm">쌍화탕</span><span class="src"></span><span class="chub">15첩</span><span class="who"><span class="mono">0008</span> 강바다</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li></ul>
+<ul class="list" data-show="period"><li class="rx"><button class="rx-line pick sel" data-pick aria-pressed="true" aria-label="2026.11.27 십전대보탕 펼쳐 보기" data-d="2026.11.27" data-n="십전대보탕" data-m="동의보감" data-c="20" data-w="0002 김철수"><span class="mono d">2026.11.27</span><span class="nm">십전대보탕</span><span class="src">동의보감</span><span class="chub">20첩</span><span class="who"><span class="mono">0002</span> 김철수</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.25 (처방명 없음) 펼쳐 보기" data-d="2026.11.25" data-n="" data-m="" data-c="15" data-w="0005 최지우"><span class="mono d">2026.11.25</span><span class="nm none">(처방명 없음)</span><span class="src"></span><span class="chub">15첩</span><span class="who"><span class="mono">0005</span> 최지우</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.20 쌍화탕 펼쳐 보기" data-d="2026.11.20" data-n="쌍화탕" data-m="동의보감" data-c="20" data-w="0001 홍길동"><span class="mono d">2026.11.20</span><span class="nm">쌍화탕</span><span class="src">동의보감</span><span class="chub">20첩</span><span class="who"><span class="mono">0001</span> 홍길동</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.18 보중익기탕 펼쳐 보기" data-d="2026.11.18" data-n="보중익기탕" data-m="동의보감" data-c="20" data-w="0003 이영희"><span class="mono d">2026.11.18</span><span class="nm">보중익기탕</span><span class="chip">가져옴</span><span class="src">동의보감</span><span class="chub">20첩</span><span class="who"><span class="mono">0003</span> 이영희</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.12 쌍화탕 가미 펼쳐 보기" data-d="2026.11.12" data-n="쌍화탕 가미" data-m="" data-c="20" data-w="0002 김철수"><span class="mono d">2026.11.12</span><span class="nm">쌍화탕 가미</span><span class="src"></span><span class="chub">20첩</span><span class="who"><span class="mono">0002</span> 김철수</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.11 육미지황탕 펼쳐 보기" data-d="2026.11.11" data-n="육미지황탕" data-m="동의보감" data-c="30" data-w="0007 정하늘"><span class="mono d">2026.11.11</span><span class="nm">육미지황탕</span><span class="src">동의보감</span><span class="chub">30첩</span><span class="who"><span class="mono">0007</span> 정하늘</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.9 소시호탕 펼쳐 보기" data-d="2026.11.9" data-n="소시호탕" data-m="동의보감" data-c="10" data-w="0004 박민수"><span class="mono d">2026.11.9</span><span class="nm">소시호탕</span><span class="src">동의보감</span><span class="chub">10첩</span><span class="who"><span class="mono">0004</span> 박민수</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.5 귀비탕 펼쳐 보기" data-d="2026.11.5" data-n="귀비탕" data-m="동의보감" data-c="20" data-w="0006 홍길순"><span class="mono d">2026.11.5</span><span class="nm">귀비탕</span><span class="src">동의보감</span><span class="chub">20첩</span><span class="who"><span class="mono">0006</span> 홍길순</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.4 태음조위탕 펼쳐 보기" data-d="2026.11.4" data-n="태음조위탕" data-m="동의수세보원" data-c="20" data-w="0008 강바다"><span class="mono d">2026.11.4</span><span class="nm">태음조위탕</span><span class="src">동의수세보원</span><span class="chub">20첩</span><span class="who"><span class="mono">0008</span> 강바다</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><li class="rx"><button class="rx-line pick" data-pick aria-pressed="false" aria-label="2026.11.2 반하사심탕 펼쳐 보기" data-d="2026.11.2" data-n="반하사심탕" data-m="동의보감" data-c="10" data-w="0001 홍길동"><span class="mono d">2026.11.2</span><span class="nm">반하사심탕</span><span class="src">동의보감</span><span class="chub">10첩</span><span class="who"><span class="mono">0001</span> 홍길동</span><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button></li><p class="more">앞의 50건만 보입니다. 검색어를 넣거나 기간을 좁혀 주세요.</p></ul>
+<div class="blank" data-show="empty"><p>처방명이나 약재명을 치면 여기에 처방이 나옵니다</p><p class="sub">낱말을 띄어 쓰면 모두 든 처방만 찾습니다. 기간만 넣으면 그 기간의 처방을 모두 보입니다.</p></div>
+<div class="blank" data-show="zero"><p>찾는 처방이 없습니다</p><p class="sub">처방명·약재명에 이 글자가 든 처방이 2026.1.1 ~ 2026.6.30에 없습니다. 삭제한 처방은 찾지 않습니다.</p><button class="btn">기간 지우고 다시 찾기</button></div>
+<div class="note warn" data-show="reject" role="alert">기간의 시작일을 날짜로 읽지 못했습니다 — 2026.7.24처럼 써 주세요.</div>
+<div class="blank" data-show="reject"><p class="sub">기간을 고치면 다시 찾습니다. 기간을 읽지 못한 동안에는 처방을 보이지 않습니다.</p></div>
+<div class="note bad" data-show="fail" role="alert">처방 목록을 읽지 못했습니다.<button class="btn">다시 시도</button></div></section></div>
+<aside class="panel side" aria-label="고른 처방">
+<div class="side-empty"><p>처방 줄을 누르면 약재 구성이 여기에 보입니다</p><p class="sub">여기서 서식으로 저장하거나 비교에 담거나 그 처방을 엽니다.</p></div>
+<div class="side-full"><div class="sh"><span class="k">고른 처방</span><h2 id="sn">쌍화탕</h2><div class="meta"><span class="mono" id="sd">2026.11.20</span><span id="sw">0001 홍길동</span><span id="sm">동의보감</span><span class="mono" id="sc">20첩</span></div></div>
+<div class="paper-wrap"><div class="paper"><table><tr class="code"><td>Code</td><td colspan="3" id="sn2">쌍화탕</td></tr><tr><th>No.</th><th>약재명</th><th>수치</th><th style="text-align:right">돈</th></tr>
+<tr><td class="no">1</td><td>백작약</td><td class="pr"></td><td class="dn">2.5</td></tr><tr><td class="no">2</td><td>숙지황</td><td class="pr"></td><td class="dn">1</td></tr><tr><td class="no">3</td><td>황기</td><td class="pr">밀구</td><td class="dn">1</td></tr><tr><td class="no">4</td><td>당귀</td><td class="pr">주세</td><td class="dn">1</td></tr><tr><td class="no">5</td><td>천궁</td><td class="pr"></td><td class="dn">1</td></tr><tr><td class="no">6</td><td>계피</td><td class="pr"></td><td class="dn">0.75</td></tr><tr><td class="no">7</td><td>감초</td><td class="pr">구</td><td class="dn">0.75</td></tr><tr><td class="no">8</td><td>생강</td><td class="pr"></td><td class="dn">1</td></tr><tr><td class="no">9</td><td>대추</td><td class="pr"></td><td class="dn">1</td></tr>
+<tr class="blankrow"><td class="no">10</td><td></td><td></td><td></td></tr><tr class="blankrow"><td class="no">11</td><td></td><td></td><td></td></tr><tr class="blankrow"><td class="no">12</td><td></td><td></td><td></td></tr></table><div class="foot"><span>첩수</span><span id="sc2">20첩</span></div></div><p class="ro">읽기 전용입니다. 고치려면 [열기]로 처방전 화면에서 엽니다.</p><div class="side-msg m-gone"><p>그 처방을 찾지 못했습니다</p><p class="sub">그 사이 지워진 처방입니다. 다시 찾으면 목록에서 빠집니다.</p></div><div class="side-msg m-rfail"><p>약재 구성을 읽지 못했습니다</p><button class="btn">다시 시도</button></div></div>
+<div class="save" data-f="none" role="status"><div class="row1"><label>서식 이름</label><input value="쌍화탕" aria-label="서식 이름"><button class="btn pri b-save" data-act="go">저장</button><button class="btn pri b-over" data-act="go">덮어쓰기</button><button class="btn" data-act="cancel">그만두기</button></div>
+<p class="msg m-hint">첩수·용량·포수·환산·복용주의도 함께 저장합니다. 그램은 돈수로 다시 계산합니다.<span class="imp-hint" hidden> 가져온 처방이라 복용주의는 「그대로」로 저장합니다.</span></p>
+<p class="msg m-warn">같은 이름의 서식이 이미 있습니다. 덮어쓸까요? <b>되돌릴 수 없습니다 — 옛 내용이 사라지고 다시 불러올 수 없습니다.</b></p>
+<p class="msg m-bad">저장하지 않았습니다 — 서식 이름이 비어 있습니다.</p>
+<p class="msg m-pend">저장 중…</p>
+<p class="msg m-ok">저장했습니다 — 내 서식 「<span class="sname">쌍화탕</span>」</p></div>
+<div class="acts"><button class="btn" data-act="open-save">서식으로 저장</button><button class="btn cmpb" data-act="cmp2" aria-pressed="false">비교</button><button class="btn open">열기</button></div></div>
+</aside></div></main>
+<script>document.addEventListener('click',e=>{const p=e.target.closest('[data-pick]');if(p){p.closest('.list').querySelectorAll('.sel').forEach(x=>{x.classList.remove('sel');x.setAttribute('aria-pressed',false)});p.classList.add('sel');p.setAttribute('aria-pressed',true);
+ const n=p.dataset.n||'(처방명 없음)';sn.textContent=n;sn2.textContent=p.dataset.n;sd.textContent=p.dataset.d;sw.textContent=p.dataset.w;sm.textContent=p.dataset.m;sc.textContent=sc2.textContent=p.dataset.c+'첩';
+ const sv=document.querySelector('.side .save');sv.dataset.f='none';sv.querySelector('input').value=p.dataset.n}
+ const c=e.target.closest('[data-act=cmp2]');if(c){const on=c.classList.toggle('in');c.textContent=on?'✓ 담김':'비교';c.setAttribute('aria-pressed',on)}});</script><script>
+const V={empty:['','',''],results:['쌍화','',''],period:['','2026.11.1','2026.11.28'],zero:['녹용 쌍화','2026.1.1','2026.6.30'],reject:['','11월','2026.11.28'],fail:['홍','','']};
+function setS(s){if(!V[s])s='results';document.body.dataset.s=s;q.value=V[s][0];ps.value=V[s][1];pe.value=V[s][2];ps.classList.toggle('bad',s==='reject');pe.classList.toggle('bad',s==='reject');
+ document.querySelectorAll('.mock button').forEach(b=>b.classList.toggle('on',b.dataset.state===s));}
+const hp=new URLSearchParams(location.hash.slice(1));setS(hp.get('s')||'results');
+if(hp.get('f'))document.querySelectorAll('.side .save').forEach(e=>e.dataset.f=hp.get('f'));
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.state){setS(b.dataset.state);return}
+ const host=b.closest('.rx')||b.closest('.side');const a=b.dataset.act;if(!a||!host)return;const sv=host.querySelector('.save');
+ if(a==='toggle'){const on=host.classList.toggle('open');host.querySelectorAll('[data-act=toggle]').forEach(t=>{t.setAttribute('aria-expanded',on);if(t.classList.contains('rb'))t.textContent=on?'접기':'펼쳐 보기'})}
+ if(a==='open-save'){sv.dataset.f='name';sv.querySelector('input').focus();sv.querySelector('input').select()}
+ if(a==='cancel')sv.dataset.f='none';
+ if(a==='go'){const v=sv.querySelector('input').value.trim();if(!v)sv.dataset.f='reject';else if(v==='쌍화탕'&&sv.dataset.f!=='confirm')sv.dataset.f='confirm';else{sv.querySelector('.sname').textContent=v;sv.dataset.f='saved'}}
+ if(a==='cmp'){const on=b.classList.toggle('in');b.textContent=on?'✓ 담김':'비교';b.setAttribute('aria-pressed',on)}
+});
+</script><script>function syncSide(){const p=[...document.querySelectorAll('.pick.sel')].find(x=>x.offsetParent);if(!p)return;sn.textContent=p.dataset.n||'(처방명 없음)';sn2.textContent=p.dataset.n;sd.textContent=p.dataset.d;sw.textContent=p.dataset.w;sm.textContent=p.dataset.m;sc.textContent=sc2.textContent=p.dataset.c+'첩';}
+syncSide();document.querySelector('.mock').addEventListener('click',()=>setTimeout(syncSide,0));</script><script>
+document.querySelector('.mock').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.side)document.body.dataset.side=b.dataset.side;
+ if(b.dataset.f){const sv=document.querySelector('.side .save');sv.dataset.f=b.dataset.f;if(b.dataset.f==='reject')sv.querySelector('input').value='';}});
+{const h=new URLSearchParams(location.hash.slice(1));document.body.dataset.side=h.get('side')||'ok';}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-pick]');if(p){document.body.dataset.side='ok';document.querySelector('.imp-hint').hidden=!p.querySelector('.chip');}});
+document.addEventListener('keydown',e=>{const rows=[...document.querySelectorAll('.pick')].filter(x=>x.offsetParent);if(!rows.length)return;
+ const i=rows.indexOf(document.activeElement);
+ if(e.target.id==='q'&&e.key==='ArrowDown'){e.preventDefault();rows[0].focus();rows[0].click();return}
+ if(i<0)return;
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const n=rows[Math.max(0,Math.min(rows.length-1,i+(e.key==='ArrowDown'?1:-1)))];n.focus();n.click()}
+ if(e.key==='Enter'||e.key==='ArrowRight'){e.preventDefault();document.querySelector('.side .acts [data-act=open-save]').focus()}});
+document.querySelector('.side').addEventListener('keydown',e=>{if(e.key==='Escape'){const s=[...document.querySelectorAll('.pick.sel')].find(x=>x.offsetParent);if(s)s.focus()}});
+</script></body></html>
