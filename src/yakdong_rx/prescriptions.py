@@ -959,3 +959,126 @@ def patient_entries(
         ],
         int(total),
     )
+
+
+# --------------------------------------------------------------------------- 처방 찾기 (ADR-009)
+
+#: 처방 찾기 한 번에 돌려주는 최대 줄 수. 넘치면 ``PrescriptionsFound.more``가 참이다(결정 4).
+FIND_LIMIT = 50
+
+# 읽힌 처방일은 ISO로 저장된다. 읽지 못한 원문 행은 기간 판정에서 뺀다(결정 3-2, ``patients.search``와 같은 꼴).
+_ISO_DATE_GLOB = "[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"
+
+
+class PeriodInvalid(Exception):
+    """기간 칸을 읽지 못했거나 시작이 끝보다 늦다 — 고치지 않고 거절한다(결정 3-3).
+
+    메시지에 친 글자를 싣지 않는다(결정 10).
+    """
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
+@dataclass(frozen=True)
+class FoundEntry:
+    """처방 찾기 한 줄. 환자는 마스터의 지금 값이다(결정 1-2)."""
+
+    id: int
+    date: str
+    formula_name: str
+    formula_source: str | None
+    chub_count: str | None
+    patient: patients.Patient
+    #: 엑셀에서 가져온 뒤 한 번도 다시 저장하지 않았다(``Loaded.imported_original``와 같은 뜻).
+    imported_original: bool
+
+
+@dataclass(frozen=True)
+class PrescriptionsFound:
+    rows: list[FoundEntry]
+    more: bool
+    start: date | None
+    end: date | None
+
+
+def _period_bound(raw: str, label: str) -> date | None:
+    if not textnorm.clean(raw):
+        return None
+    parsed = _pres_date_value(raw)
+    if parsed is None:
+        raise PeriodInvalid(f"기간의 {label}을 날짜로 읽지 못했습니다 — 2026.7.24처럼 써 주세요.")
+    return parsed
+
+
+def find_words(query: str) -> list[str]:
+    """검색칸 글자 → 찾을 낱말(정규화·중복 제거, 처음 나온 순서). 처방명 상한은 낱말 하나에 건다(결정 2)."""
+    words: list[str] = []
+    for raw in textnorm.clean(query).split():
+        word = formulary.normalize_query(raw)
+        if word and word not in words:
+            words.append(word)
+    return words
+
+
+def find(
+    conn: sqlite3.Connection, query: str, start: str, end: str, limit: int = FIND_LIMIT
+) -> PrescriptionsFound:
+    """처방명·약재명 부분 일치와 기간으로 지우지 않은 처방을 찾는다. 아무것도 쓰지 않는다.
+
+    낱말마다 처방명이나 약재 줄 하나에 들어야 한다(그리고 조건). 기간은 처방일 입력과 같은 해석 함수를
+    지나고 시작일·끝일 당일을 포함한다. 검색칸·기간이 모두 비면 SQL을 돌리지 않는다(결정 3-4).
+    질의어는 언제나 바인드 인자로 넘긴다(결정 10).
+    """
+    start_date = _period_bound(start, "시작일")
+    end_date = _period_bound(end, "끝일")
+    if start_date and end_date and start_date > end_date:
+        raise PeriodInvalid("기간의 시작일이 끝일보다 늦습니다.")
+    words = find_words(query)
+    if not words and start_date is None and end_date is None:
+        return PrescriptionsFound(rows=[], more=False, start=None, end=None)
+
+    where = ["p.deleted_at IS NULL"]
+    params: list[object] = []
+    for word in words:
+        pattern = f"%{formulary.escape_like(word)}%"
+        where.append(
+            # 상관 부분 질의 — 낱말이 늘어도 처방 한 행에서 맞는 약재 줄을 찾으면 멈춘다(010-N3 실측).
+            "(p.formula_name LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM prescription_item i "
+            "WHERE i.prescription_id = p.id AND i.herb_name LIKE ? ESCAPE '\\'))"
+        )
+        params += [pattern, pattern]
+    if start_date is not None or end_date is not None:
+        where.append(f"p.date GLOB '{_ISO_DATE_GLOB}'")
+    if start_date is not None:
+        where.append("p.date >= ?")
+        params.append(start_date.isoformat())
+    if end_date is not None:
+        where.append("p.date <= ?")
+        params.append(end_date.isoformat())
+    params.append(limit + 1)
+    rows = conn.execute(
+        "SELECT p.id, p.date, p.formula_name, p.formula_source, p.chub_count, p.import_batch, p.revision, "
+        "pt.id AS pid, pt.chart_no, pt.name FROM prescription p JOIN patient pt ON pt.id = p.patient_id "
+        f"WHERE {' AND '.join(where)} "
+        f"ORDER BY (p.date GLOB '{_ISO_DATE_GLOB}') DESC, p.date DESC, p.id DESC LIMIT ?",
+        params,
+    ).fetchall()
+    return PrescriptionsFound(
+        rows=[
+            FoundEntry(
+                id=row["id"],
+                date=rules.format_pres_date(row["date"]),
+                formula_name=row["formula_name"] or "",
+                formula_source=row["formula_source"] or None,
+                chub_count=_exact(row["chub_count"]) or None,
+                patient=patients.Patient(id=row["pid"], chart_no=row["chart_no"], name=row["name"]),
+                imported_original=row["import_batch"] is not None and row["revision"] == 1,
+            )
+            for row in rows[:limit]
+        ],
+        more=len(rows) > limit,
+        start=start_date,
+        end=end_date,
+    )

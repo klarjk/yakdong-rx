@@ -18,12 +18,23 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from yakdong_rx import db, exthost, formulary, routes_common, settings, sheetmap, textnorm, userformula
+from yakdong_rx import (
+    db,
+    exthost,
+    formulary,
+    prescriptions,
+    routes_common,
+    rules,
+    settings,
+    sheetmap,
+    textnorm,
+    userformula,
+)
 from yakdong_rx import extension as ext
 from yakdong_rx.prescriptions import DraftItem as ItemDraft
 # 얹기 모양은 처방전 라우터가 갖는다 — 과거 처방의 약재만 얹기(ADR-005 결정 4-4)가 같은 모양을 쓰고,
 # 이 모듈이 처방전 라우터를 읽으므로 거꾸로 읽으면 순환한다.
-from yakdong_rx.routes_rx import AppliedFormulaOut, AppliedItemOut, DraftItem, MessageOut, RowIdPath, Text
+from yakdong_rx.routes_rx import AppliedFormulaOut, AppliedItemOut, DraftItem, MessageOut, RowId, RowIdPath, Text
 from yakdong_rx.routes_rx import applied_out as _applied_out
 
 logger = logging.getLogger(__name__)
@@ -95,6 +106,21 @@ class SaveUserIn(BaseModel):
     formula: FormulaDraftIn
     #: 같은 이름이 있을 때 덮어쓸지. 거짓이면 409로 먼저 묻는다.
     overwrite: bool = False
+
+
+class SaveFromPrescriptionIn(BaseModel):
+    """찾기 결과 줄 서식 저장(ADR-009 8-1) — 처방 번호·이름 칸 글자·덮어쓰기 여부뿐이다. 숫자·그램을 받지 않는다."""
+
+    prescription_id: RowId
+    formula_name: Text = ""
+    overwrite: bool = False
+
+
+# 찾기 결과 줄의 이름 칸 거절 문장(DECISIONS-010 7·10). 화면이 머리말을 붙인다.
+_FROM_PRESCRIPTION_REASONS = {
+    userformula.NO_NAME_MESSAGE: "서식 이름이 비어 있습니다.",
+    userformula.NAME_TOO_LONG_MESSAGE: f"서식 이름이 너무 깁니다 — {rules.MAX_SHORT_TEXT}자 이내로 줄여 주세요.",
+}
 
 
 class SavedUserOut(BaseModel):
@@ -264,6 +290,31 @@ def save_user(body: SaveUserIn, snapshot: SettingsSnapshot) -> SavedUserOut:
             saved = userformula.save(conn, draft, settings=snapshot, overwrite=body.overwrite)
         except userformula.Blocked as exc:
             return JSONResponse(status_code=422, content={"blocking": exc.reasons})  # type: ignore[return-value]
+        except userformula.NameTaken:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=409, content={"message": "같은 이름의 서식이 이미 있습니다."}
+            )
+    return SavedUserOut(id=saved.id, formula_name=saved.formula_name, replaced=saved.replaced)
+
+
+@router.post(
+    "/user/from-prescription",
+    responses={422: {"model": SaveUserBlockedOut}, 409: {"model": MessageOut}, 404: {"model": MessageOut}},
+)
+def save_user_from_prescription(body: SaveFromPrescriptionIn, snapshot: SettingsSnapshot) -> SavedUserOut:
+    """찾기 결과 줄의 처방을 내 서식으로 저장(ADR-009 8-2). 장부를 읽기만 하고 쓰기는 ``userformula.save`` 하나다."""
+    with db.connect() as conn:
+        loaded = prescriptions.load(conn, body.prescription_id)
+        if loaded is None or loaded.deleted:
+            return JSONResponse(  # type: ignore[return-value]
+                status_code=404, content={"message": "그 처방을 찾지 못했습니다."}
+            )
+        draft = userformula.from_prescription(loaded, body.formula_name)
+        try:
+            saved = userformula.save(conn, draft, settings=snapshot, overwrite=body.overwrite)
+        except userformula.Blocked as exc:
+            reasons = [_FROM_PRESCRIPTION_REASONS.get(reason, reason) for reason in exc.reasons]
+            return JSONResponse(status_code=422, content={"blocking": reasons})  # type: ignore[return-value]
         except userformula.NameTaken:
             return JSONResponse(  # type: ignore[return-value]
                 status_code=409, content={"message": "같은 이름의 서식이 이미 있습니다."}

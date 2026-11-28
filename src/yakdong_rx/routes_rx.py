@@ -38,6 +38,7 @@ from yakdong_rx import (
     prescriptions,
     publish,
     routes_common,
+    rules,
     settings,
     sheetmap,
     textnorm,
@@ -53,6 +54,8 @@ router = APIRouter(prefix="/api/prescription", tags=["prescription"])
 # 알릴 수 있게 넉넉히 둔다.
 _MAX_TEXT = 1000
 _MAX_ITEMS = 100
+#: 처방 찾기 입력 칸 하나의 상한(ADR-009 1-1). 환자 찾기와 같은 값을 따로 둔다.
+_FIND_MAX_FIELD = 200
 
 #: 발행 위치 확장 호출 상한(초, ADR-004 12-6). 망 드라이브의 큰 보관 폴더 나열을 자르지 않는다.
 PLACE_TIMEOUT = 10.0
@@ -288,6 +291,33 @@ class PatientListOut(BaseModel):
 
 class HerbSuggestions(BaseModel):
     names: list[str]
+
+
+class FoundRowOut(BaseModel):
+    """처방 찾기 한 줄(ADR-009 1-2). 네 동작이 모두 ``id``만 쓴다."""
+
+    id: int
+    date: str
+    formula_name: str
+    formula_source: str | None
+    chub_count: str | None
+    patient: PatientRef
+    #: 가져온 뒤 한 번도 다시 저장하지 않은 처방 — 처방 읽기 응답의 같은 이름 칸과 같은 뜻.
+    imported_original: bool
+
+
+class FoundPeriodOut(BaseModel):
+    """서버가 읽은 기간의 화면 표기 — 표시 전용. 화면은 기간 칸에 되써 넣지 않는다."""
+
+    start: str | None
+    end: str | None
+
+
+class PrescriptionFoundOut(BaseModel):
+    rows: list[FoundRowOut]
+    #: 상한 밖에 더 있다 — 질의·기간을 좁혀야 한다.
+    more: bool
+    period: FoundPeriodOut
 
 
 class ExportOut(BaseModel):
@@ -681,7 +711,7 @@ def _column_out(
 
 
 # --------------------------------------------------------------------------- 라우트
-# 고정 경로(`/options`·`/preview`·`/deleted`·`/herbs`·`/info-board`)를 번호 경로(`/{prescription_id}`)보다 먼저 둔다.
+# 고정 경로(`/options`·`/preview`·`/deleted`·`/find`·`/herbs`·`/info-board`)를 번호 경로(`/{prescription_id}`)보다 먼저 둔다.
 
 
 @router.get("/options")
@@ -748,6 +778,40 @@ def patient_list(patient_id: RowIdPath) -> PatientListOut:
         total=total,
         # 목록이 처방일 늦은 순이라 첫 줄이 가장 늦은 날이다.
         latest_date=entries[0].date if entries else None,
+    )
+
+
+@router.get("/find", responses={422: {"model": MessageOut}})
+def find(q: str = "", start: str = "", end: str = "") -> PrescriptionFoundOut:
+    """처방명·약재명·기간으로 지우지 않은 처방을 찾는다(ADR-009). 정규화·낱말 나누기·날짜 해석은 서버가 한다.
+
+    로그를 남기지 않는다 — 질의어·처방명·환자가 모두 남기면 안 되는 값이다(결정 10).
+    """
+    with db.connect() as conn:
+        try:
+            found = prescriptions.find(
+                conn, q[:_FIND_MAX_FIELD], start[:_FIND_MAX_FIELD], end[:_FIND_MAX_FIELD]
+            )
+        except prescriptions.PeriodInvalid as exc:
+            return _message(422, exc.message)  # type: ignore[return-value]
+    return PrescriptionFoundOut(
+        rows=[
+            FoundRowOut(
+                id=row.id,
+                date=row.date,
+                formula_name=row.formula_name,
+                formula_source=row.formula_source,
+                chub_count=row.chub_count,
+                patient=to_ref(row.patient),
+                imported_original=row.imported_original,
+            )
+            for row in found.rows
+        ],
+        more=found.more,
+        period=FoundPeriodOut(
+            start=rules.format_pres_date(found.start) if found.start else None,
+            end=rules.format_pres_date(found.end) if found.end else None,
+        ),
     )
 
 

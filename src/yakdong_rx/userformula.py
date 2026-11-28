@@ -17,6 +17,7 @@
 5. 복용주의 ``''``은 "전부 해제"라는 값이다(컬럼이 ``NOT NULL``) — 얹을 때 목록(빈 목록 포함)이다.
    단 ``caution_kept``가 참인 서식(가져올 때 복용주의를 못 읽음, ADR-007 6-5)은 얹을 때 ``None``
    — 복용주의를 건드리지 않는다. 그때 ``caution_tags``는 언제나 ``''``이다.
+   찾기 결과 줄에서 가져온 원본 처방을 서식으로 옮길 때도 참이다(:func:`from_prescription`, ADR-009 8-3).
 """
 from __future__ import annotations
 
@@ -26,11 +27,15 @@ import sqlite3
 from dataclasses import dataclass
 
 from yakdong_rx import formulary, rules, sheetmap, textnorm
-from yakdong_rx.prescriptions import DraftItem
+from yakdong_rx.prescriptions import DraftItem, Loaded
 from yakdong_rx.settings import Settings
 
 # 찾기 한 번에 내 서식이 차지하는 최대 자리. 남는 자리는 기본 서식이 채운다.
 USER_LIMIT = 10
+
+#: 이름 칸을 막는 두 문장. 찾기 결과 줄 창구가 이 문장을 알아보고 찾기 전용 문장으로 바꾼다(ADR-009, DECISIONS-010 7·10).
+NO_NAME_MESSAGE = "처방명 칸이 비어 있습니다 — 서식 이름이 됩니다."
+NAME_TOO_LONG_MESSAGE = f"처방명 칸이 너무 깁니다 — {rules.MAX_SHORT_TEXT}자 이내로 줄여 주세요."
 
 
 @dataclass(frozen=True)
@@ -84,7 +89,7 @@ def _validate(draft: Draft, computed: rules.Computed) -> list[Problem]:
     reasons: list[Problem] = []
     name = textnorm.clean(draft.formula_name)
     if not name:
-        reasons.append(Problem("no_formula_name", "처방명 칸이 비어 있습니다 — 서식 이름이 됩니다."))
+        reasons.append(Problem("no_formula_name", NO_NAME_MESSAGE))
     if not any(textnorm.clean(item.herb_name) for item in draft.items):
         reasons.append(Problem("no_herbs", "약재가 한 줄도 없습니다."))
     if len(draft.items) > sheetmap.ITEM_ROW_COUNT:
@@ -100,7 +105,7 @@ def _validate(draft: Draft, computed: rules.Computed) -> list[Problem]:
 
     limit = f"{rules.MAX_SHORT_TEXT}자 이내로 줄여 주세요."
     if too_long(draft.formula_name):
-        reasons.append(Problem("too_long", f"처방명 칸이 너무 깁니다 — {limit}"))
+        reasons.append(Problem("too_long", NAME_TOO_LONG_MESSAGE))
     if too_long(draft.formula_source):
         reasons.append(Problem("too_long", f"출전 칸이 너무 깁니다 — {limit}"))
     for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
@@ -123,6 +128,26 @@ def _compute(draft: Draft, settings: Settings) -> rules.Computed:
     for row_no, item in enumerate(draft.items[: sheetmap.ITEM_ROW_COUNT], start=1):
         form[f"don_{row_no}"] = item.don
     return rules.compute(form, settings)
+
+
+def from_prescription(loaded: Loaded, formula_name: str) -> Draft:
+    """저장된 처방 1건 → 서식으로 저장할 칸(ADR-009 8-3). 이름은 이름 칸 글자이고 장부 처방명이 아니다.
+
+    그램·총량은 넘기지 않는다 — :func:`save`가 돈수 × 환산으로 다시 계산한다. 가져온 뒤 다시 저장하지 않은
+    처방은 복용주의를 읽지 않고 들어왔으므로 ``caution_kept``로 둔다 — 빈 값을 「전부 해제」로 옮기지 않는다.
+    """
+    draft = loaded.draft
+    return Draft(
+        formula_name=formula_name,
+        formula_source=draft.formula_source,
+        chub_count=draft.chub_count,
+        dose_cc=draft.dose_cc,
+        po_count=draft.po_count,
+        don_to_gram=draft.don_to_gram,
+        items=draft.items,
+        caution_tags=draft.caution_tags,
+        caution_kept=loaded.imported_original,
+    )
 
 
 def check(draft: Draft, *, settings: Settings) -> list[Problem]:

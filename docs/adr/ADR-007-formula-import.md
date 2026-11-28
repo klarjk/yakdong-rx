@@ -361,6 +361,8 @@ def in_formula_folder(display: str) -> bool:
   참이면 `caution_tags` 입력을 버린다). `caution_tags`의 기존 뜻(`''` = 전부 해제)은 바꾸지 않는다.
 - **저장.** `userformula.Draft`에 `caution_kept: bool = False`. HTTP `FormulaDraftIn`·확장 `_draft`는 이 칸을 받지 않으므로 언제나 `False`다 —
   화면·확장으로 덮어쓰면 사람이 정한 복용주의 값으로 바뀐다(의도된 동작).
+  - *개정(ADR-009 결정 8-3, 2026-11-28)*: 「언제나 `False`」는 **요청 입력**에 대한 문장이다. 찾기 결과 줄 창구(`POST /api/formula/user/from-prescription`)는
+    이 칸을 입력으로 받지 않지만, 가져온 뒤 다시 저장하지 않은 처방을 옮길 때 서버가 장부 사실로 참을 넣는다 — HTTP 창구에서 참인 서식이 생기는 길은 그 하나다.
 - **지문.** `userformula.fingerprint`는 `SELECT *`라 새 칸이 저절로 든다. `caution_kept`가 바뀌면 지문이 바뀐다. 판 4로 올라갈 때 모든 기존
   지문이 한 번 바뀐다 — 옛 지문으로 덮으려는 확장은 `NameTaken`으로 새 지문을 받는다(ADR-004의 기존 동작).
 - **얹기.** `userformula.applied`: `caution_tags = None if row["caution_kept"] else caution_keys(row["caution_tags"] or "")`. 화면 얹기 계약
