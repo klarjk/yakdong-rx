@@ -17,7 +17,7 @@
 [Setup]
 ; ⚠ AppId는 절대 바꾸지 않는다. 바꾸면 새 판이 옛 판을 덮어 깔지 못하고 둘이 나란히 설치된다.
 AppId={{978E2E98-F4C4-4ADE-9529-726EE0AB9534}
-AppName=약동 처방전
+AppName=약동
 AppVersion={#AppVersion}
 AppPublisher=yakdong-rx
 DefaultDirName={autopf}\yakdong-rx
@@ -52,12 +52,12 @@ Source: "dist\yakdong-rx\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdi
 Source: "MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 
 [Icons]
-Name: "{userprograms}\약동 처방전"; Filename: "{app}\yakdong-rx.exe"
-Name: "{userdesktop}\약동 처방전"; Filename: "{app}\yakdong-rx.exe"; Tasks: desktopicon
+Name: "{userprograms}\약동"; Filename: "{app}\yakdong-rx.exe"
+Name: "{userdesktop}\약동"; Filename: "{app}\yakdong-rx.exe"; Tasks: desktopicon
 
 [Run]
 ; --from-setup: 설치기가 끝에 띄운 실행의 표지(ADR-006 3-6·12-3). 설치기 뮤텍스가 남은 채 떠도 앱이 끝나지 않는다. 바꾸지 않는다.
-Filename: "{app}\yakdong-rx.exe"; Parameters: "--from-setup"; Description: "{cm:LaunchProgram,약동 처방전}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\yakdong-rx.exe"; Parameters: "--from-setup"; Description: "{cm:LaunchProgram,약동}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 const
@@ -150,11 +150,22 @@ begin
     or HasVersion(HKCU, 'Software\' + WebView2Client);
 end;
 
+{ 0.24.x까지의 앱 이름 「약동 처방전」으로 만든 바로가기. 이름을 바꾼 판으로 덮어 깔 때 옛 바로가기가 남지 않게 지운다.
+  없으면 조용히 넘어간다. 지우는 절([InstallDelete])은 이 파일에 두지 않으므로 여기서 지운다. }
+procedure RemoveOldShortcuts();
+begin
+  DeleteFile(ExpandConstant('{userprograms}\약동 처방전.lnk'));
+  DeleteFile(ExpandConstant('{userdesktop}\약동 처방전.lnk'));
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   ResultCode: Integer;
 begin
-  if (CurStep <> ssPostInstall) or WebView2Installed() then
+  if CurStep <> ssPostInstall then
+    exit;
+  RemoveOldShortcuts();
+  if WebView2Installed() then
     exit;
   { 동봉 부트스트래퍼(인터넷 필요). 관리자 아닌 프로세스라 사용자 단위로 깔린다. 실패해도 설치는 마친다. }
   ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');

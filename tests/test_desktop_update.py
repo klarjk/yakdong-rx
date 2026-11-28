@@ -398,3 +398,15 @@ def test_installer_script_uses_same_unchanging_names_as_app():
     assert f'Parameters: "{desktop.FROM_SETUP_ARG}"' in iss
     assert "Exec(Exe, FromSetupArg," in iss
     assert f"AppName={desktop.INSTALLER_WINDOW_TITLE_PART}" in iss  # 설치기 창 찾기의 제목 조건
+
+
+def test_installer_names_shortcuts_yakdong_and_removes_old_name_shortcuts():
+    # 앱 이름을 「약동」으로 바꾼 뒤에도 덮어 깔면 옛 이름 바로가기가 남지 않아야 한다
+    iss = (Path(__file__).resolve().parents[1] / "packaging" / "yakdong-rx.iss").read_text(encoding="utf-8-sig")
+    assert "\nAppName=약동\n" in iss.replace("\r\n", "\n")
+    assert 'Name: "{userprograms}\\약동"; Filename' in iss
+    assert 'Name: "{userdesktop}\\약동"; Filename' in iss
+    assert "DeleteFile(ExpandConstant('{userprograms}\\약동 처방전.lnk'));" in iss
+    assert "DeleteFile(ExpandConstant('{userdesktop}\\약동 처방전.lnk'));" in iss
+    post = iss.index("if CurStep <> ssPostInstall then")
+    assert post < iss.index("RemoveOldShortcuts();", post) < iss.index("if WebView2Installed() then", post)

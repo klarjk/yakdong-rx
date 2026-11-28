@@ -244,8 +244,9 @@ class _UpdateBusy(Exception):
 
 
 #: 설치기 창을 찾는 조건(ADR-006 3-6 넷째 항). 제목 조건은 ``.iss``의 ``AppName``이다 — 다른 판매자의 Inno 설치기를 거른다.
+#: 「약동」이 든 남의 Inno 창도 잡힐 수 있으나 하는 일이 앞으로 올리기뿐이라 둔다. 옛 판 이름 「약동 처방전」 창도 잡힌다.
 INSTALLER_WINDOW_CLASS = "TWizardForm"
-INSTALLER_WINDOW_TITLE_PART = "약동 처방전"
+INSTALLER_WINDOW_TITLE_PART = "약동"
 
 
 def _win_find_installer_window() -> int | None:
