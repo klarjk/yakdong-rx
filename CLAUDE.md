@@ -133,6 +133,7 @@ main에 푸시하면 그 커밋의 윈도우 빌드(`gh run list --commit <sha>`
 - [008 업데이트 받기 알림과 끊긴 받기 재시작](docs/dev/plan/DEV_PLAN-008-update-notice-and-retry.md) — 받는 중·받기 완료 알림, 끊긴 받기를 다음 실행에서 바로 다시, 건너뜀 로그 · 진행 · ADR-006(개정 회차 2)
 - [009 기본 서식 탑재](docs/dev/plan/DEV_PLAN-009-builtin-formulas.md) — 동의보감 탕약·동의수세보원 신정방을 처방명·구성·출전만 기본 서식으로 · 완료 · ADR-008
 - [010 찾기 탭](docs/dev/plan/DEV_PLAN-010-find-tab.md) — 불러오기 탭을 찾기 탭으로, 환자와 처방(처방명·약재명·기간)을 한 칸에서 찾고 결과 줄에서 서식 저장·비교 담기 · 진행 · ADR-009(예정)
+- [011 공개 전환과 오픈 베타](docs/dev/plan/DEV_PLAN-011-open-beta-release.md) — 이력 점검·공개 문서·소개 웹페이지·신고 창구, 조용한 공개 → 지인 클로즈 베타 → 커뮤니티 홍보 · 진행(010 완료 뒤 착수) · ADR 없음
 
 ## 윈도우·맥 분기
 
