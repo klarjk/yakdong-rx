@@ -124,7 +124,7 @@ uv run python -m yakdong_rx.desktop    # 창 실행(맥 개발) — 자료 폴�
 - [006 처방 비교 탭·빈 자리 정보판·자동 업데이트](docs/dev/plan/DEV_PLAN-006-compare-tab-info-slot-auto-update.md) — 처방 후보를 담아 나란히 견주는 비교 탭·목록 자리의 정보판과 전환·윈도우 설치본 자동 업데이트 · 진행 · ADR-005·ADR-006
 - [007 서식 가져오기](docs/dev/plan/DEV_PLAN-007-formula-import.md) — 엑셀 가져오기에서 `서식` 폴더·따로 고른 파일을 내 서식으로 넣기 · 완료 · ADR-007
 - [008 업데이트 받기 알림과 끊긴 받기 재시작](docs/dev/plan/DEV_PLAN-008-update-notice-and-retry.md) — 받는 중·받기 완료 알림, 끊긴 받기를 다음 실행에서 바로 다시, 건너뜀 로그 · 진행 · ADR-006(개정 회차 2)
-- [009 기본 서식 탑재](docs/dev/plan/DEV_PLAN-009-builtin-formulas.md) — 동의보감 탕약·동의수세보원 신정방을 처방명·구성·출전만 기본 서식으로 · 진행 · ADR-008(예정)
+- [009 기본 서식 탑재](docs/dev/plan/DEV_PLAN-009-builtin-formulas.md) — 동의보감 탕약·동의수세보원 신정방을 처방명·구성·출전만 기본 서식으로 · 완료 · ADR-008
 
 ## 윈도우·맥 분기
 
