@@ -7,7 +7,7 @@ import { installLateBridge } from "./support/bridge";
 test("환자를 등록·찾기·고치고 그 환자의 새 처방을 연다", async ({ page }) => {
   await installLateBridge(page);
   await page.goto("/#/patients");
-  await expect(page.getByRole("heading", { name: "환자" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "찾기" })).toBeVisible();
 
   // 등록 — 숫자로만 된 차트번호는 앞의 0을 뺀 값이 정본이다(ADR-003 §1)
   await page.getByRole("button", { name: "새 환자 등록" }).click();
@@ -33,7 +33,7 @@ test("환자를 등록·찾기·고치고 그 환자의 새 처방을 연다", a
   await dialog.getByRole("button", { name: "등록" }).click();
   await expect(page.getByText("등록했습니다 — 456 홍길동")).toBeVisible();
 
-  const search = page.getByRole("searchbox", { name: "환자 찾기" });
+  const search = page.getByRole("searchbox", { name: "찾기" });
   await search.fill("홍길동");
   const rows = page.getByRole("row").filter({ hasText: "홍길동" });
   await expect(rows).toHaveCount(2);

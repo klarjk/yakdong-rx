@@ -62,11 +62,13 @@ beforeEach(() => {
     return json({ message: "없음" }, 404);
   });
   // 차트번호 충돌 띠의 조회는 따로 답한다 — 개별 시험의 흉내·호출 횟수 단언에 섞이지 않게.
-  vi.stubGlobal("fetch", (request: Request) =>
-    new URL(request.url).pathname === "/api/patients/chart-no-conflicts"
-      ? Promise.resolve(conflicts())
-      : fetchMock(request),
-  );
+  vi.stubGlobal("fetch", (request: Request) => {
+    const path = new URL(request.url).pathname;
+    if (path === "/api/patients/chart-no-conflicts") return Promise.resolve(conflicts());
+    // 처방 묶음의 찾기는 따로 답한다 — 환자 묶음 시험의 흉내·호출 횟수 단언에 섞이지 않게.
+    if (path === "/api/prescription/find") return Promise.resolve(json({ rows: [], more: false, period: { start: null, end: null } }));
+    return fetchMock(request);
+  });
 });
 
 /** 충돌 띠 조회의 응답. 기본은 묶음 없음. */
@@ -105,13 +107,13 @@ async function renderPage() {
 }
 
 describe("환자 목록", () => {
-  it("첫 화면은 빈 질의로 목록을 불러 차트번호·이름·마지막 처방일을 보이고 없으면 —를 보인다", async () => {
+  it("첫 화면은 빈 질의로 목록을 불러 차트번호·이름·마지막 처방일을 보이고 없으면 처방 없음을 보인다", async () => {
     await renderPage();
 
     expect(await screen.findByText("0001")).toBeInTheDocument();
     expect(screen.getByText("2026.9.30")).toBeInTheDocument();
     expect(screen.getByText("0002")).toBeInTheDocument();
-    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("처방 없음")).toBeInTheDocument();
     expect(queries()[0]).toBe("");
   });
 
@@ -128,7 +130,7 @@ describe("환자 목록", () => {
     await renderPage();
     await screen.findByText("0001");
 
-    await user.type(screen.getByLabelText("환자 찾기"), " 0012");
+    await user.type(screen.getByRole("searchbox", { name: "찾기" }), " 0012");
 
     await waitFor(() => expect(queries()).toContain(" 0012"));
     // 치는 도중의 글자마다 요청을 보내지 않는다.
@@ -144,9 +146,9 @@ describe("환자 목록", () => {
     await renderPage();
     await screen.findByText("0001");
 
-    await user.type(screen.getByLabelText("환자 찾기"), "없는사람");
+    await user.type(screen.getByRole("searchbox", { name: "찾기" }), "없는사람");
 
-    expect(await screen.findByText("찾는 환자가 없습니다.")).toBeInTheDocument();
+    expect(await screen.findByText("찾는 환자가 없습니다")).toBeInTheDocument();
   });
 
   it("빈 질의에 결과가 없으면 등록된 환자가 없다고 알린다", async () => {

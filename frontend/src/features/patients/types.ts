@@ -3,3 +3,5 @@ import type { components } from "@/api/schema";
 
 export type PatientRef = components["schemas"]["PatientRef"];
 export type PatientListItem = components["schemas"]["PatientListItem"];
+export type FoundRow = components["schemas"]["FoundRowOut"];
+export type PrescriptionFound = components["schemas"]["PrescriptionFoundOut"];

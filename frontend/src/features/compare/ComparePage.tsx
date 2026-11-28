@@ -213,7 +213,7 @@ export default function ComparePage() {
         {shownPicks.length === 0 ? (
           <div className="flex flex-[3_1_0] flex-col items-center justify-center gap-2 rounded-field border border-dashed border-line-strong p-4 text-center text-small text-muted">
             <strong className="text-body font-semibold text-ink">담은 처방이 없습니다</strong>
-            처방전·불러오기 화면의 목록 줄에서 [비교]를 누르면 여기에 나란히 놓입니다. 세 개까지 담을 수 있습니다.
+            처방전·찾기 화면의 목록 줄에서 [비교]를 누르면 여기에 나란히 놓입니다. 세 개까지 담을 수 있습니다.
           </div>
         ) : (
           Array.from({ length: Math.max(0, MAX_PICKS - shownPicks.length) }, (_, i) => (
@@ -222,7 +222,7 @@ export default function ComparePage() {
               className="flex min-w-0 flex-[1_1_0] flex-col items-center justify-center gap-2 self-stretch rounded-field border border-dashed border-line-strong p-4 text-center text-small text-muted"
             >
               <strong className="text-body font-semibold text-ink">빈 칸</strong>
-              처방전·불러오기 화면의 목록 줄에서 [비교]를 누르면 여기에 담깁니다.
+              처방전·찾기 화면의 목록 줄에서 [비교]를 누르면 여기에 담깁니다.
             </div>
           ))
         )}

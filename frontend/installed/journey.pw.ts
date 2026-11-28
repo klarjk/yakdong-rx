@@ -166,8 +166,8 @@ test("설치본에서 처방을 쓰고 저장·발행한 뒤 엑셀 처방전을
 
       // 가져온 가짜 환자가 환자 화면에 보인다
       await app.getByRole("button", { name: "설정으로" }).click();
-      await app.getByRole("navigation", { name: "메뉴" }).getByRole("link", { name: "불러오기" }).click();
-      await app.getByRole("searchbox", { name: "환자 찾기" }).fill("김가짜");
+      await app.getByRole("navigation", { name: "메뉴" }).getByRole("link", { name: "찾기" }).click();
+      await app.getByRole("searchbox", { name: "찾기" }).fill("김가짜");
       await expect(app.getByRole("row").filter({ hasText: "김가짜" })).toHaveCount(1);
       await shots.page(app, "imported-patient");
     });

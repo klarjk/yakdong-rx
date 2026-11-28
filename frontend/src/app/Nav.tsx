@@ -15,7 +15,7 @@ import { DOWNLOADING_TEXT, READY_TEXT, useUpdateNotice } from "./updateNotice";
 export const NAV_ITEMS = [
   { to: "/prescription", label: "처방전", end: true },
   { to: "/compare", label: "비교", end: true },
-  { to: "/patients", label: "불러오기", end: true },
+  { to: "/patients", label: "찾기", end: true },
   { to: "/settings", label: "설정", end: true },
 ] as const;
 

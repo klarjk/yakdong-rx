@@ -100,7 +100,7 @@ test("샘플로 칸을 맞추고 템플릿을 저장한 뒤 파일을 미리보�
   // 가져온 가짜 환자가 환자 화면에 보이고, 그 처방을 열면 가져온 처방 경고 띠가 뜬다
   await page.getByRole("button", { name: "설정으로" }).click();
   await page.goto("/#/patients");
-  await page.getByRole("searchbox", { name: "환자 찾기" }).fill("김가짜");
+  await page.getByRole("searchbox", { name: "찾기" }).fill("김가짜");
   await expect(page.getByRole("row").filter({ hasText: "김가짜" })).toHaveCount(1);
   await page.getByRole("button", { name: "2 김가짜 처방 목록" }).click();
   await page.getByRole("dialog").getByRole("button", { name: /처방 열기$/ }).click();

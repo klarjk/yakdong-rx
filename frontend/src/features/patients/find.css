@@ -1,0 +1,54 @@
+/*
+ * 찾기 화면 옆판의 지면 — docs/dev/design/find-tab/mockup.html 「.paper」를 옮긴 것이다(치수·선의 정본은 시안).
+ * 지면 안은 흰 바탕·검은 글씨·검은 선이고 화면 색(tokens.css)을 끌어오지 않는다. 비교 칸 지면(compare.css)과 같은 글꼴이다.
+ */
+.find-paper {
+  background: #fff;
+  color: #000;
+  font-family: "Dotum", "돋움", "Apple SD Gothic Neo", "AppleGothic", sans-serif;
+  border: 1.5px solid #000;
+}
+.find-paper table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+}
+.find-paper .code td {
+  height: 34px;
+  border-bottom: 1.5px solid #000;
+  font-weight: 700;
+}
+.find-paper .code td:first-child {
+  width: 64px;
+  text-align: center;
+  border-right: 1px solid #000;
+  font-weight: 400;
+}
+.find-paper th {
+  height: 26px;
+  font-size: 12px;
+  font-weight: 400;
+  border-bottom: 1px solid #000;
+  text-align: left;
+  padding: 0 8px;
+}
+.find-paper td {
+  height: 30px;
+  padding: 0 8px;
+  border-bottom: 1px dotted #777;
+  white-space: nowrap;
+}
+.find-paper .no { width: 34px; text-align: center; color: #444; padding: 0; }
+.find-paper .pr { width: 70px; font-size: 13px; }
+.find-paper .dn { width: 64px; text-align: right; font-variant-numeric: tabular-nums; }
+.find-paper .foot {
+  display: flex;
+  gap: 18px;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-top: 1.5px solid #000;
+}
+/* 고른 줄이 없을 때 옆판 바탕의 옅은 종이 줄 장식 */
+.find-side-empty {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 29px, rgba(255, 255, 255, 0.035) 29px 30px);
+}
