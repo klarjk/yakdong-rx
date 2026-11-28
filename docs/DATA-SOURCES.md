@@ -33,6 +33,7 @@
 ### 실린 자료
 
 - `src/yakdong_rx/resources/builtin_formulas/donguibogam.json` — 동의보감(허준, 1613) 원문의 처방명·약재 구성만 옮김. 한글 이름은 한자 음독
+- `src/yakdong_rx/resources/builtin_formulas/dongui_suse_bowon.json` — 동의수세보원(이제마, 1901 신축본) 원문의 신정방 처방명·약재 구성만 옮김. 한글 이름은 한자 음독
 
 ## 약재 이름에 대한 주의
 

@@ -119,6 +119,7 @@ BUNDLED_TEMPLATE_PATH = Path(__file__).resolve().parent / "resources" / "처방�
 #: 파일을 넣을 때 윈도우 빌드의 필수 파일 목록과 ``tests/test_config.py``의 자원 경로 시험을 같은 커밋에서 고친다.
 BUILTIN_FORMULA_FILES: tuple[Path, ...] = (
     Path(__file__).resolve().parent / "resources" / "builtin_formulas" / "donguibogam.json",
+    Path(__file__).resolve().parent / "resources" / "builtin_formulas" / "dongui_suse_bowon.json",
 )
 
 #: 서식 xlsx가 갖고 있어야 하는 zip 항목. 좌표가 맞는지는 확인할 수 없고(좌표는
