@@ -1,0 +1,10 @@
+Microsoft 재배포 부품 (Microsoft redistributable components)
+
+- Microsoft Edge WebView2 런타임 부트스트래퍼(MicrosoftEdgeWebview2Setup.exe): 빌드가 Microsoft 배포 주소에서 받아
+  서명을 확인한 뒤 설치기 안에 넣는다. 설치기는 WebView2 런타임이 없을 때만 이것을 돌리고, 런타임 자체는 Microsoft가
+  내려받아 깐다. 이 부품과 런타임에는 Microsoft의 약관이 적용된다.
+  안내: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
+- Visual C++ 런타임(msvcp140·vcruntime140 계열 DLL): 파이썬 실행기와 numpy·pandas 휠이 함께 싣는다. Microsoft의
+  재배포 약관이 적용된다. 안내: https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files
+
+이 부품들은 약동의 라이선스로 배포되지 않는다.

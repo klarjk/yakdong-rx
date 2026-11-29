@@ -20,6 +20,7 @@ export function ErrorReportCard() {
   const [making, setMaking] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [openFailed, setOpenFailed] = useState(false);
+  const [channelFailed, setChannelFailed] = useState<string | null>(null);
 
   const make = async () => {
     setMaking(true);
@@ -43,6 +44,18 @@ export function ErrorReportCard() {
       // 아래 알림으로 알린다
     }
     setOpenFailed(true);
+  };
+
+  // 주소는 보내지 않는다 — 서버가 쥔 창구 표에서 키로 고른다(DEV_PLAN-011 011-N7).
+  const openChannel = async (key: string) => {
+    setChannelFailed(null);
+    try {
+      const { data } = await api.POST("/api/common/error-report/channel/{key}/open", { params: { path: { key } } });
+      if (data?.opened) return;
+    } catch {
+      // 아래 알림으로 알린다
+    }
+    setChannelFailed(key);
   };
 
   return (
@@ -92,6 +105,43 @@ export function ErrorReportCard() {
         {openFailed ? (
           <div className="self-stretch">
             <Notice tone="error" title="폴더를 열지 못했습니다." />
+          </div>
+        ) : null}
+        {contents && contents.channels.length > 0 ? (
+          <div className="flex flex-col items-start gap-2 self-stretch">
+            <p className="m-0 text-small text-ink">
+              <b>어디로 보내나요</b> — 아래 창구에 겪은 일을 적고, 만든 파일을 붙여 보냅니다. 단추는 브라우저로 창구를
+              열 뿐이고, 글과 파일은 직접 올립니다.
+            </p>
+            <div className="self-stretch">
+              <Notice
+                tone="manual"
+                title="환자 정보는 가려 주세요"
+                items={[
+                  "글·화면 사진·붙이는 파일에 환자 이름·차트번호·처방 내용이 들어가지 않게 해 주세요.",
+                  "화면 사진은 환자 정보를 가린 뒤 올리거나, 가짜 환자로 다시 재현해 찍어 주세요.",
+                ]}
+              />
+            </div>
+            {contents.channels.map((channel) => (
+              <div key={channel.key} className="flex flex-col items-start gap-1">
+                <Button variant="outline" onClick={() => void openChannel(channel.key)}>
+                  {channel.label} 열기
+                </Button>
+                <span className="text-small text-muted">
+                  {channel.note} 주소: {channel.url}
+                </span>
+                {channelFailed === channel.key ? (
+                  <div className="self-stretch">
+                    <Notice
+                      tone="error"
+                      title="브라우저를 열지 못했습니다."
+                      items={[`브라우저 주소 칸에 직접 입력해 주세요: ${channel.url}`]}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ))}
           </div>
         ) : null}
       </div>

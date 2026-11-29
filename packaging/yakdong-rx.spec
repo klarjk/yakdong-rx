@@ -31,3 +31,11 @@ exe = EXE(  # noqa: F821
     icon=str(ROOT / "packaging" / "yakdong-rx.ico"),
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="yakdong-rx")  # noqa: F821
+
+# 라이선스 고지 생성기(tools/make_notices.py)가 묶음에 실제로 든 부품을 잠금 파일 닫힘과 대조하는 목록.
+# 맨 앞 이름만 적는다 — 경로는 싣지 않는다. 자리는 --workpath와 무관하게 packaging/build/로 못 박는다(빌드가 그 자리에서 읽는다).
+_names = {entry[0].split(".")[0] for entry in a.pure}
+_names |= {Path(entry[0]).parts[0].split(".")[0] for entry in [*a.binaries, *a.datas]}
+_listing = ROOT / "packaging" / "build" / "bundled-modules.txt"
+_listing.parent.mkdir(parents=True, exist_ok=True)
+_listing.write_text("\n".join(sorted(_names)) + "\n", encoding="utf-8")

@@ -33,6 +33,28 @@ EXCLUDED: tuple[str, ...] = (
     "파일 이름과 폴더 경로",
 )
 
+
+@dataclass(frozen=True)
+class Channel:
+    """신고 창구 하나. 화면은 ``key``로만 고르고, 여는 주소는 이 표의 값뿐이다(DEV_PLAN-011 011-N7)."""
+
+    key: str
+    label: str
+    url: str
+    note: str
+
+
+#: 신고 창구 — 설정 화면 오류 보고 카드가 보이고 브라우저로 연다. 주소를 요청으로 받지 않는다.
+#: 계정 없이 쓰는 구글 폼은 원장님이 만든 링크를 받은 뒤(011-N20) 011-N21이 이 표에 더한다.
+CHANNELS: tuple[Channel, ...] = (
+    Channel(
+        key="github",
+        label="GitHub 게시판",
+        url="https://github.com/klarjk/yakdong-rx/issues/new/choose",
+        note="GitHub 계정이 있어야 글을 쓸 수 있습니다.",
+    ),
+)
+
 #: 옮길 최근 오류 개수.
 _MAX_ERRORS = 20
 
@@ -191,3 +213,14 @@ def open_folder() -> bool:
     except Exception:  # noqa: BLE001 - 열기 실패는 종류를 가리지 않고 "열기만 실패"다
         return False
     return True
+
+
+def open_channel(key: str) -> bool | None:
+    """신고 창구 ``key``의 고정 주소를 브라우저에 넘긴다. 없는 창구면 ``None``, 넘겼으면 참."""
+    channel = next((c for c in CHANNELS if c.key == key), None)
+    if channel is None:
+        return None
+    try:
+        return opener.open_url(channel.url)
+    except Exception:  # noqa: BLE001 - 열기 실패는 종류를 가리지 않고 "열기만 실패"다
+        return False

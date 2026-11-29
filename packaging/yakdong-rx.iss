@@ -48,6 +48,7 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
+; 산출 폴더에는 빌드가 만든 제3자 라이선스 고지(THIRD_PARTY_NOTICES.txt)가 함께 있다 — 설치 폴더에 그대로 놓인다.
 Source: "dist\yakdong-rx\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
 

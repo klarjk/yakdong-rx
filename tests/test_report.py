@@ -111,7 +111,10 @@ def test_report_file_lists_exactly_what_the_card_shows(client, folders):
     name = _post(client, "/api/common/error-report").json()["file_name"]
     text = (folders["reports"] / name).read_text(encoding="utf-8")
 
-    assert contents == {"included": list(report.INCLUDED), "excluded": list(report.EXCLUDED)}
+    assert {k: contents[k] for k in ("included", "excluded")} == {
+        "included": list(report.INCLUDED),
+        "excluded": list(report.EXCLUDED),
+    }
     for item in report.INCLUDED:
         assert f"- {item}" in text and f"[{item}]" in text
     for item in report.EXCLUDED:
@@ -174,6 +177,59 @@ def test_same_second_report_does_not_overwrite(folders, client):
 
     with pytest.raises(report.ReportFailed):
         report.make(stamp)
+
+
+def test_contents_lists_the_server_channel_table_with_https_urls(client):
+    response = client.get("/api/common/error-report", headers=HEADERS)
+
+    channels = response.json()["channels"]
+    assert channels == [
+        {"key": c.key, "label": c.label, "url": c.url, "note": c.note} for c in report.CHANNELS
+    ]
+    assert channels and all(c["url"].startswith("https://") for c in channels)
+
+
+def test_channel_open_passes_only_the_table_url_even_if_body_carries_another(client, monkeypatch):
+    urls: list[str] = []
+    monkeypatch.setattr(opener, "open_url", lambda url: urls.append(url) or True)
+    expected = next(c.url for c in report.CHANNELS if c.key == "github")
+
+    response = _post(client, "/api/common/error-report/channel/github/open", {"url": "https://evil.example"})
+
+    assert response.json() == {"opened": True}
+    assert urls == [expected]
+
+
+def test_channel_open_unknown_key_is_404_and_opens_nothing(client, monkeypatch):
+    urls: list[str] = []
+    monkeypatch.setattr(opener, "open_url", lambda url: urls.append(url) or True)
+
+    response = _post(client, "/api/common/error-report/channel/nope/open")
+
+    assert response.status_code == 404
+    assert urls == []
+
+
+def test_channel_open_reports_not_opened_when_browser_call_raises(client, monkeypatch):
+    def broken(url):
+        raise OSError("브라우저 없음")
+
+    monkeypatch.setattr(opener, "open_url", broken)
+
+    response = _post(client, "/api/common/error-report/channel/github/open")
+
+    assert response.status_code == 200
+    assert response.json() == {"opened": False}
+
+
+def test_channel_open_without_token_is_rejected(client, monkeypatch):
+    urls: list[str] = []
+    monkeypatch.setattr(opener, "open_url", lambda url: urls.append(url) or True)
+
+    response = client.post("/api/common/error-report/channel/github/open", json={})
+
+    assert response.status_code == 401
+    assert urls == []
 
 
 def test_open_folder_opens_only_the_report_folder(client, folders, opened):
