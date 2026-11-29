@@ -128,7 +128,7 @@ flowchart TD
 | 011-N3 | 조사 | 서브 | — | — | — | 완료 | `docs/dev/research/third-party-licenses.md` · `docs/dev/plan/nodes/011-N3.md` |
 | 011-N4 | 조사 | 서브 | — | — | — | 완료 | `docs/dev/research/code-signing-options.md` · `docs/dev/plan/nodes/011-N4.md` |
 | 011-N5 | 디자인 | 메인 | — | — | — | 완료 | `docs/dev/design/landing-page/spec.md` · `docs/dev/plan/nodes/011-N5.md` |
-| 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 진행 | 위임처: tmux dev-yakdong-rx-011n6 · 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n6` · 브랜치 node/011-n6 |
+| 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 완료 | `docs/dev/plan/nodes/011-N6.md` · 브랜치 node/011-n6(합류 011-N22 대기, 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n6`) |
 | 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` · `src/yakdong_rx/opener.py` · `src/yakdong_rx/report.py` · `src/yakdong_rx/routes_common.py` · 그 시험(2026-11-29 넓힘 — 신고 주소 고정 값·여는 길) | 완료 | `docs/dev/plan/nodes/011-N7.md` · 브랜치 node/011-n7(합류 011-N22 대기, 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n7`) |
 | 011-N8 | 구현 | 서브 | 011-N4·011-N5·011-N22 | — | `site/**` · `.github/workflows/`(페이지 게시, 새 파일) | 대기 | — |
 | 011-N9 | 실행 | 메인 | 011-N2·011-N22(갈래면 011-N10) | 이력 문제 없음·고칠 수 있음(「지울 수 없음」이면 011-N10 뒤) | — | 대기 | — |
@@ -143,7 +143,7 @@ flowchart TD
 | 011-N18 | 실행 | 메인 | 011-N15(서명 갈래면 011-N16) | — | — | 대기 | — |
 | 011-N19 | 실행 | 사용자 | 011-N18 | — | — | 대기 | — |
 | 011-N20 | 실행 | 사용자 | 011-N22 | — | — | 대기 | — |
-| 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리 `src/yakdong_rx/report.py`의 `CHANNELS`(011-N7) · `site/**` | 대기 | — |
+| 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리 `src/yakdong_rx/report.py`의 `CHANNELS`(011-N7) · `site/**` · `README.md` · `docs/guide/report.md`(구글 폼 링크 자리, 011-N6 제안) | 대기 | — |
 | 011-N22 | 실행 | 메인 | 011-N6·011-N7 | — | — | 대기 | — |
 
 - 상태: 대기 / 진행 / 완료 / 실패 / 건너뜀
@@ -158,16 +158,6 @@ flowchart TD
 쓰지 않는다. 화면 사진은 `-dev` 자료 폴더의 가짜 환자(`홍길동`·`0001`)로만 찍는다. 문구는
 `docs/dev/research/legal-positioning.md` ④의 금지 표현(「안전합니다」·「법 준수」·「처방 추천」류)을 쓰지 않고, 「자료를 보내지
 않는다」를 쓸 때는 「이 판 기준」과 업데이트 확인 예외를 함께 적는다(CLAUDE.md 설계 규칙).
-
-**011-N6** — 글과 양식만. ① README를 지금 판 기준으로 다시 쓴다(찾기·비교·기본 서식·서식 가져오기·자동 업데이트, 「베타」
-고지, 지원 윈도우 판, 백업은 사용자 몫, 신고 방법, 대장 #80의 문구 재확인). 개발자용 내용은 아래로 내린다 ② 사용 설명서
-`docs/guide/` — 설치(경고 창 그림 안내·Smart App Control), 첫 실행과 서식 준비, 처방 작성·발행·인쇄, 옛 엑셀 가져오기,
-백업과 복구, 업데이트와 끄는 법, 지우는 법(자료 폴더는 남는다) ③ 이슈 양식 — 첫머리에 환자 정보 가리기 경고, 오류 보고
-파일 붙이는 법 ④ `SECURITY.md` — 취약점은 공개 게시판이 아닌 비공개 창구로 ⑤ 구글 폼 문항 초안(011-N1의 고지 문구
-포함)을 노드 파일에 적는다 — 폼은 원장님이 만든다 ⑥ 대장 `FOLLOWUP.md`의 #2·#9·#10·#80·#82 「대장 상태」 칸에
-「DEV_PLAN-011로 이관」을 적는다 ⑦ 클로즈 베타 점검표 `docs/guide/beta-checklist.md` — 011-N14 문단의 「받을 것」 항목을
-메신저로 답하기 쉬운 문항으로(환자·병원 정보를 적지 말라는 안내 포함). 화면 사진은 맥 개발 실행으로 찍되 윈도우 전용 화면(설치기·경고 창)은 011-N14에서 받아 채운다.
-보강(011-N1·011-N3 회수): ⑧ `LICENSE`를 표준 MIT 원문만 남기고 「소스 코드에만 적용」 문단은 README 「라이선스」 절과 `docs/DATA-SOURCES.md` 머리로 옮긴다(GitHub가 「기타」로 읽는 원인, `third-party-licenses.md` 6절). README 라이선스 절에 「제3자 부품은 설치본의 고지 파일을 본다」 한 줄 ⑨ README 면책은 `public-release-legal.md` §4 문장에서 고르고, 접속기록 기능이 없다는 사실을 밝힌다(기능 여부 결정은 후속 작업) — 「의료기기가 아니다」·「OS 화면 잠금으로 충족」류 단정을 쓰지 않는다 ⑩ 구글 폼 초안은 같은 문서 §3-3을 쓰고, 이메일 자동 수집·로그인 필수를 끄라는 안내를 붙인다.
 
 **011-N8** — 사양서대로 정적 페이지를 만든다. 빌드 도구·의존성을 새로 들이지 않는 쪽이 기본이다(HTML·CSS 손작성). 내려받기
 단추는 릴리스의 「최신 판」 고정 주소로 잇는다(011-N4가 확인한 형식 — 설치 파일 이름에 판 번호가 들어가므로 고정 주소가 안
@@ -185,7 +175,7 @@ flowchart TD
 `tools/installer_scan.py` 통과 ⑤ **원장님께 공개 전환 승인을 받는다** — 무엇이 공개되는지(이력 커밋 수·태그·빌드 기록)를
 한 화면으로 보인 뒤 ⑥ 공개 전환(GitHub 설정 — 원장님이 누르거나 승인 뒤 `gh`로) ⑦ 전환 뒤 로그인하지 않은 브라우저로
 저장소·릴리스가 보이는지 확인. 이 시점에는 홍보하지 않는다.
-보강(011-N2 회수): ①의 판정은 D1 결정(`DECISIONS-011.md`)을 본다. ②에 시험 저장소(`klarjk/yakdong-rx-update-test`, 지금 공개) 유일 커밋 작성자 칸의 개인 이메일 처분(삭제 후 noreply로 재생성 / 비공개·보관)을 함께 여쭌다. ③에 시험 저장소 `user.email` 확인을 더한다. 공개 직전 011-N2 방법(노드 파일 「방법」 ①~④)으로 이력 점검을 한 번 더 돌린다 — 앞선 낱말 목록·스크립트는 세션 스크래치라 남지 않으므로 다시 만든다. HEAD에 남은 원본 저장소 디렉터리 이름·AI 비서 이름은 갈래와 무관하게 일반어로 고친다.
+보강(011-N6 회수): SECURITY.md의 비공개 취약점 신고 링크는 011-N11이 그 기능을 켜기 전까지 열리지 않는다 — 공개 범위를 보일 때 함께 알린다. 보강(011-N2 회수): ①의 판정은 D1 결정(`DECISIONS-011.md`)을 본다. ②에 시험 저장소(`klarjk/yakdong-rx-update-test`, 지금 공개) 유일 커밋 작성자 칸의 개인 이메일 처분(삭제 후 noreply로 재생성 / 비공개·보관)을 함께 여쭌다. ③에 시험 저장소 `user.email` 확인을 더한다. 공개 직전 011-N2 방법(노드 파일 「방법」 ①~④)으로 이력 점검을 한 번 더 돌린다 — 앞선 낱말 목록·스크립트는 세션 스크래치라 남지 않으므로 다시 만든다. HEAD에 남은 원본 저장소 디렉터리 이름·AI 비서 이름은 갈래와 무관하게 일반어로 고친다.
 
 **011-N10** — 조건 갈래. 지울 수 없는 문제가 이력에 있을 때만 돈다. 이력 없이 새 저장소로 시작할 때 따라 바뀌는 것(태그·판
 번호 연속성, 본 채널 게시 저장소 주소 상수 — ADR-006 8-4, 시험 저장소, 빌드 워크플로, 이미 깔린 원내 설치본의 갱신 길)을
