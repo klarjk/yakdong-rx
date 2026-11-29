@@ -13,7 +13,7 @@
 
 1. GitHub 저장소의 [최신 릴리스](https://github.com/klarjk/yakdong-rx/releases/latest) 페이지를 엽니다.
 2. 아래쪽 `Assets`에서 `yakdong-rx-setup-<판 번호>.exe`를 눌러 내려받습니다.
-   같은 자리의 `.sha256`·`.json` 파일은 받지 않아도 됩니다.
+   같은 자리의 `.sha256`·`.json`·`.sig` 파일은 받지 않아도 됩니다.
 
 브라우저가 「흔히 내려받는 파일이 아닙니다」 같은 경고를 띄우면 그 항목의 메뉴에서 **「유지」** 를 고릅니다.
 
