@@ -45,8 +45,14 @@ class Channel:
 
 
 #: 신고 창구 — 설정 화면 오류 보고 카드가 보이고 브라우저로 연다. 주소를 요청으로 받지 않는다.
-#: 계정 없이 쓰는 구글 폼은 원장님이 만든 링크를 받은 뒤(011-N20) 011-N21이 이 표에 더한다.
+#: 계정 없이 쓰는 구글 폼을 앞에 둔다 — 소개 웹페이지의 신고 칸과 같은 순서다.
 CHANNELS: tuple[Channel, ...] = (
+    Channel(
+        key="google-form",
+        label="구글 폼",
+        url="https://forms.gle/r485UfVgujQwkupRA",
+        note="계정 없이 보낼 수 있습니다. 만든 사람이 읽고, 응답은 Google 서버에 저장됩니다.",
+    ),
     Channel(
         key="github",
         label="GitHub 게시판",

@@ -84,11 +84,14 @@ def test_patient_info_notice_comes_before_report_channels():
     assert section.index("환자 정보를 가려") < section.index('class="chan')
 
 
-def test_google_form_card_is_not_published_without_address():
-    # 주소가 없는 채로 게시하지 않는다(사양서) — 011-N21이 주소를 넣으며 주석을 푼다
-    assert "google-form" not in LIVE_HTML
-    if "구글 폼" in LIVE_HTML:
-        assert re.search(r'href="https://(?:forms\.gle|docs\.google\.com/forms)/', LIVE_HTML)
+def test_google_form_card_is_first_channel_with_real_address():
+    # 주소 없이 게시하지 않는다(사양서) — 계정 없는 창구가 첫 칸이고, 두 칸이라 one 클래스가 없다
+    section = LIVE_HTML.split('id="report"', 1)[1].split("</section>", 1)[0]
+    hrefs = re.findall(r'<a href="([^"]+)"', section)
+    assert re.fullmatch(r"https://(?:forms\.gle|docs\.google\.com/forms)/\S+", hrefs[0])
+    assert "github.com" in hrefs[1]
+    assert '<div class="chan">' in section and "chan one" not in section
+    assert "구글-폼-주소" not in HTML
 
 
 def test_pages_workflow_runs_only_by_hand():

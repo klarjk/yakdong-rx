@@ -189,6 +189,14 @@ def test_contents_lists_the_server_channel_table_with_https_urls(client):
     assert channels and all(c["url"].startswith("https://") for c in channels)
 
 
+def test_account_free_google_form_channel_comes_first():
+    # 계정 없는 창구가 앞이다 — 소개 웹페이지 신고 칸과 같은 순서(011-N21)
+    first = report.CHANNELS[0]
+    assert first.key == "google-form"
+    assert first.url.startswith("https://forms.gle/")
+    assert [c.key for c in report.CHANNELS] == ["google-form", "github"]
+
+
 def test_channel_open_passes_only_the_table_url_even_if_body_carries_another(client, monkeypatch):
     urls: list[str] = []
     monkeypatch.setattr(opener, "open_url", lambda url: urls.append(url) or True)
