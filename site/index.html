@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>약동 — 한의원 처방전 작성·엑셀 발행 (베타)</title>
+<meta name="description" content="약재와 돈수를 적으면 엑셀 처방전이 나오는 한의원용 윈도우 프로그램입니다. 무료이고 소스가 공개되어 있습니다.">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+<header class="top"><a class="brand" href="./"><img src="brand-mark.png" alt="" width="28" height="28">약동 <span class="chip">베타</span></a>
+<nav aria-label="쪽 안 이동"><a href="#screens">화면</a><a href="#install">설치</a><a href="#data">자료</a><a href="#report">신고</a><a href="https://github.com/klarjk/yakdong-rx">GitHub</a></nav></header>
+<main>
+<section class="hero"><div>
+<h1>약재와 돈수를 적으면,<br>엑셀 처방전이 나옵니다</h1>
+<p class="sub">약동은 한의원의 처방전 작성과 엑셀 발행을 돕는 윈도우 프로그램입니다. 그램과 총량은 프로그램이 계산하고, 자주 쓰는 처방은 서식으로 저장해 두었다가 새 처방에 얹어 씁니다. 무료이고 소스가 공개되어 있습니다.</p>
+<div class="dl only-d"><a class="btn" href="https://github.com/klarjk/yakdong-rx/releases/latest">윈도우용 설치 파일 받기</a><p class="meta">가장 최근 판 · 윈도우 10·11(64비트) · 무료</p><p class="next">받은 뒤 윈도우 경고가 뜹니다 — <a href="#install">넘기는 방법 보기</a></p></div>
+<div class="only-m mbox"><strong>윈도우 PC에서 받는 프로그램입니다</strong><p>휴대전화에는 설치할 수 없습니다. 진료실 PC에서 아래 주소를 열어 받아 주세요.</p><p class="addr">klarjk.github.io/yakdong-rx</p><a class="btn" href="mailto:?subject=%EC%95%BD%EB%8F%99%20%EB%B0%9B%EB%8A%94%20%EA%B3%B3&amp;body=%EC%9C%88%EB%8F%84%EC%9A%B0%20PC%EC%97%90%EC%84%9C%20%EC%9D%B4%20%EC%A3%BC%EC%86%8C%EB%A5%BC%20%EC%97%B4%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94%3A%20https%3A%2F%2Fklarjk.github.io%2Fyakdong-rx%2F">이 주소를 내 메일로 보내 두기</a><a class="alt" href="https://github.com/klarjk/yakdong-rx/releases/latest">설치 파일만 지금 받아 두기</a></div>
+</div><img class="hero-shot" src="img/prescription.png" width="1600" height="960" alt="약동 처방전 화면. 왼쪽에 발행되는 엑셀 처방전과 같은 모양의 흰 지면, 가운데에 처방 불러오기와 과거 처방, 오른쪽에 지금 작성 중인 환자와 정보판이 있다. 보기용 가짜 환자 홍길동."></section>
+<div class="betaline"><span class="chip">베타</span><p>아직 베타입니다. 만든 사람의 한의원 밖에서는 충분히 써 보지 못했고, 여러 윈도우 PC에서 설치와 동작을 확인하는 중입니다. 백업은 직접 하셔야 합니다. <a href="#report">막히면 알려 주세요.</a></p></div>
+
+<section class="sec screens" id="screens"><h2>화면</h2>
+<div class="tabs">
+<input type="radio" name="scr" id="scr1" checked><input type="radio" name="scr" id="scr2"><input type="radio" name="scr" id="scr3">
+<div class="tablabels"><label for="scr1">처방전</label><label for="scr2">찾기</label><label for="scr3">비교</label></div>
+<figure class="pane p1"><div class="frame"><img src="img/prescription.png" width="1600" height="960" loading="lazy" alt="약동 처방전 화면. 왼쪽에 발행되는 엑셀 처방전과 같은 모양의 흰 지면, 가운데에 처방 불러오기와 과거 처방, 오른쪽에 지금 작성 중인 환자와 정보판이 있다. 보기용 가짜 환자 홍길동."></div><figcaption>처방전 — 왼쪽 흰 지면이 발행되는 엑셀 처방전과 같은 모양입니다. 약재와 돈수를 적으면 그램이 채워집니다.</figcaption></figure>
+<figure class="pane p2"><div class="frame"><img src="img/find.png" width="1600" height="960" loading="lazy" alt="약동 찾기 화면. 왼쪽 위 한 칸에 약재 이름을 적어 찾은 환자와 처방 목록이 있고, 오른쪽에 고른 처방이 흰 지면으로 보이며 그 아래에 서식으로 저장, 비교, 열기 단추가 있다. 보기용 가짜 환자 홍길동."></div><figcaption>찾기 — 환자, 처방명, 약재명, 기간을 한 칸에서 찾고, 고른 처방을 지면으로 봅니다.</figcaption></figure>
+<figure class="pane p3"><div class="frame"><img src="img/compare.png" width="1600" height="960" loading="lazy" alt="약동 비교 화면. 작성 중인 처방 옆에 처방 셋이 흰 지면 칸으로 나란히 놓여 약재와 돈을 견주고, 다른 곳은 붉은 표시로 보인다."></div><figcaption>비교 — 처방을 셋까지 담아, 작성 중인 처방과 약재·돈을 나란히 견줍니다.</figcaption></figure>
+<p class="note only-m">그림은 옆으로 밀어 볼 수 있습니다.</p>
+<p class="note">보기용 가짜 환자(홍길동)로 찍은 화면입니다.</p>
+</div></section>
+
+<section class="sec" id="what"><h2>하는 일</h2><ul class="feats"><li><h3>엑셀 처방전 발행</h3><p>처방을 쓰고 발행하면, 프로그램에 든 처방전 양식에 채운 엑셀 파일이 저장 폴더에 놓입니다. 양식은 하나로 정해져 있고, 화면의 흰 지면이 그 모양입니다.</p></li><li><h3>그램 계산</h3><p>돈수와 첩수를 적으면 그램과 총량을 계산합니다.</p></li><li><h3>내 서식 · 기본 서식</h3><p>자주 쓰는 처방 구성을 내 서식으로 저장해 두고, 새 처방에 얹어 고쳐 씁니다. 동의보감 탕약과 동의수세보원 신정방의 처방명·구성이 기본으로 들어 있습니다.</p></li><li><h3>옛 엑셀 가져오기 · 찾기</h3><p>옛 엑셀 처방전을 가져올 수 있고, 환자·처방명·약재명·기간으로 찾습니다.</p></li></ul></section>
+
+<section class="sec" id="install"><h2>받아서 첫 처방전까지, 세 걸음</h2>
+<ol class="steps">
+<li><h3>설치 파일을 받습니다</h3><p>내려받기 단추를 누르면 가장 최근 판을 받는 곳이 열립니다. 판 번호를 고를 필요 없이 그 아래 설치 파일(.exe)을 누르면 되고, 파이썬 같은 다른 프로그램을 따로 깔 필요도 없습니다.</p></li>
+<li><h3>설치할 때 윈도우 경고가 뜹니다</h3><p>잘못된 것이 아니라 예상된 일입니다. 이 설치 파일에는 유료 코드 서명이 없어서, 윈도우가 「Windows의 PC 보호」라는 파란 창을 띄웁니다.</p>
+<div class="ssrow"><figure><div class="ss" role="img" aria-label="윈도우 경고 창을 본뜬 그림. 파란 창 「Windows의 PC 보호」의 글 아래에 있는 「추가 정보」에 노란 테두리가 있다."><b class="t">Windows의 PC 보호</b>Microsoft Defender SmartScreen에서 인식할 수 없는 앱의 시작을 차단했습니다. 이 앱을 실행하면 PC가 위험에 노출될 수 있습니다.<span><span class="more-info hit">추가 정보</span></span><div class="bt"><span>실행 안 함</span></div></div><figcaption>① 파란 창에서 <b>「추가 정보」</b>를 누릅니다.</figcaption></figure><figure><div class="ss" role="img" aria-label="윈도우 경고 창을 본뜬 그림. 「추가 정보」를 누른 뒤 창 아래에 나타난 「실행」 단추에 노란 테두리가 있다."><b class="t">Windows의 PC 보호</b>Microsoft Defender SmartScreen에서 인식할 수 없는 앱의 시작을 차단했습니다.<div class="meta">앱: yakdong-rx-setup-….exe<br>게시자: 알 수 없는 게시자</div><div class="bt"><span class="hit">실행</span><span>실행 안 함</span></div></div><figcaption>② 아래에 나타난 <b>「실행」</b>을 누릅니다.</figcaption></figure></div>
+<p class="note">그림은 실제 창을 본뜬 것입니다. 소스는 공개되어 있고, 설치 파일은 GitHub의 자동 빌드가 그 소스로 만듭니다.</p>
+<div class="sac"><h4>「실행」 단추가 아예 없고 설치가 막힌다면</h4><p>윈도우 11의 「스마트 앱 컨트롤」이 켜진 PC입니다. 이 기능은 서명 없는 프로그램을 예외 없이 막아서 위 방법이 통하지 않고, 프로그램 하나만 허용하는 길도 없습니다. 남은 길은 그 기능을 끄는 것뿐이니, 끄기 전에 <a href="https://github.com/klarjk/yakdong-rx/blob/main/docs/guide/install.md#3-스마트-앱-컨트롤이-막을-때">설명서의 해당 부분</a>을 먼저 읽어 주세요.</p></div>
+<a class="more" href="https://github.com/klarjk/yakdong-rx/blob/main/docs/guide/install.md">설치 설명서</a></li>
+<li><h3>연습용 환자로 첫 처방전을 발행합니다</h3><p>프로그램을 열어 연습용 환자를 하나 만들고, 약재와 돈수를 적어 발행해 보세요. 엑셀 처방전이 저장 폴더에 놓입니다.</p><a class="more" href="https://github.com/klarjk/yakdong-rx/blob/main/docs/guide/first-run.md">첫 실행 설명서</a><a class="more" href="https://github.com/klarjk/yakdong-rx/blob/main/docs/guide/README.md">설명서 전체</a></li>
+</ol></section>
+
+<section class="sec" id="data"><h2>자료는 이 컴퓨터에</h2><div class="data"><div><p>환자와 처방 자료는 이 컴퓨터의 폴더에 저장됩니다. 가입도, 계정도, 따로 둘 서버도 필요 없습니다. 이 프로그램은 환자·처방 자료를 만든 쪽의 서버로 보내지 않도록 만들었습니다(이 판 기준).</p><p>발행한 엑셀 파일과 백업을 어디에 둘지는 쓰는 분이 정합니다.</p></div>
+<div class="exc"><table><caption>바깥 접속은 이것 하나입니다 (이 판 기준)</caption>
+<tr><th scope="row">무엇을</th><td>새 판이 나왔는지 확인하고, 새 판이면 설치 파일을 받아 둡니다</td></tr>
+<tr><th scope="row">어디로</th><td>GitHub의 이 프로그램 게시 자리</td></tr>
+<tr><th scope="row">언제</th><td>켜 두면 하루 한 번</td></tr>
+<tr><th scope="row">싣는 것</th><td>환자·처방 자료는 싣지 않습니다. 프로그램 판 번호가 든 요청뿐입니다</td></tr>
+<tr><th scope="row">끄기</th><td>설정에서 끌 수 있고, 끄면 접속하지 않습니다</td></tr></table></div></div></section>
+
+<section class="sec" id="report"><h2>막히거나 불편하면 알려 주세요</h2>
+<p class="rep-warn"><b>보내기 전에 환자 정보를 가려 주세요.</b> 환자 이름·번호·처방 내용이 보이는 화면 사진이나 파일은 그 부분을 지우거나 가린 뒤에 보내 주세요. GitHub 게시판의 글은 누구나 볼 수 있습니다.</p>
+<!-- 구글 폼 주소를 받으면 아래 줄을 살려 .chan의 첫 칸(왼쪽)에 넣고 .chan의 one 클래스를 뺀다. 주소 없이 게시하지 않는다(사양서).
+<a href="구글-폼-주소"><strong>구글 폼으로 알리기</strong><span>계정이 없어도 됩니다. 만든 사람이 읽습니다. 응답은 Google 서버에 저장됩니다.</span></a>
+-->
+<div class="chan one"><a href="https://github.com/klarjk/yakdong-rx/discussions"><strong>GitHub 게시판에 쓰기</strong><span>GitHub 계정이 필요하고, 글이 공개됩니다.</span></a></div></section>
+</main>
+<footer><p>약동은 처방전 작성과 엑셀 발행을 돕는 도구이며, 베타라 오류가 있을 수 있습니다. 처방을 추천하거나 질병을 진단하는 기능은 없고, 적은 돈수를 그램으로 환산해 채울 뿐이며 용량이 적절한지는 한의사가 판단합니다. 발행한 처방전은 한의사가 내용을 확인하고 서명 또는 날인해야 합니다. 전자서명이나 법정 진료기록 보관을 위한 프로그램이 아닙니다. 이 판에는 누가 언제 어떤 환자 자료를 열었는지 남기는 접속기록 기능이 없습니다. 개인정보 보호·의료 관련 법령상의 의무는 이 프로그램을 쓰는 의료기관에 있으며, 이 프로그램을 쓴다고 그 의무가 충족되는 것은 아닙니다. 프로그램은 보증 없이 있는 그대로 제공됩니다. 백업은 직접 하셔야 합니다.</p><p class="ln"><a href="https://github.com/klarjk/yakdong-rx/blob/main/LICENSE">MIT 라이선스</a><a href="licenses/Pretendard-OFL.txt">글꼴 라이선스(Pretendard, SIL OFL 1.1)</a><a href="https://github.com/klarjk/yakdong-rx">소스 보기 — github.com/klarjk/yakdong-rx</a><span>© 2026 klarjk</span></p></footer>
+</div>
+</body>
+</html>

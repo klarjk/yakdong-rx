@@ -1,0 +1,49 @@
+# 소개 웹페이지 게시(GitHub Pages) — 011-N8이 만들고 011-N17이 켠다.
+# 손 실행만 받는다. 저장소가 공개되고 Pages 원본을 「GitHub Actions」로 정한 뒤(011-N17) 실행한다.
+# 액션은 커밋 해시로 고정한다(꼬리 주석이 그 해시의 판). 판을 올릴 때는 해시와 주석을 함께 바꾼다.
+name: pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12.10"
+
+      # site/의 HTML·CSS에 글꼴·브랜드 그림·설명서 화면 사진을 더해 묶고, 가리키는 파일이 다 있는지 본다.
+      - name: Assemble site
+        run: python -I tools/build_site.py _site
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
