@@ -107,3 +107,12 @@ def test_pages_workflow_runs_only_by_hand():
     assert "permissions:" not in build_job  # 빌드 작업은 최상위 읽기 권한만
     for uses in re.findall(r"uses:\s*(\S+)", wf):
         assert re.fullmatch(r"[\w.-]+/[\w.-]+@[0-9a-f]{40}", uses), uses
+
+
+def test_pages_build_pins_runner_image_with_patch_pinned_python():
+    # 판 끝자리까지 고정한 파이썬은 움직이는 ubuntu-latest 이미지에 그 판의 빌드가 없으면 받지 못한다
+    # (2026-11-29 Ubuntu 26.04로 바뀐 뒤 3.12.10을 못 찾아 게시 빌드 실패, 011-N17).
+    wf = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
+    build_job = wf.split("\n  build:", 1)[1].split("\n  deploy:", 1)[0]
+    assert re.search(r'python-version:\s*"3\.12\.\d+"', build_job)
+    assert re.search(r"runs-on:\s*ubuntu-\d+\.\d+", build_job)
