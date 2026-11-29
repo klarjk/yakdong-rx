@@ -131,7 +131,7 @@ flowchart TD
 | 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 완료 | `docs/dev/plan/nodes/011-N6.md` · main 합류(011-N22) |
 | 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` · `src/yakdong_rx/opener.py` · `src/yakdong_rx/report.py` · `src/yakdong_rx/routes_common.py` · 그 시험(2026-11-29 넓힘 — 신고 주소 고정 값·여는 길) | 완료 | `docs/dev/plan/nodes/011-N7.md` · main 합류(011-N22) |
 | 011-N8 | 구현 | 서브 | 011-N4·011-N5·011-N22 | — | `site/**` · `.github/workflows/`(페이지 게시, 새 파일) | 완료 | `docs/dev/plan/nodes/011-N8.md` |
-| 011-N9 | 실행 | 메인 | 011-N2·011-N22(갈래면 011-N10) | 이력 문제 없음·고칠 수 있음(「지울 수 없음」이면 011-N10 뒤) | — | 대기 | — |
+| 011-N9 | 실행 | 메인 | 011-N2·011-N22(갈래면 011-N10) | 이력 문제 없음·고칠 수 있음(「지울 수 없음」이면 011-N10 뒤) | — | 진행 | 위임처: 메인 · 메인 워킹트리 |
 | 011-N10 | 연구 | 메인 | 011-N2 | 이력에 지울 수 없는 문제 | — | 건너뜀 | D1 (가) 이력 유지(`DECISIONS-011.md` #7) |
 | 011-N11 | 구현 | 서브 | 011-N4·011-N9 | — | — | 대기 | — |
 | 011-N12 | 실행 | 사용자 | 011-N11·011-N21 | — | — | 대기 | — |
