@@ -129,7 +129,7 @@ flowchart TD
 | 011-N4 | 조사 | 서브 | — | — | — | 완료 | `docs/dev/research/code-signing-options.md` · `docs/dev/plan/nodes/011-N4.md` |
 | 011-N5 | 디자인 | 메인 | — | — | — | 완료 | `docs/dev/design/landing-page/spec.md` · `docs/dev/plan/nodes/011-N5.md` |
 | 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 진행 | 위임처: tmux dev-yakdong-rx-011n6 · 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n6` · 브랜치 node/011-n6 |
-| 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` · `src/yakdong_rx/opener.py` · `src/yakdong_rx/report.py` · `src/yakdong_rx/routes_common.py` · 그 시험(2026-11-29 넓힘 — 신고 주소 고정 값·여는 길) | 진행 | 위임처: tmux dev-yakdong-rx-011n7 · 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n7` · 브랜치 node/011-n7 |
+| 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` · `src/yakdong_rx/opener.py` · `src/yakdong_rx/report.py` · `src/yakdong_rx/routes_common.py` · 그 시험(2026-11-29 넓힘 — 신고 주소 고정 값·여는 길) | 완료 | `docs/dev/plan/nodes/011-N7.md` · 브랜치 node/011-n7(합류 011-N22 대기, 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n7`) |
 | 011-N8 | 구현 | 서브 | 011-N4·011-N5·011-N22 | — | `site/**` · `.github/workflows/`(페이지 게시, 새 파일) | 대기 | — |
 | 011-N9 | 실행 | 메인 | 011-N2·011-N22(갈래면 011-N10) | 이력 문제 없음·고칠 수 있음(「지울 수 없음」이면 011-N10 뒤) | — | 대기 | — |
 | 011-N10 | 연구 | 메인 | 011-N2 | 이력에 지울 수 없는 문제 | — | 대기 | — |
@@ -143,7 +143,7 @@ flowchart TD
 | 011-N18 | 실행 | 메인 | 011-N15(서명 갈래면 011-N16) | — | — | 대기 | — |
 | 011-N19 | 실행 | 사용자 | 011-N18 | — | — | 대기 | — |
 | 011-N20 | 실행 | 사용자 | 011-N22 | — | — | 대기 | — |
-| 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리(011-N7이 정한 곳) · `site/**` | 대기 | — |
+| 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리 `src/yakdong_rx/report.py`의 `CHANNELS`(011-N7) · `site/**` | 대기 | — |
 | 011-N22 | 실행 | 메인 | 011-N6·011-N7 | — | — | 대기 | — |
 
 - 상태: 대기 / 진행 / 완료 / 실패 / 건너뜀
@@ -169,13 +169,6 @@ flowchart TD
 메신저로 답하기 쉬운 문항으로(환자·병원 정보를 적지 말라는 안내 포함). 화면 사진은 맥 개발 실행으로 찍되 윈도우 전용 화면(설치기·경고 창)은 011-N14에서 받아 채운다.
 보강(011-N1·011-N3 회수): ⑧ `LICENSE`를 표준 MIT 원문만 남기고 「소스 코드에만 적용」 문단은 README 「라이선스」 절과 `docs/DATA-SOURCES.md` 머리로 옮긴다(GitHub가 「기타」로 읽는 원인, `third-party-licenses.md` 6절). README 라이선스 절에 「제3자 부품은 설치본의 고지 파일을 본다」 한 줄 ⑨ README 면책은 `public-release-legal.md` §4 문장에서 고르고, 접속기록 기능이 없다는 사실을 밝힌다(기능 여부 결정은 후속 작업) — 「의료기기가 아니다」·「OS 화면 잠금으로 충족」류 단정을 쓰지 않는다 ⑩ 구글 폼 초안은 같은 문서 §3-3을 쓰고, 이메일 자동 수집·로그인 필수를 끄라는 안내를 붙인다.
 
-**011-N7** — ① 011-N3의 표로 라이선스 고지 파일을 만들어 설치본에 묶는다(빌드 때 잠금 파일에서 생성 — 손으로 베끼지 않는다).
-설치 스크립트 규칙(자료 폴더를 모른다·금지 절·금지 낱말)을 지킨다 ② 설정 화면 오류 보고 카드에 「어디로 보내는가」 안내와
-환자 정보 가리기 문구를 넣는다. 신고 주소를 여는 길은 `opener.py`·표준 `webbrowser` 규칙을 따르고, 여는 주소는 서버가
-쥔 고정 값만이다. 바깥 접속을 새로 만들지 않는다(주소를 브라우저에 넘길 뿐 앱이 요청하지 않는다). 구글 폼 주소는
-011-N14 전에 원장님이 만든 값을 받는다 — 그 전에는 GitHub 게시판 주소만 넣는다.
-보강(011-N3 회수): 고지 파일은 윈도우 러너에서 `importlib.metadata`로 생성하고 `uv export --locked --no-dev --extra desktop`로 닫힘을 대조한다 — 맥 `.venv`로 만들면 윈도우 전용 부품이 빠진다. 휠 밖 고정 조각(WebView2 SDK·iconv LGPL·OpenSSL·PyInstaller·Inno·`proxy-tools` MIT)은 저장소에 고정 파일로 두고 이어 붙인다. 화면 빌드 JS의 MIT 고지도 별도로 싣는다. 산출 폴더 실제 목록과의 대조를 윈도우 빌드로 한 번 한다(`third-party-licenses.md` 미확인 ①).
-
 **011-N8** — 사양서대로 정적 페이지를 만든다. 빌드 도구·의존성을 새로 들이지 않는 쪽이 기본이다(HTML·CSS 손작성). 내려받기
 단추는 릴리스의 「최신 판」 고정 주소로 잇는다(011-N4가 확인한 형식 — 설치 파일 이름에 판 번호가 들어가므로 고정 주소가 안
 되면 릴리스 쪽으로 보낸다). 페이지에 추적 스크립트·바깥 글꼴·바깥 분석 도구를 넣지 않는다. 설명서는 `docs/guide/`를 원본으로
@@ -183,6 +176,8 @@ flowchart TD
 사양서의 면책 문장(「전자서명이나 진료기록 보관을 위해 만든 프로그램이 아닙니다」)과 구글 폼 칸의 「만든 사람만 봅니다」는
 011-N1 산출로 대조해 고친다. 엑셀 파일 모양은 「양식」, 처방 구성은 「서식」으로 가려 쓴다(사양서·확정 전제).
 보강(011-N1·011-N4 회수): 내려받기 단추는 릴리스 페이지(`releases/latest`) 연결이 기본이다 — 설치 파일 이름에 판 번호가 있어 `latest/download/<자산>` 고정 주소가 안 된다. 고정 이름 복사본 자산은 `publish`·`make_update_info.py`·ADR-006 자산 이름에 닿으므로 011-N11 범위로 넘긴다(`code-signing-options.md` §2-4). 「만든 사람만 봅니다」는 `public-release-legal.md` §4-9대로 고친다.
+
+**011-N22** — 합류. `parallel.md` 「병렬 구현 노드의 격리와 합류」 4번대로 node/011-n6 → node/011-n7 순서로 main에 머지, 전체 시험 1회, 합쳐진 트리에서 e2e 1회. 011-N7 워크트리의 `frontend/.venv`(gen:api가 만든 것)는 머지 대상이 아니다. 워크트리 시험은 `PYTHONPATH=<워크트리>/src`를 붙여야 워크트리 코드를 본다(011-N7 발견) — 합류는 메인 워킹트리에서 하므로 해당 없음.
 
 **011-N9** — 되돌릴 수 없다. 순서: ① 011-N2 판정이 「없음」이거나 「고칠 수 있음」의 정리가 끝났는지 확인 ② 낡은 릴리스
 초안(v0.1.0) 삭제, 남길 필요 없는 빌드 실행 기록·산출물 삭제, 시험 저장소의 처분(남김·보관 처리)을 원장님께 여쭘 ③ 저장소
@@ -248,6 +243,7 @@ Smart App Control 상태·백신 이름, 설치 경고에서 막혔는지와 넘
 - [ ] 접속기록 기능 여부 결정 — 공개 판은 「기능 없음」을 README에 밝힌다. 넣는다면 로그 규약(환자 이름·차트번호 금지)과 접속기록 「처리한 정보주체」 항목을 맞추는 설계가 필요하다(`public-release-legal.md`, 011-N1)
 - [ ] 의료기기 소프트웨어 해당 여부를 식약처 의료기기 정보포털에 질의할지 — 011-N18 소개글 전에 정하면 문구 위험이 준다(011-N1)
 - [ ] 오픈 베타를 끝내고 정식 판(1.0)으로 올리는 기준 정하기 — 신고 추이를 본 뒤
+- [ ] 프로젝트 CLAUDE.md 바깥 접속 규칙에 「신고 창구 주소를 브라우저에 넘기는 것은 바깥 접속이 아님」 한 줄(011-N7 발견)
 - [ ] 신고 처리 흐름 — 구글 폼으로 들어온 것을 GitHub 이슈로 옮길 때 신고자 정보·환자 정보를 걷어내는 절차
 
 ## 유보 작업
