@@ -138,7 +138,7 @@ flowchart TD
 | 011-N11 | 구현 | 서브 | 011-N4·011-N9 | — | — | 완료 | `docs/dev/plan/nodes/011-N11.md` |
 | 011-N12 | 실행 | 사용자 | 011-N11·011-N21 | — | — | 완료 | `docs/dev/plan/nodes/011-N12.md`(v0.26.1·v0.26.2 공개) |
 | 011-N13 | 연구 | 서브 | 011-N12 | — | — | 완료 | `docs/dev/plan/nodes/011-N13.md` (기존 여정은 본 채널 입력을 못 받음 → 011-N23) |
-| 011-N23 | 구현 | 서브 | 011-N13 | — | `.github/workflows/update-journey.yml` · `tools/update_journey/**` · 그 시험 | 대기 | — |
+| 011-N23 | 구현 | 서브 | 011-N13 | — | `.github/workflows/update-journey.yml` · `tools/update_journey/**` · 그 시험 | 진행 | 위임처: 메인 (메인 워킹트리) |
 | 011-N17 | 실행 | 메인 | 011-N8·011-N9·011-N12 | — | — | 완료 | `docs/dev/plan/nodes/011-N17.md` (https://klarjk.github.io/yakdong-rx/ 게시) |
 | 011-N14 | 실행 | 사용자 | 011-N13·011-N17·011-N23 | — | — | 대기 | — |
 | 011-N15 | 연구 | 메인 | 011-N14 | — | — | 대기 | — |
