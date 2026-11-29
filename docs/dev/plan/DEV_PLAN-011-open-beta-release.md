@@ -143,7 +143,7 @@ flowchart TD
 | 011-N18 | 실행 | 메인 | 011-N15(서명 갈래면 011-N16) | — | — | 대기 | — |
 | 011-N19 | 실행 | 사용자 | 011-N18 | — | — | 대기 | — |
 | 011-N20 | 실행 | 사용자 | 011-N22 | — | — | 완료 | `docs/dev/plan/nodes/011-N20.md` · 링크 `DECISIONS-011.md` #1 |
-| 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리 `src/yakdong_rx/report.py`의 `CHANNELS`(011-N7) · `site/**` · `README.md` · `docs/guide/report.md`(구글 폼 링크 자리, 011-N6 제안) | 대기 | — |
+| 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리 `src/yakdong_rx/report.py`의 `CHANNELS`(011-N7) · `site/**` · `README.md` · `docs/guide/report.md`(구글 폼 링크 자리, 011-N6 제안) | 진행 | 위임처: 메인 · 메인 워킹트리 |
 | 011-N22 | 실행 | 메인 | 011-N6·011-N7 | — | — | 완료 | `docs/dev/plan/nodes/011-N22.md` |
 
 - 상태: 대기 / 진행 / 완료 / 실패 / 건너뜀
