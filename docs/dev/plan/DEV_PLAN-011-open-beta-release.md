@@ -138,7 +138,7 @@ flowchart TD
 | 011-N11 | 구현 | 서브 | 011-N4·011-N9 | — | — | 완료 | `docs/dev/plan/nodes/011-N11.md` |
 | 011-N12 | 실행 | 사용자 | 011-N11·011-N21 | — | — | 완료 | `docs/dev/plan/nodes/011-N12.md`(v0.26.1·v0.26.2 공개) |
 | 011-N13 | 연구 | 서브 | 011-N12 | — | — | 완료 | `docs/dev/plan/nodes/011-N13.md` (기존 여정은 본 채널 입력을 못 받음 → 011-N23) |
-| 011-N23 | 구현 | 서브 | 011-N13 | — | `.github/workflows/update-journey.yml` · `tools/update_journey/**` · 그 시험 | 진행 | 위임처: 메인 (메인 워킹트리) |
+| 011-N23 | 구현 | 서브 | 011-N13 | — | `.github/workflows/update-journey.yml` · `tools/update_journey/**` · 그 시험 | 완료 | `docs/dev/plan/nodes/011-N23.md` (본 채널 여정 46251359746 성공 — 성공 조건 3의 러너 여정 충족) |
 | 011-N17 | 실행 | 메인 | 011-N8·011-N9·011-N12 | — | — | 완료 | `docs/dev/plan/nodes/011-N17.md` (https://klarjk.github.io/yakdong-rx/ 게시) |
 | 011-N14 | 실행 | 사용자 | 011-N13·011-N17·011-N23 | — | — | 대기 | — |
 | 011-N15 | 연구 | 메인 | 011-N14 | — | — | 대기 | — |
@@ -161,8 +161,6 @@ flowchart TD
 쓰지 않는다. 화면 사진은 `-dev` 자료 폴더의 가짜 환자(`홍길동`·`0001`)로만 찍는다. 문구는
 `docs/dev/research/legal-positioning.md` ④의 금지 표현(「안전합니다」·「법 준수」·「처방 추천」류)을 쓰지 않고, 「자료를 보내지
 않는다」를 쓸 때는 「이 판 기준」과 업데이트 확인 예외를 함께 적는다(CLAUDE.md 설계 규칙).
-
-**011-N23** — 011-N13 「계획 변경 제안」대로 러너 여정(`update-journey.yml`·`tools/update_journey/`)에 본 채널 정방향 모드를 더한다: 입력 `channel`(기본 test), stable이면 옛 판을 공개 릴리스(`old_release_tag`, 지금 v0.26.1) 자산에서 받아 `k1` 서명·SHA-256·크기·`gh attestation verify`로 확인하고, 최신 표시·판 내림·변조 장면을 건너뛴 채 옛 판 설치 → 새 판 받기 → 다음 기동 교체만 본다. stable에서 `gh release edit`·토큰 경로를 막는 가드와 그 시험을 먼저 둔다. 공개 릴리스는 읽기만 한다. 구현 뒤 main에 푸시하고 stable 모드로 1회 돌려 성공 조건 3의 러너 여정을 채운다. 산출 `docs/dev/plan/nodes/011-N23.md`.
 
 **011-N14** — 원장님. 지인 한의원 2~3곳, 1~2주. 「조작 절차」의 미확인(참여 한의원·연락 방식)을 먼저 닫는다. 건넬 것: 웹페이지
 주소 하나(설치 파일을 따로 보내지 않는다 — 여정 J1부터 본다). 받을 것(점검표 — 011-N6이 낸 `docs/guide/beta-checklist.md`): 윈도우 판·
