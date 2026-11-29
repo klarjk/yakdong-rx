@@ -281,9 +281,32 @@ jobs:
   # 손 실행에서 publish를 켰을 때만 돈다. 이 작업만 쓰기 권한을 받는다. 서명 파일은 만들지 않는다(10-3).
   # 시험 채널은 시험 게시 저장소 하나에 Contents 쓰기만 준 세분 토큰(UPDATE_TEST_TOKEN)으로 올린다.
   # 같은 태그의 릴리스·태그가 이미 있으면 실패한다 — 공개된 릴리스의 자산을 덮지 않는다.
-  publish:
+  # ── 빌드 증명(DEV_PLAN-011 011-N11) ─────────────────────────────────────────────────────
+  # 게시하는 본 채널 빌드의 설치기에만, 설치본 자동 확인까지 통과한 뒤 붙인다. 증명 권한은 이 작업에만 준다 —
+  # 의존성·시험이 도는 build 작업이 신원 토큰을 얻지 못하게. 시험 채널은 시험 게시 저장소로 가므로 뺀다.
+  # 판 정보(update.json)는 원장님 열쇠의 서명이 따로 지킨다 — 증명이 그것을 대신하지 않는다(ADR-006).
+  attest:
     needs: build
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && needs.build.outputs.channel == 'stable' && github.ref == 'refs/heads/main' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: yakdong-rx-setup
+          path: out
+
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/yakdong-rx-setup-${{ needs.build.outputs.version }}.exe
+
+  publish:
+    needs: [build, attest]
+    # 증명 작업이 실패하면 게시하지 않는다. 시험 채널은 증명 작업이 건너뛰어진 채로 게시한다.
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.attest.result != 'failure' && github.event_name == 'workflow_dispatch' && inputs.publish }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

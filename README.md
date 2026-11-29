@@ -122,3 +122,12 @@ uv run python -m yakdong_rx.desktop
 릴리스에는 설치 파일과 함께 `.sha256` 파일이 올라갑니다. PowerShell에서
 `Get-FileHash yakdong-rx-setup-<판 번호>.exe`로 낸 값과 비교하면(대소문자 무시) 내려받는 중에 파일이 깨지지 않았는지
 확인할 수 있습니다. 이 대조는 릴리스 자체가 바꿔치기된 경우까지 막아 주지는 않습니다.
+
+받은 파일이 이 저장소의 윈도우 빌드가 만든 것인지는 빌드 증명으로 확인합니다. [GitHub CLI](https://cli.github.com/)가 있어야 합니다.
+
+```powershell
+gh attestation verify yakdong-rx-setup-<판 번호>.exe -R klarjk/yakdong-rx --signer-workflow klarjk/yakdong-rx/.github/workflows/windows-build.yml
+```
+
+통과하면 어느 커밋에서 어느 빌드 설정으로 만든 파일인지가 함께 나옵니다. 빌드 증명은 게시하는 판의 설치 파일에 붙이며,
+그 전의 시험판에는 없습니다. 증명은 파일의 출처를 알려 줄 뿐이고, 프로그램이 안전하다는 보증은 아닙니다.

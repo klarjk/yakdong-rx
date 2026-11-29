@@ -48,6 +48,18 @@
 
 브라우저나 명령창 없이 앱 창 하나만 뜹니다. 다음은 [첫 실행과 서식 준비](first-run.md)입니다.
 
+## 받은 파일 확인하기 (선택)
+
+받은 설치 파일이 이 저장소의 윈도우 빌드에서 나온 것인지 확인할 수 있습니다. 하지 않아도 설치에는 지장이 없습니다.
+[GitHub CLI](https://cli.github.com/)를 깐 뒤 설치 파일이 있는 폴더의 PowerShell에서 아래를 칩니다.
+
+```powershell
+gh attestation verify yakdong-rx-setup-<판 번호>.exe -R klarjk/yakdong-rx --signer-workflow klarjk/yakdong-rx/.github/workflows/windows-build.yml
+```
+
+「Verification succeeded」가 나오면 이 저장소의 윈도우 빌드가 만든 파일이라는 사실만 확인된 것입니다. 출처를 알려 줄 뿐이고,
+프로그램이 안전하다는 보증은 아닙니다.
+
 ## 잘 안 될 때
 
 - **「화면 부품(WebView2)을 설치하지 못했습니다」** — 인터넷에 연결한 뒤 설치 파일을 다시 실행합니다.
