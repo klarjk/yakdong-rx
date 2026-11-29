@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 보안 취약점 알리기(비공개)
+    url: https://github.com/klarjk/yakdong-rx/security/advisories/new
+    about: 다른 사람이 자료를 엿보거나 바꿀 수 있는 문제는 공개 게시판이 아니라 이 비공개 창구로 알려 주세요.
