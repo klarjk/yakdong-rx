@@ -2,6 +2,12 @@
 
     python -I tools/update_journey/journey.py --old <옛 판 설치기> --old-version <판> --low-version <판> \
         --target-version <판> --repo <소유자/시험 저장소> --out <폴더>
+    python -I tools/update_journey/journey.py --channel stable --old <옛 판 설치기> --old-version <판> \
+        --target-version <판> --repo <소유자/공개 저장소> --out <폴더>
+
+본 채널(`--channel stable`, 011-N23)은 정방향 한 줄만 본다 — 옛 판 설치 → 새 판 받기 → 다음 기동 교체. 공개 저장소의
+최신 표시를 바꾸는 장면(판 내림·변조·적용 중 더블클릭·⑨·공백 경로)은 건너뛰고, gh는 읽기만 하며 토큰을 받지 않는다.
+옛 판 설치기 곁의 판 정보·서명(공개 릴리스 자산)을 `k1`·크기·SHA-256으로 먼저 대 본다.
 
 GitHub 윈도우 빌드 기계에서만 돈다(설치본을 깔고 앱·설치기를 강제로 끝내고, 시험 저장소의 최신 릴리스 표시를 바꾼다).
 환자 등록을 하지 않는다. 시험 저장소의 낮은 판·대상 판 릴리스는 원장님이 서명해 공개해 둔 것이다(006-N13).
@@ -46,6 +52,12 @@ SIG_NAME = INFO_NAME + ".sig"
 #: 시험 채널 공개 열쇠 `t1`(src/yakdong_rx/update.py TRUSTED_KEYS["test"]와 같아야 한다 — 시험이 견준다).
 #: 러너의 `python -I`에는 cryptography가 없어 아래 순수 파이썬 검증(RFC 8032)으로 대 본다.
 TEST_KEY_T1 = "5LAnRnjKmR8INTOxEN2x+i7u2XgxuvJEUsr3gtTpHQY="
+#: 본 채널 공개 열쇠 `k1`(src/yakdong_rx/update.py TRUSTED_KEYS["stable"]와 같아야 한다 — 시험이 견준다).
+STABLE_KEY_K1 = "qLtrvRXMlMWxH/RKB1iHngmxq3pY/dCmnP5SPFUn4rA="
+#: 이번 여정의 채널. main이 정한다. stable이면 gh 쓰기와 최신 표시 바꾸기를 막는다.
+_CHANNEL = "test"
+#: 본 채널에서 허용하는 gh 하위 명령 — 공개 릴리스를 읽기만 한다.
+_READ_ONLY_GH = {("release", "view"), ("release", "download")}
 SILENT_INSTALL = ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"]
 DETACHED = 0x00000008 | 0x00000200  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP — 앱 opener와 같다
 SPACED_APP_DIR = Path(r"C:\yrx journey\app dir")
@@ -499,7 +511,14 @@ def run_apply_setup(label: str, setup: Path, exe: Path, log: Path, timeout: floa
 _TOKEN = ""
 
 
+def refuse_write(channel: str, args: tuple) -> None:
+    """본 채널이면 읽기(release view·download) 밖의 gh 호출을 거절한다 — 실사용자가 보는 릴리스를 건드리지 않는다."""
+    if channel != "test" and tuple(args[:2]) not in _READ_ONLY_GH:
+        raise RuntimeError(f"gh {' '.join(args[:2])} is not allowed on the {channel} channel (read only)")
+
+
 def gh(*args: str) -> str:
+    refuse_write(_CHANNEL, args)
     env = dict(os.environ, GH_TOKEN=_TOKEN)
     done = subprocess.run(["gh", *args], capture_output=True, text=True, env=env, timeout=120)
     if done.returncode != 0:
@@ -582,13 +601,47 @@ def ed25519_ok(public: bytes, message: bytes, signature: bytes) -> bool:
     return _ed_equal(_ed_mul(s, base), _ed_add(r, _ed_mul(h, a)))
 
 
+def channel_key() -> str:
+    return STABLE_KEY_K1 if _CHANNEL == "stable" else TEST_KEY_T1
+
+
 def pair_ok(info: bytes, sig: bytes) -> bool:
-    """판 정보와 서명이 `t1`으로 맞는 한 쌍인가(앱의 _verify_signature와 같은 읽기)."""
+    """판 정보와 서명이 이번 채널 열쇠(`t1`·`k1`)로 맞는 한 쌍인가(앱의 _verify_signature와 같은 읽기)."""
     try:
         signature = base64.b64decode(sig.strip(), validate=True)
     except ValueError:
         return False
-    return ed25519_ok(base64.b64decode(TEST_KEY_T1), info, signature)
+    return ed25519_ok(base64.b64decode(channel_key()), info, signature)
+
+
+def check_old_release(info: bytes, sig: bytes, installer: Path, version: str) -> list[str]:
+    """옛 판 릴리스 자산이 이번 채널 열쇠로 서명된 그 판이고 설치기가 판 정보의 크기·해시와 같은가. 어긋난 칸 이름들."""
+    try:
+        data = json.loads(info)
+    except ValueError:
+        return ["info"]
+    if not isinstance(data, dict):
+        return ["info"]
+    problems = []
+    if not pair_ok(info, sig):
+        problems.append("signature")
+    if data.get("product") != "yakdong-rx" or data.get("key_id") != ("k1" if _CHANNEL == "stable" else "t1"):
+        problems.append("key_id")
+    if data.get("channel") != _CHANNEL:
+        problems.append("channel")
+    if data.get("version") != version:
+        problems.append("version")
+    if data.get("file") != installer.name:
+        problems.append("file")
+    if data.get("size") != installer.stat().st_size:
+        problems.append("size")
+    digest = hashlib.sha256()
+    with open(installer, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    if data.get("sha256") != digest.hexdigest():
+        problems.append("sha256")
+    return problems
 
 
 def _claimed(info: bytes) -> str | None:
@@ -625,7 +678,9 @@ def snapshot_latest(repo: str, label: str) -> dict:
 
 
 def make_latest(repo: str, version: str) -> dict:
-    """최신 표시를 바꾸고, 고정 주소의 판 정보가 그 판이고 서명과 한 쌍일 때까지 기다린다."""
+    """최신 표시를 바꾸고, 고정 주소의 판 정보가 그 판이고 서명과 한 쌍일 때까지 기다린다. 시험 채널 전용."""
+    if _CHANNEL != "test":
+        raise RuntimeError("make_latest is test-channel only")
     gh("release", "edit", f"v{version}", "--repo", repo, "--latest")
     t0 = time.monotonic()
     while time.monotonic() - t0 < 300:
@@ -660,16 +715,24 @@ def guarded(name: str, func) -> None:
 
 
 def main() -> int:
-    global OUT, _TOKEN
+    global OUT, _TOKEN, _CHANNEL
     _TOKEN = os.environ.pop("TEST_REPO_TOKEN", "")
     parser = argparse.ArgumentParser()
-    for name in ("old", "old-version", "low-version", "target-version", "repo", "out"):
+    parser.add_argument("--channel", choices=("test", "stable"), default="test")
+    for name in ("old", "old-version", "target-version", "repo", "out"):
         parser.add_argument("--" + name, required=True)
+    parser.add_argument("--low-version")  # 시험 채널만(판 내림 장면)
     opt = parser.parse_args()
+    _CHANNEL = opt.channel
     if os.environ.get("GITHUB_ACTIONS") != "true":
         sys.exit("GitHub 윈도우 빌드 기계에서만 돌린다")
-    if not _TOKEN:
+    if _CHANNEL == "stable":
+        if _TOKEN:
+            sys.exit("the stable channel takes no token (it only reads public releases)")
+    elif not _TOKEN:
         sys.exit("TEST_REPO_TOKEN is required (test repo token, used only to switch the latest release)")
+    elif not opt.low_version:
+        sys.exit("--low-version is required on the test channel")
     OUT = Path(opt.out).resolve()
     OUT.mkdir(parents=True, exist_ok=True)
     old, repo = Path(opt.old).resolve(), opt.repo
@@ -689,7 +752,20 @@ def main() -> int:
         if not ok:
             sys.exit("signed, published releases are missing in the test repo (006-N13)")
 
-    guarded("preflight", s_preflight)
+    # 0(본 채널). 옛 판 릴리스 자산이 k1으로 서명된 그 판이고, 고정 주소가 이미 대상 판의 서명된 판 정보를 내주는가.
+    # 최신 표시는 건드리지 않는다 — 대상 판이 이미 Latest여야 한다(011-N13).
+    def s_preflight_stable() -> None:
+        problems = check_old_release((old.parent / INFO_NAME).read_bytes(), (old.parent / SIG_NAME).read_bytes(),
+                                     old, old_v)
+        served = snapshot_latest(repo, "00-latest")
+        higher = tuple(map(int, target_v.split("."))) > tuple(map(int, old_v.split(".")))
+        ok = not problems and higher and served["pair_ok"] and served["info_version"] == target_v
+        emit({"scenario": "00-preflight-stable", "pass": ok, "old_release_problems": problems, "target_higher": higher,
+              "latest": served})
+        if not ok:
+            sys.exit("old release assets do not verify, or latest is not a signed target version")
+
+    guarded("preflight", s_preflight_stable if _CHANNEL == "stable" else s_preflight)
 
     # ① 옛 판 설치 + 첫 기동(자료 폴더가 생긴다)
     def s_install_old() -> None:
@@ -719,7 +795,8 @@ def main() -> int:
               "pass": bool(lines) and "result=no_update" in lines[-1] and summary["pending"] is None
               and not any(n.endswith((".exe", ".part")) for n in summary["update_files"])})
 
-    guarded("downgrade", s_downgrade)
+    if _CHANNEL == "test":
+        guarded("downgrade", s_downgrade)
 
     def download_target(label: str) -> dict:
         clear_last_check()
@@ -739,7 +816,7 @@ def main() -> int:
 
     # ② 받기 — 확인을 앞당기는 시험 전용 길 없이 last_check만 비우고 60초 뒤 확인을 기다린다
     def s_download() -> None:
-        latest = make_latest(repo, target_v)
+        latest = make_latest(repo, target_v) if _CHANNEL == "test" else "unchanged"
         result = download_target("02-download-target")
         result["latest"] = latest
         if result["pass"]:
@@ -747,6 +824,11 @@ def main() -> int:
         emit(result)
 
     guarded("download", s_download)
+
+    def verdict() -> int:
+        failed = [r["scenario"] for r in RESULTS if r.get("pass") is False]
+        print("FAILED: " + ", ".join(failed) if failed else "ALL JUDGED SCENARIOS PASSED", flush=True)
+        return 1 if failed else 0
 
     # ⑥ 검증 실패 — 받아 둔 설치기 한 바이트를 바꾸면 깔지 않고 옛 판이 평소대로 뜬다(깔기 직전 재검증, 6-4)
     def s_tamper() -> None:
@@ -770,7 +852,8 @@ def main() -> int:
         emit(result)
         emit(download_target("06b-download-again-after-tamper"))
 
-    guarded("tamper", s_tamper)
+    if _CHANNEL == "test":  # 변조 뒤 다시 받기는 실패 횟수를 남긴다 — 본 채널 정방향만 보는 여정에서는 하지 않는다
+        guarded("tamper", s_tamper)
 
     def real_apply(label: str, during=None) -> dict:
         """받아 둔 새 판을 앱 기동으로 깐다(켤 때 깔기). ``during(t0, now, setup_seen)``은 매 고리에서 불린다."""
@@ -831,6 +914,13 @@ def main() -> int:
         emit({"scenario": "03b-close-new", "close": close_app()})
 
     guarded("apply", s_apply)
+    if _CHANNEL == "stable":
+        # 정방향 넷이 모두 판정돼 통과했어야 한다 — 빠진 장면을 통과로 읽지 않는다
+        judged = {r["scenario"] for r in RESULTS if r.get("pass") is True}
+        missing = {"00-preflight-stable", "01-install-old", "02-download-target", "03-apply-on-launch"} - judged
+        if missing:
+            emit({"scenario": "stable-forward-incomplete", "pass": False, "missing": sorted(missing)})
+        return verdict()  # 아래 장면은 옛 판을 다시 깔거나 시험 판 설치기를 쓴다 — 시험 채널이 맡는다
 
     # ⑧ 적용 중 더블클릭(③과 따로) — 설치기 프로세스를 본 순간(그때는 넘김 뮤텍스만 있고 설치기 뮤텍스는 아직 없다.
     # 설치기 뮤텍스 갈래는 09f 연타와 11 손 설치가 잰다) 띄운 실행이 창·상자 없이 1초 안에 0으로 끝나고, 설치는 그대로 깔린다.
@@ -1106,10 +1196,7 @@ def main() -> int:
         close_app()
 
     guarded("spaces", s_spaces)
-
-    failed = [r["scenario"] for r in RESULTS if r.get("pass") is False]
-    print("FAILED: " + ", ".join(failed) if failed else "ALL JUDGED SCENARIOS PASSED", flush=True)
-    return 1 if failed else 0
+    return verdict()
 
 
 if __name__ == "__main__":

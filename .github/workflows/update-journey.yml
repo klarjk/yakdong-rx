@@ -4,17 +4,27 @@
 #   update_channel=test · version=<옛 판> · publish=false
 # 그 실행 번호를 build_run에 넣어 이 작업을 돌린다. 시험 게시 저장소에는 낮은 판·대상 판이 서명·공개돼 있어야 한다(006-N13).
 # 여정은 시험 저장소의 "최신 릴리스" 표시를 바꾼다(낮은 판 ↔ 대상 판) — 그 토큰은 시험 저장소 하나에 Contents 쓰기만 있다.
+#
+# 본 채널(channel=stable, 011-N23)은 정방향만 본다 — 옛 판을 공개 릴리스 v<old_version> 자산에서 받아 빌드 증명·k1 서명·
+# 크기·해시를 확인하고, 이미 Latest인 대상 판(target_version)으로 다음 기동에 바뀌는지 본다. 공개 릴리스는 읽기만 하고
+# 시험 저장소 토큰을 넘기지 않는다. build_run·low_version은 쓰지 않고, old_version·target_version은 직접 넣는다
+# (예: old_version=0.26.1 · target_version=0.26.2).
 name: update-journey
 
 on:
   workflow_dispatch:
     inputs:
+      channel:
+        description: "test: 시험 저장소 전 장면 / stable: 공개 저장소 정방향만"
+        type: choice
+        options: [test, stable]
+        default: test
       build_run:
-        description: "옛 판을 만든 windows-build 실행 번호(같은 커밋·시험 채널·성공)"
+        description: "(test) 옛 판을 만든 windows-build 실행 번호(같은 커밋·시험 채널·성공)"
         type: string
-        required: true
+        required: false
       old_version:
-        description: "옛 판(설치해 두고 갱신을 기다리는 판)"
+        description: "옛 판(설치해 두고 갱신을 기다리는 판). stable이면 공개 릴리스 v<old_version>의 판"
         type: string
         default: "0.2.0"
       low_version:
@@ -22,19 +32,21 @@ on:
         type: string
         default: "0.1.0"
       target_version:
-        description: "옛 판보다 높은 시험 판(갱신 대상)"
+        description: "옛 판보다 높은 판(갱신 대상). stable이면 지금 Latest인 판"
         type: string
         default: "0.3.0"
 
 permissions:
   contents: read
   actions: read # 옛 판 설치기 결과물을 앞 실행에서 받는다
+  attestations: read # (stable) 옛 판 설치기의 빌드 증명을 확인한다
 
 jobs:
   journey:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
+      CHANNEL: ${{ inputs.channel }}
       BUILD_RUN: ${{ inputs.build_run }}
       OLD_VERSION: ${{ inputs.old_version }}
       LOW_VERSION: ${{ inputs.low_version }}
@@ -50,6 +62,7 @@ jobs:
 
       # 입력은 환경 변수로만 받는다. 옛 판이 이 커밋·시험 채널 빌드인지 확인한 뒤 받는다(ADR-006 10-3 0단계).
       - name: Fetch the old installer from the build run
+        if: ${{ inputs.channel == 'test' }}
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -66,6 +79,21 @@ jobs:
           $info = Get-Content packaging/journey-in/yakdong-rx-update.json -Raw | ConvertFrom-Json
           if ($info.channel -ne "test" -or $info.version -ne $env:OLD_VERSION) { throw "build run is not the test-channel old version" }
 
+      # 본 채널 옛 판은 공개 릴리스 자산이다. 빌드 증명을 먼저 보고, 서명·크기·해시는 여정 0단계가 k1으로 대 본다.
+      - name: Fetch the old installer from the public release
+        if: ${{ inputs.channel == 'stable' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          foreach ($v in $env:OLD_VERSION, $env:TARGET_VERSION) {
+            if ($v -cnotmatch '^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}\z') { throw "version must look like X.Y.Z" }
+          }
+          gh release download "v$env:OLD_VERSION" --repo klarjk/yakdong-rx --dir packaging/journey-in --pattern "yakdong-rx-setup-$env:OLD_VERSION.exe" --pattern yakdong-rx-update.json --pattern yakdong-rx-update.json.sig
+          if ($LASTEXITCODE -ne 0) { throw "download failed" }
+          gh attestation verify "packaging/journey-in/yakdong-rx-setup-$env:OLD_VERSION.exe" -R klarjk/yakdong-rx --signer-workflow klarjk/yakdong-rx/.github/workflows/windows-build.yml --source-ref refs/heads/main --deny-self-hosted-runners
+          if ($LASTEXITCODE -ne 0) { throw "attestation verify failed" }
+
       - name: Set display resolution
         shell: pwsh
         continue-on-error: true
@@ -75,9 +103,15 @@ jobs:
         shell: pwsh
         timeout-minutes: 70
         env:
-          TEST_REPO_TOKEN: ${{ secrets.UPDATE_TEST_TOKEN }}
+          # 본 채널에는 시험 저장소 토큰을 넘기지 않는다(여정이 토큰을 보면 멈춘다)
+          TEST_REPO_TOKEN: ${{ inputs.channel == 'test' && secrets.UPDATE_TEST_TOKEN || '' }}
         run: |
-          python -I tools/update_journey/journey.py --old "packaging/journey-in/yakdong-rx-setup-$env:OLD_VERSION.exe" --old-version $env:OLD_VERSION --low-version $env:LOW_VERSION --target-version $env:TARGET_VERSION --repo klarjk/yakdong-rx-update-test --out "$env:RUNNER_TEMP/update-journey"
+          $old = "packaging/journey-in/yakdong-rx-setup-$env:OLD_VERSION.exe"
+          if ($env:CHANNEL -ceq "stable") {
+            python -I tools/update_journey/journey.py --channel stable --old $old --old-version $env:OLD_VERSION --target-version $env:TARGET_VERSION --repo klarjk/yakdong-rx --out "$env:RUNNER_TEMP/update-journey"
+          } else {
+            python -I tools/update_journey/journey.py --old $old --old-version $env:OLD_VERSION --low-version $env:LOW_VERSION --target-version $env:TARGET_VERSION --repo klarjk/yakdong-rx-update-test --out "$env:RUNNER_TEMP/update-journey"
+          }
           if ($LASTEXITCODE -ne 0) { throw "journey failed" }
 
       # 환자 등록을 하지 않는 여정이다. 앱 로그에는 환자 정보가 실리지 않는다(설계 규칙). 설치 기록에는 러너 사용자 이름이 든다.
