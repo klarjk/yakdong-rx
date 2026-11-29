@@ -19,10 +19,12 @@ from pathlib import Path
 from typing import Sequence
 
 from fastapi import FastAPI, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.responses import FileResponse, PlainTextResponse, Response
+from starlette.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 
 from yakdong_rx import (
     backup,
@@ -211,6 +213,13 @@ def create_app(
                 status_code=503,
             )
         return FileResponse(index_file, headers=_PAGE_HEADERS)
+
+    @application.exception_handler(RequestValidationError)
+    async def validation_error(_request: Request, exc: RequestValidationError) -> JSONResponse:
+        """모양이 틀린 요청의 422. 기본 응답은 보낸 값(``input``)을 되돌려 준다 — 환자 이름이 실릴 수 있어
+        종류·자리·문장만 남긴다."""
+        errors = [{"type": e["type"], "loc": e["loc"], "msg": e["msg"]} for e in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
     application.include_router(routes_common.router)
     application.include_router(routes_rx.router)

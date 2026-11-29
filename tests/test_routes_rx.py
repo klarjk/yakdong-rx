@@ -145,6 +145,18 @@ def test_blocking_reason_returns_422_with_blocking_and_warnings_and_saves_nothin
     assert query(db_path, "SELECT COUNT(*) AS n FROM prescription")[0]["n"] == 0
 
 
+def test_save_shape_rejection_goes_through_global_handler_without_echoing_values(client):
+    # 문턱이 아닌 거절은 _SaveRoute가 다시 던진다 — 전역 422 처리기를 지나 보낸 값이 돌아오지 않는다(대장 #27)
+    pid = register(client)
+    draft = draft_body(memo=["홍길동 메모"])
+
+    response = post(client, "/api/prescription", save_body(pid, draft))
+
+    assert response.status_code == 422
+    assert "홍길동" not in response.text
+    assert all(set(e) == {"type", "loc", "msg"} for e in response.json()["detail"])
+
+
 def test_text_over_request_threshold_returns_blocking_sentence_and_saves_nothing(client, db_path):
     pid = register(client)
     draft = draft_body(memo="가" * 1001)

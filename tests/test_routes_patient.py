@@ -206,3 +206,14 @@ def test_chart_no_conflicts_without_token_is_401(client):
     response = client.get("/api/patients/chart-no-conflicts", headers={"sec-fetch-site": "same-origin"})
 
     assert response.status_code == 401
+
+
+def test_validation_error_does_not_echo_submitted_values(client):
+    # 모양이 틀린 요청의 422가 보낸 값을 되돌려 주지 않는다 — 환자 이름이 응답·화면 엔진에 다시 실리지 않게(대장 #27)
+    response = post(client, "/api/patients", {"chart_no": "0001", "name": ["홍길동"]})
+
+    assert response.status_code == 422
+    assert "홍길동" not in response.text
+    errors = response.json()["detail"]
+    assert errors and all(set(e) == {"type", "loc", "msg"} for e in errors)
+    assert errors[0]["loc"][-1] == "name"
