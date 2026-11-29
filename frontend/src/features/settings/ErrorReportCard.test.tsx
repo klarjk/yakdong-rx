@@ -80,8 +80,8 @@ describe("신고 창구", () => {
     await user.click(await screen.findByRole("button", { name: "게시판 열기" }));
 
     expect(posted).toHaveLength(1);
-    expect(posted[0].path).toBe("POST /api/common/error-report/channel/github/open");
-    expect(posted[0].body).not.toContain("http");
+    expect(posted[0]?.path).toBe("POST /api/common/error-report/channel/github/open");
+    expect(posted[0]?.body).not.toContain("http");
     expect(screen.queryByText("브라우저를 열지 못했습니다.")).not.toBeInTheDocument();
   });
 

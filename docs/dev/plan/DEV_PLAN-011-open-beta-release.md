@@ -128,8 +128,8 @@ flowchart TD
 | 011-N3 | 조사 | 서브 | — | — | — | 완료 | `docs/dev/research/third-party-licenses.md` · `docs/dev/plan/nodes/011-N3.md` |
 | 011-N4 | 조사 | 서브 | — | — | — | 완료 | `docs/dev/research/code-signing-options.md` · `docs/dev/plan/nodes/011-N4.md` |
 | 011-N5 | 디자인 | 메인 | — | — | — | 완료 | `docs/dev/design/landing-page/spec.md` · `docs/dev/plan/nodes/011-N5.md` |
-| 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 완료 | `docs/dev/plan/nodes/011-N6.md` · 브랜치 node/011-n6(합류 011-N22 대기, 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n6`) |
-| 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` · `src/yakdong_rx/opener.py` · `src/yakdong_rx/report.py` · `src/yakdong_rx/routes_common.py` · 그 시험(2026-11-29 넓힘 — 신고 주소 고정 값·여는 길) | 완료 | `docs/dev/plan/nodes/011-N7.md` · 브랜치 node/011-n7(합류 011-N22 대기, 워크트리 `/Users/klar/Projects/yakdong-rx-nodes/011-n7`) |
+| 011-N6 | 구현 | 서브 | 011-N1·011-N3 | — | `README.md` · `docs/guide/**` · `SECURITY.md` · `.github/ISSUE_TEMPLATE/**` · `docs/dev/plan/FOLLOWUP.md` | 완료 | `docs/dev/plan/nodes/011-N6.md` · main 합류(011-N22) |
+| 011-N7 | 구현 | 서브 | 011-N3 | — | `tools/`(라이선스 고지 생성) · `packaging/**` · `.github/workflows/windows-build.yml` · `frontend/src/features/settings/**` · `src/yakdong_rx/opener.py` · `src/yakdong_rx/report.py` · `src/yakdong_rx/routes_common.py` · 그 시험(2026-11-29 넓힘 — 신고 주소 고정 값·여는 길) | 완료 | `docs/dev/plan/nodes/011-N7.md` · main 합류(011-N22) |
 | 011-N8 | 구현 | 서브 | 011-N4·011-N5·011-N22 | — | `site/**` · `.github/workflows/`(페이지 게시, 새 파일) | 대기 | — |
 | 011-N9 | 실행 | 메인 | 011-N2·011-N22(갈래면 011-N10) | 이력 문제 없음·고칠 수 있음(「지울 수 없음」이면 011-N10 뒤) | — | 대기 | — |
 | 011-N10 | 연구 | 메인 | 011-N2 | 이력에 지울 수 없는 문제 | — | 대기 | — |
@@ -144,7 +144,7 @@ flowchart TD
 | 011-N19 | 실행 | 사용자 | 011-N18 | — | — | 대기 | — |
 | 011-N20 | 실행 | 사용자 | 011-N22 | — | — | 대기 | — |
 | 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리 `src/yakdong_rx/report.py`의 `CHANNELS`(011-N7) · `site/**` · `README.md` · `docs/guide/report.md`(구글 폼 링크 자리, 011-N6 제안) | 대기 | — |
-| 011-N22 | 실행 | 메인 | 011-N6·011-N7 | — | — | 진행 | 위임처 메인 |
+| 011-N22 | 실행 | 메인 | 011-N6·011-N7 | — | — | 완료 | `docs/dev/plan/nodes/011-N22.md` |
 
 - 상태: 대기 / 진행 / 완료 / 실패 / 건너뜀
 - 011-N8 사양서: docs/dev/design/landing-page/spec.md (확정 시안 mockup.html 같은 폴더)
@@ -166,8 +166,6 @@ flowchart TD
 사양서의 면책 문장(「전자서명이나 진료기록 보관을 위해 만든 프로그램이 아닙니다」)과 구글 폼 칸의 「만든 사람만 봅니다」는
 011-N1 산출로 대조해 고친다. 엑셀 파일 모양은 「양식」, 처방 구성은 「서식」으로 가려 쓴다(사양서·확정 전제).
 보강(011-N1·011-N4 회수): 내려받기 단추는 릴리스 페이지(`releases/latest`) 연결이 기본이다 — 설치 파일 이름에 판 번호가 있어 `latest/download/<자산>` 고정 주소가 안 된다. 고정 이름 복사본 자산은 `publish`·`make_update_info.py`·ADR-006 자산 이름에 닿으므로 011-N11 범위로 넘긴다(`code-signing-options.md` §2-4). 「만든 사람만 봅니다」는 `public-release-legal.md` §4-9대로 고친다.
-
-**011-N22** — 합류. 머지 뒤 011-N7 노드 파일 끝에 「계획서에서 옮긴 실행 지시」로 011-N7 지시 문단(커밋 f543975에서 계획서에서 지운 원문, `git show f543975^:docs/dev/plan/DEV_PLAN-011-open-beta-release.md`)을 붙이고, 011-N6 노드 파일에도 같은 식으로 011-N6 지시 문단(커밋 943c5c2의 부모 판 계획서)을 붙인다. 머지 뒤 `.github/workflows/windows-build.yml` 168줄 주석이 옮겨진 README 절을 가리키므로 새 자리로 고친다(011-N6 발견). `parallel.md` 「병렬 구현 노드의 격리와 합류」 4번대로 node/011-n6 → node/011-n7 순서로 main에 머지, 전체 시험 1회, 합쳐진 트리에서 e2e 1회. 011-N7 워크트리의 `frontend/.venv`(gen:api가 만든 것)는 머지 대상이 아니다. 워크트리 시험은 `PYTHONPATH=<워크트리>/src`를 붙여야 워크트리 코드를 본다(011-N7 발견) — 합류는 메인 워킹트리에서 하므로 해당 없음.
 
 **011-N9** — 되돌릴 수 없다. 순서: ① 011-N2 판정이 「없음」이거나 「고칠 수 있음」의 정리가 끝났는지 확인 ② 낡은 릴리스
 초안(v0.1.0) 삭제, 남길 필요 없는 빌드 실행 기록·산출물 삭제, 시험 저장소의 처분(남김·보관 처리)을 원장님께 여쭘 ③ 저장소
