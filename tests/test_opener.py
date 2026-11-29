@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import webbrowser
 from pathlib import Path
 
 import pytest
@@ -69,3 +70,22 @@ def test_other_platforms_raise_not_implemented(tmp_path: Path, monkeypatch: pyte
     # Act & Assert
     with pytest.raises(NotImplementedError):
         opener.open_path(tmp_path / "a.xlsx")
+
+
+def test_open_url_hands_the_address_to_webbrowser_and_returns_its_result(monkeypatch: pytest.MonkeyPatch):
+    # Arrange
+    calls: list[str] = []
+    monkeypatch.setattr(webbrowser, "open", lambda url: calls.append(url) or True)
+
+    # Act
+    result = opener.open_url("https://example.invalid/new")
+
+    # Assert
+    assert calls == ["https://example.invalid/new"]
+    assert result is True
+
+
+def test_open_url_returns_false_when_webbrowser_could_not_open(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(webbrowser, "open", lambda url: False)
+
+    assert opener.open_url("https://example.invalid/new") is False

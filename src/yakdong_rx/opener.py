@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import webbrowser
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -31,6 +32,15 @@ def open_path(path: Path) -> None:
         subprocess.run(["open", "--", str(path)], check=True)  # noqa: S603,S607
     else:
         raise NotImplementedError("윈도우·맥 밖에서는 열기를 지원하지 않습니다")
+
+
+def open_url(url: str) -> bool:
+    """서버가 쥔 고정 주소(신고 창구, ``report.CHANNELS``)를 기본 브라우저에 넘긴다(DEV_PLAN-011 011-N7).
+
+    앱은 그 주소에 요청을 보내지 않는다 — 브라우저가 연다. 표준 ``webbrowser``를 쓴다(윈도우는 연결 프로그램,
+    맥은 ``open``). 화면이 보낸 주소를 여기 넘기지 않는다. 넘겼으면 참.
+    """
+    return webbrowser.open(url)
 
 
 def start_installer(path: Path, args: Sequence[str]) -> None:

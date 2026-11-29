@@ -1,0 +1,4 @@
+OpenSSL (cryptography 윈도우 휠에 정적으로 묶임)
+
+cryptography 46.0.7 윈도우 휠의 _rust.pyd에는 OpenSSL 3이 정적으로 묶여 있다. OpenSSL 3은 Apache License 2.0이며,
+그 전문은 위 cryptography 절의 LICENSE.APACHE와 같다. 소스: https://www.openssl.org/source/

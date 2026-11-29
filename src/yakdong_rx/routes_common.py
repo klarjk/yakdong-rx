@@ -39,11 +39,21 @@ def boot(request: Request) -> BootInfo:
     return BootInfo(notices=_boot_notices(request))
 
 
+class ReportChannel(BaseModel):
+    """신고 창구. 화면은 ``key``로 열기를 요청한다 — 주소를 보내지 않는다. ``url``은 직접 입력용으로 보인다."""
+
+    key: str
+    label: str
+    url: str
+    note: str
+
+
 class ErrorReportContents(BaseModel):
-    """보고 파일에 들어가는 것·들어가지 않는 것. 설정 화면 카드가 이 글자를 그대로 보인다."""
+    """보고 파일에 들어가는 것·들어가지 않는 것과 신고 창구. 설정 화면 카드가 이 글자를 그대로 보인다."""
 
     included: list[str]
     excluded: list[str]
+    channels: list[ReportChannel]
 
 
 class ErrorReportMade(BaseModel):
@@ -62,7 +72,11 @@ class ErrorReportOpened(BaseModel):
 
 @router.get("/error-report")
 def error_report_contents() -> ErrorReportContents:
-    return ErrorReportContents(included=list(report.INCLUDED), excluded=list(report.EXCLUDED))
+    return ErrorReportContents(
+        included=list(report.INCLUDED),
+        excluded=list(report.EXCLUDED),
+        channels=[ReportChannel(key=c.key, label=c.label, url=c.url, note=c.note) for c in report.CHANNELS],
+    )
 
 
 @router.post("/error-report", responses={409: {"model": ErrorReportFailed}})
@@ -81,6 +95,17 @@ def make_error_report() -> ErrorReportMade:
 def open_error_report_folder() -> ErrorReportOpened:
     """보고 폴더를 연다. 화면이 경로를 보내는 자리가 없다(ADR-002 7-1)."""
     return ErrorReportOpened(opened=report.open_folder())
+
+
+@router.post("/error-report/channel/{key}/open", responses={404: {"model": ErrorReportFailed}})
+def open_report_channel(key: str) -> ErrorReportOpened:
+    """신고 창구를 브라우저로 연다. 여는 주소는 서버 표(``report.CHANNELS``)의 값뿐이다(DEV_PLAN-011 011-N7)."""
+    opened = report.open_channel(key)
+    if opened is None:
+        return JSONResponse(  # type: ignore[return-value]
+            status_code=404, content=ErrorReportFailed(message="없는 신고 창구입니다.").model_dump()
+        )
+    return ErrorReportOpened(opened=opened)
 
 
 def settings_snapshot() -> settings.Settings:
