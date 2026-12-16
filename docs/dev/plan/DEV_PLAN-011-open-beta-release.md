@@ -150,6 +150,7 @@ flowchart TD
 | 011-N18 | 실행 | 메인 | 011-N15(서명 갈래면 011-N16) | — | — | 완료 | `docs/release/announcement.md` (짧은 판·긴 판·제목 후보. 식약처 질의 없이 표현 기준으로, `DECISIONS-011.md` #17) |
 | 011-N24 | 구현 | 메인 | 011-N18 | — | `src/yakdong_rx/resources/builtin_formulas/shanghan_jingui.json` · `src/yakdong_rx/config.py` · `tests/test_builtin_data.py` · `docs/DATA-SOURCES.md` · README·웹페이지·소개글의 기본 서식 문구 | 완료 | 상한론·금궤요략 기본 서식 199방(`DECISIONS-011.md` #18). v0.27.0 공개(2026-12-16, 원장님 k1 서명·고정 주소 재검증 통과). 같은 커밋 본 채널 push 빌드의 설치본 확인이 2회 빈 화면으로 실패했으나 맥 E2E 18건 통과·같은 커밋 새 본 채널 빌드 49735681993 통과 — 맥에서 재현 못 함, 러너 일시 문제로 판정. 먼저 푸시한 태그가 초안 만들기를 막아 지우고 다시 돌림 |
 | 011-N19 | 실행 | 사용자 | 011-N18·011-N24 | — | — | 완료 | 2026-12-16 원장님 게시 — 오픈 베타 시작. 운영 약속(README)대로 2026-12-30까지 두 신고 창구 매일 확인 |
+| 011-N25 | 구현 | 메인 | 011-N19 | — | 저장소 밖 프로젝트 스킬(공개하지 않음) · `site/**` · `.github/workflows/windows-build.yml`(고정 이름 설치 파일) | 완료 | 신고 확인 스킬 — GitHub 이슈·폼 응답 시트를 매일 정오(JKLOM 예약)에 모아 분류, 작은 버그만 워크트리에서 재현 시험부터 고쳐 브랜치 커밋, 푸시·합치기·답글은 원장님 승인. 설계 문제·자료 손상은 자동 수정 제외. 내려받기 단추를 `releases/latest/download/yakdong-rx-setup.exe`로 바로 받게 바꿈(2026-12-16) |
 | 011-N20 | 실행 | 사용자 | 011-N22 | — | — | 완료 | `docs/dev/plan/nodes/011-N20.md` · 링크 `DECISIONS-011.md` #1 |
 | 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리 `src/yakdong_rx/report.py`의 `CHANNELS`(011-N7) · `site/**` · `README.md` · `docs/guide/report.md`(구글 폼 링크 자리, 011-N6 제안) | 완료 | `docs/dev/plan/nodes/011-N21.md` |
 | 011-N22 | 실행 | 메인 | 011-N6·011-N7 | — | — | 완료 | `docs/dev/plan/nodes/011-N22.md` |
