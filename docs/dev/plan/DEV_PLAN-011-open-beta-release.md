@@ -148,7 +148,7 @@ flowchart TD
 | 011-N15 | 연구 | 메인 | 011-N14 | — | — | 완료 | `docs/dev/plan/nodes/011-N15.md` (엣지 내려받기 경고를 설명서·웹페이지에 보강. 서명 안 함, 재판정 문턱 오픈 뒤 2주 3건) |
 | 011-N16 | 구현 | 서브 | 011-N15 | 코드 서명을 하기로 판정 | — | 건너뜀 | — |
 | 011-N18 | 실행 | 메인 | 011-N15(서명 갈래면 011-N16) | — | — | 완료 | `docs/release/announcement.md` (짧은 판·긴 판·제목 후보. 식약처 질의 없이 표현 기준으로, `DECISIONS-011.md` #17) |
-| 011-N24 | 구현 | 메인 | 011-N18 | — | `src/yakdong_rx/resources/builtin_formulas/shanghan_jingui.json` · `src/yakdong_rx/config.py` · `tests/test_builtin_data.py` · `docs/DATA-SOURCES.md` · README·웹페이지·소개글의 기본 서식 문구 | 진행 | 상한론·금궤요략 기본 서식 199방(`DECISIONS-011.md` #18). 새 판으로 게시한 뒤 011-N19 |
+| 011-N24 | 구현 | 메인 | 011-N18 | — | `src/yakdong_rx/resources/builtin_formulas/shanghan_jingui.json` · `src/yakdong_rx/config.py` · `tests/test_builtin_data.py` · `docs/DATA-SOURCES.md` · README·웹페이지·소개글의 기본 서식 문구 | 완료 | 상한론·금궤요략 기본 서식 199방(`DECISIONS-011.md` #18). v0.27.0 공개(2026-12-16, 원장님 k1 서명·고정 주소 재검증 통과). 같은 커밋 본 채널 push 빌드의 설치본 확인이 2회 빈 화면으로 실패했으나 맥 E2E 18건 통과·같은 커밋 새 본 채널 빌드 49735681993 통과 — 맥에서 재현 못 함, 러너 일시 문제로 판정. 먼저 푸시한 태그가 초안 만들기를 막아 지우고 다시 돌림 |
 | 011-N19 | 실행 | 사용자 | 011-N18·011-N24 | — | — | 대기 | — |
 | 011-N20 | 실행 | 사용자 | 011-N22 | — | — | 완료 | `docs/dev/plan/nodes/011-N20.md` · 링크 `DECISIONS-011.md` #1 |
 | 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리 `src/yakdong_rx/report.py`의 `CHANNELS`(011-N7) · `site/**` · `README.md` · `docs/guide/report.md`(구글 폼 링크 자리, 011-N6 제안) | 완료 | `docs/dev/plan/nodes/011-N21.md` |
