@@ -18,7 +18,7 @@
 <section class="hero"><div>
 <h1>약재와 돈수를 적으면,<br>엑셀 처방전이 나옵니다</h1>
 <p class="sub">약동은 한의원의 처방전 작성과 엑셀 발행을 돕는 윈도우 프로그램입니다. 그램과 총량은 프로그램이 계산하고, 자주 쓰는 처방은 서식으로 저장해 두었다가 새 처방에 얹어 씁니다. 무료이고 소스가 공개되어 있습니다.</p>
-<div class="dl only-d"><a class="btn" href="https://github.com/klarjk/yakdong-rx/releases/latest">윈도우용 설치 파일 받기</a><p class="meta">가장 최근 판 · 윈도우 10·11(64비트) · 무료</p><p class="next">받은 뒤 윈도우 경고가 뜹니다 — <a href="#install">넘기는 방법 보기</a></p></div>
+<div class="dl only-d"><a class="btn" href="https://github.com/klarjk/yakdong-rx/releases/latest">윈도우용 설치 파일 받기</a><p class="meta">가장 최근 판 · 윈도우 10·11(64비트) · 무료</p><p class="next">받을 때와 설치할 때 경고가 뜹니다 — <a href="#install">넘기는 방법 보기</a></p></div>
 <div class="only-m mbox"><strong>윈도우 PC에서 받는 프로그램입니다</strong><p>휴대전화에는 설치할 수 없습니다. 진료실 PC에서 아래 주소를 열어 받아 주세요.</p><p class="addr">klarjk.github.io/yakdong-rx</p><a class="btn" href="mailto:?subject=%EC%95%BD%EB%8F%99%20%EB%B0%9B%EB%8A%94%20%EA%B3%B3&amp;body=%EC%9C%88%EB%8F%84%EC%9A%B0%20PC%EC%97%90%EC%84%9C%20%EC%9D%B4%20%EC%A3%BC%EC%86%8C%EB%A5%BC%20%EC%97%B4%EC%96%B4%20%EC%A3%BC%EC%84%B8%EC%9A%94%3A%20https%3A%2F%2Fklarjk.github.io%2Fyakdong-rx%2F">이 주소를 내 메일로 보내 두기</a><a class="alt" href="https://github.com/klarjk/yakdong-rx/releases/latest">설치 파일만 지금 받아 두기</a></div>
 </div><img class="hero-shot" src="img/prescription.png" width="1600" height="960" alt="약동 처방전 화면. 왼쪽에 발행되는 엑셀 처방전과 같은 모양의 흰 지면, 가운데에 처방 불러오기와 과거 처방, 오른쪽에 지금 작성 중인 환자와 정보판이 있다. 보기용 가짜 환자 홍길동."></section>
 <div class="betaline"><span class="chip">베타</span><p>아직 베타입니다. 만든 사람의 한의원 밖에서는 충분히 써 보지 못했고, 여러 윈도우 PC에서 설치와 동작을 확인하는 중입니다. 백업은 직접 하셔야 합니다. <a href="#report">막히면 알려 주세요.</a></p></div>
@@ -38,7 +38,9 @@
 
 <section class="sec" id="install"><h2>받아서 첫 처방전까지, 세 걸음</h2>
 <ol class="steps">
-<li><h3>설치 파일을 받습니다</h3><p>내려받기 단추를 누르면 가장 최근 판을 받는 곳이 열립니다. 판 번호를 고를 필요 없이 그 아래 설치 파일(.exe)을 누르면 되고, 파이썬 같은 다른 프로그램을 따로 깔 필요도 없습니다.</p></li>
+<li><h3>설치 파일을 받습니다</h3><p>내려받기 단추를 누르면 가장 최근 판을 받는 곳이 열립니다. 판 번호를 고를 필요 없이 그 아래 설치 파일(.exe)을 누르면 되고, 파이썬 같은 다른 프로그램을 따로 깔 필요도 없습니다.</p>
+<p>받을 때 엣지 브라우저가 「일반적으로 다운로드되지 않습니다」라며 멈출 수 있습니다. <b>「삭제」는 누르지 마세요.</b> 그 줄의 「…」에서 「유지」를 고르고, 뜨는 창에서 「삭제」 옆 화살표를 눌러 「그래도 계속」을 고르면 받아집니다.</p>
+<div class="ssrow"><figure><div class="ss edge" role="img" aria-label="엣지 브라우저의 확인 창을 본뜬 그림. 파란 「삭제」 단추 옆 화살표를 누르면 아래에 나오는 「그래도 계속」에 노란 테두리가 있다."><b class="t">열기 전에 yakdong-rx-setup-….exe을(를) 신뢰할 수 있는지 확인합니다.</b>이 파일이 일반적으로 다운로드되지 않기 때문에 Microsoft Defender SmartScreen은 이 파일을 확인할 수 없습니다.<div class="meta">게시자: 알 수 없음</div><div class="bt"><span>취소</span><span class="del">삭제 ∨</span></div><div class="drop"><span class="hit">그래도 계속</span></div></div><figcaption>받을 때 멈추면 <b>「삭제」 옆 화살표 → 「그래도 계속」</b></figcaption></figure></div></li>
 <li><h3>설치할 때 윈도우 경고가 뜹니다</h3><p>잘못된 것이 아니라 예상된 일입니다. 이 설치 파일에는 유료 코드 서명이 없어서, 윈도우가 「Windows의 PC 보호」라는 파란 창을 띄웁니다.</p>
 <div class="ssrow"><figure><div class="ss" role="img" aria-label="윈도우 경고 창을 본뜬 그림. 파란 창 「Windows의 PC 보호」의 글 아래에 있는 「추가 정보」에 노란 테두리가 있다."><b class="t">Windows의 PC 보호</b>Microsoft Defender SmartScreen에서 인식할 수 없는 앱의 시작을 차단했습니다. 이 앱을 실행하면 PC가 위험에 노출될 수 있습니다.<span><span class="more-info hit">추가 정보</span></span><div class="bt"><span>실행 안 함</span></div></div><figcaption>① 파란 창에서 <b>「추가 정보」</b>를 누릅니다.</figcaption></figure><figure><div class="ss" role="img" aria-label="윈도우 경고 창을 본뜬 그림. 「추가 정보」를 누른 뒤 창 아래에 나타난 「실행」 단추에 노란 테두리가 있다."><b class="t">Windows의 PC 보호</b>Microsoft Defender SmartScreen에서 인식할 수 없는 앱의 시작을 차단했습니다.<div class="meta">앱: yakdong-rx-setup-….exe<br>게시자: 알 수 없는 게시자</div><div class="bt"><span class="hit">실행</span><span>실행 안 함</span></div></div><figcaption>② 아래에 나타난 <b>「실행」</b>을 누릅니다.</figcaption></figure></div>
 <p class="note">그림은 실제 창을 본뜬 것입니다. 소스는 공개되어 있고, 설치 파일은 GitHub의 자동 빌드가 그 소스로 만듭니다.</p>

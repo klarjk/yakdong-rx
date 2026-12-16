@@ -93,6 +93,12 @@ h1,h2{text-wrap:balance}
 .ss .bt{margin-top:auto;padding-top:14px;display:flex;justify-content:flex-end;gap:8px}
 .ss .bt span{border:2px solid #fff;padding:3px 18px;white-space:nowrap}
 .ss .hit{outline:3px solid #ffd84a;outline-offset:4px}
+.ss.edge{background:#fff;color:#1b1b1b;border:1px solid #d6d6d6}
+.ss.edge b.t{font-size:17px;font-weight:700}
+.ss.edge .bt span{border:1px solid #c8c8c8;border-radius:4px}
+.ss.edge .bt .del{background:#0f6cbd;border-color:#0f6cbd;color:#fff}
+.ss.edge .drop{display:flex;justify-content:flex-end;margin-top:6px}
+.ss.edge .drop span{border:1px solid #c8c8c8;border-radius:4px;padding:3px 14px;outline-color:#e0a000}
 .sac{margin-top:24px;max-width:760px;background:var(--color-warn-soft);color:var(--color-warn);border-radius:var(--radius-card);padding:20px 24px}
 .sac h4{margin:0 0 6px;font-size:17px}
 .sac p{color:var(--color-warn);font-size:15.5px;max-width:none}
