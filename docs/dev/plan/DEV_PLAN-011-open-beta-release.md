@@ -124,7 +124,7 @@ flowchart TD
   011-N15 --> D2{"코드 서명?"}
   D2 -->|한다| 011-N16["011-N16 구현·서브<br/>코드 서명 도입"] --> 011-N18
   D2 -->|안 한다| 011-N18["011-N18 실행·메인<br/>커뮤니티 소개글 초안"]
-  011-N18 --> 011-N19["011-N19 실행·사용자<br/>소개글 게시 — 오픈 베타 시작"]
+  011-N18 --> 011-N24["011-N24 구현·메인<br/>상한론·금궤요략 기본 서식"] --> 011-N19["011-N19 실행·사용자<br/>소개글 게시 — 오픈 베타 시작"]
 ```
 
 | ID | 종류 | 주체 | 선행 | 조건 | 담당 파일 | 상태 | 산출 |
@@ -148,7 +148,8 @@ flowchart TD
 | 011-N15 | 연구 | 메인 | 011-N14 | — | — | 완료 | `docs/dev/plan/nodes/011-N15.md` (엣지 내려받기 경고를 설명서·웹페이지에 보강. 서명 안 함, 재판정 문턱 오픈 뒤 2주 3건) |
 | 011-N16 | 구현 | 서브 | 011-N15 | 코드 서명을 하기로 판정 | — | 건너뜀 | — |
 | 011-N18 | 실행 | 메인 | 011-N15(서명 갈래면 011-N16) | — | — | 완료 | `docs/release/announcement.md` (짧은 판·긴 판·제목 후보. 식약처 질의 없이 표현 기준으로, `DECISIONS-011.md` #17) |
-| 011-N19 | 실행 | 사용자 | 011-N18 | — | — | 대기 | — |
+| 011-N24 | 구현 | 메인 | 011-N18 | — | `src/yakdong_rx/resources/builtin_formulas/shanghan_jingui.json` · `src/yakdong_rx/config.py` · `tests/test_builtin_data.py` · `docs/DATA-SOURCES.md` · README·웹페이지·소개글의 기본 서식 문구 | 진행 | 상한론·금궤요략 기본 서식 199방(`DECISIONS-011.md` #18). 새 판으로 게시한 뒤 011-N19 |
+| 011-N19 | 실행 | 사용자 | 011-N18·011-N24 | — | — | 대기 | — |
 | 011-N20 | 실행 | 사용자 | 011-N22 | — | — | 완료 | `docs/dev/plan/nodes/011-N20.md` · 링크 `DECISIONS-011.md` #1 |
 | 011-N21 | 구현 | 서브 | 011-N8·011-N20·011-N22 | — | `frontend/src/features/settings/**` · 신고 주소 상수 자리 `src/yakdong_rx/report.py`의 `CHANNELS`(011-N7) · `site/**` · `README.md` · `docs/guide/report.md`(구글 폼 링크 자리, 011-N6 제안) | 완료 | `docs/dev/plan/nodes/011-N21.md` |
 | 011-N22 | 실행 | 메인 | 011-N6·011-N7 | — | — | 완료 | `docs/dev/plan/nodes/011-N22.md` |

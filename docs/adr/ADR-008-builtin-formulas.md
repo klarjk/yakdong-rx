@@ -18,7 +18,7 @@ DEV_PLAN-009는 처방명 찾기에 뜨는 기본 서식(`formula_template`)을 
 ### 사용자 확정 결정 (이 문서가 다시 저울질하지 않는다 — 원장님 2026-11-28)
 
 - 싣는 것은 처방 구성(약재·법제·돈)과 출전뿐이다. 원문·국역·해설·복용 부가문은 싣지 않는다.
-- 처방명은 한글만, 출전은 책 이름만(`동의보감`·`동의수세보원`).
+- 처방명은 한글만, 출전은 책 이름만(`동의보감`·`동의수세보원`, 2026-12-16 개정으로 `상한금궤` 추가 — DEV_PLAN-011 011-N24).
 - 기본 서식은 **언제나 켜 둔다** — 끄는 설정이 없다. 찾기 순서는 지금처럼 내 서식이 먼저다.
 - 약재 이름은 바꾸지 않는다. 한글로 읽지 못한 약재는 한자 그대로 둔다.
 - 변환 도구는 이 저장소에 두지 않는다. 이 저장소에 들어오는 것은 완성된 자료 파일뿐이다.
@@ -58,7 +58,7 @@ DEV_PLAN-009는 처방명 찾기에 뜨는 기본 서식(`formula_template`)을 
 
 #### 1-1. 위치와 이름
 
-- `src/yakdong_rx/resources/builtin_formulas/donguibogam.json`(동의보감), `.../dongui_suse_bowon.json`(동의수세보원).
+- `src/yakdong_rx/resources/builtin_formulas/donguibogam.json`(동의보감), `.../dongui_suse_bowon.json`(동의수세보원), `.../shanghan_jingui.json`(상한금궤, 2026-12-16 개정).
   파일 이름은 영문 소문자로 한다 — 설치본·zip·러너 경로에서 한글 파일 이름이 문제를 일으킬 여지를 두지 않는다.
 - `config`에 `BUILTIN_FORMULA_FILES: tuple[Path, ...]`를 둔다. 값은 `SCHEMA_PATH`와 같이 `Path(__file__).resolve().parent / "resources" / ...`
   기준 절대 경로의 **고정 목록**이다. 폴더를 훑지 않는다 — 들어 있는 파일이 곧 싣는 자료라는 판단을 코드가 하지 않는다.
@@ -88,7 +88,7 @@ DEV_PLAN-009는 처방명 찾기에 뜨는 기본 서식(`formula_template`)을 
 
 - 머리 칸은 넷(`format`·`book`·`source`·`data_version`)이고, 처방 칸은 둘(`name`·`items`), 약재 칸은 셋(`herb`·`processing`·`don`)이다.
   **이 밖의 칸은 두지 않는다.** 첩수·용량·포수·환산·복용주의·그램·원문·국역·해설·복용 부가문을 실을 자리가 형식에 없다.
-- `book`은 `동의보감`·`동의수세보원` 둘 중 하나다. 적재 때 이 값이 그 파일의 모든 처방의 `formula_source`가 된다 — 처방마다 출전을 따로 적지 않는다.
+- `book`은 `동의보감`·`동의수세보원`·`상한금궤` 중 하나다(셋째는 2026-12-16 개정). 상한금궤의 분량은 원문 2냥=1돈 환산값을 쓴다(동의보감의 1량=10돈과 다르다 — `docs/DATA-SOURCES.md`). 적재 때 이 값이 그 파일의 모든 처방의 `formula_source`가 된다 — 처방마다 출전을 따로 적지 않는다.
 - `source`·`data_version`은 사람이 읽는 기록이다. 앱은 DB에 옮기지 않는다. 같은 출처 한 줄을 `docs/DATA-SOURCES.md`에도 더한다
   (그 문서의 「새 데이터를 추가할 때」 3번). 출처 문구는 원장님이 확인한다.
 - `don`은 **문자열**이고, 값이 있으면 `numfmt.format_exact(rules.parse_number(don)) == don`인 정규형이다(예: `"1.5"`·`"3"`·`"0.75"`).

@@ -37,6 +37,7 @@
 
 - `src/yakdong_rx/resources/builtin_formulas/donguibogam.json` — 동의보감(허준, 1613) 원문의 처방명·약재 구성만 옮김. 한글 이름은 한자 음독
 - `src/yakdong_rx/resources/builtin_formulas/dongui_suse_bowon.json` — 동의수세보원(이제마, 1901 신축본) 원문의 신정방 처방명·약재 구성만 옮김. 한글 이름은 한자 음독
+- `src/yakdong_rx/resources/builtin_formulas/shanghan_jingui.json` — 상한론·금궤요략(장중경, 출전 이름 `상한금궤`)의 처방명·약재 구성만 옮김. 처방은 『류취방』(요시마스 도도, 1764)의 본방 가운데 탕처럼 약재별 분량이 있는 199방이고, 분량은 『고방유취』의 환산값(원문 2냥=1돈)을 1돈=4g으로 돈에 옮겼다. 환산은 단위를 바꾼 수치라 사실로 보고 실었다(2026-12-16 원장님 판단). 번역·해설·임상 응용·치험례는 싣지 않는다. 범위로 적힌 분량(부자 2~3 등)과 ml·개·매로 적힌 분량은 돈을 비웠다. 한글 이름은 한자 음독
 
 ## 약재 이름에 대한 주의
 

@@ -1,0 +1,5738 @@
+{
+ "format": 1,
+ "book": "상한금궤",
+ "source": "상한론·금궤요략(장중경)의 처방명·약재 구성만 옮김. 처방은 『류취방』(요시마스 도도, 1764)의 본방, 분량은 『고방유취』의 환산값(2냥=1돈)을 1돈=4g으로 돈에 옮김. 한글 이름은 한자 음독",
+ "data_version": "2026-12-16",
+ "formulas": [
+  {
+   "name": "계지탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지가길경탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "길경",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지가계탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지가작약탕",
+   "items": [
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지거작약탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지가갈근탕",
+   "items": [
+    {
+     "herb": "갈근",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "과루계지탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "과루근",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지가황기탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "황기",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지가작약대황탕",
+   "items": [
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "계지가후박행자탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "오두계지탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "오두",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "밀",
+     "processing": "",
+     "don": "4"
+    }
+   ]
+  },
+  {
+   "name": "계지가부자탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "계지가출부탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지가영출부탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지거작약가부자탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "계지부자탕",
+   "items": [
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지부자거계가출탕",
+   "items": [
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지거계가영출탕",
+   "items": [
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계강조초황신부탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "계지거작약가조협탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "조협",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지가용골모려탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "용골",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "모려",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지거작약가촉칠용골모려탕",
+   "items": [
+    {
+     "herb": "모려",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "용골",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "촉칠",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지가작약생강인삼탕",
+   "items": [
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지이마황일탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.35"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.85"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "0.5"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "계지이월비일탕",
+   "items": [
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.85"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "1.35"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지마황각반탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.25"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "소건중탕",
+   "items": [
+    {
+     "herb": "교이",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "복령건중탕",
+   "items": [
+    {
+     "herb": "교이",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "황기건중탕",
+   "items": [
+    {
+     "herb": "교이",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황기",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "황기계지오물탕",
+   "items": [
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "황기",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "황기계지고주탕",
+   "items": [
+    {
+     "herb": "황기",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "고주",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "계지감초탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "6"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "3"
+    }
+   ]
+  },
+  {
+   "name": "반하산",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "감초부자탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지감초용골모려탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "용골",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "모려",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "계지인삼탕",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "인삼탕",
+   "items": [
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "복령감초탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "복령행인감초탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "복령융염탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "융염",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "규자복령산",
+   "items": [
+    {
+     "herb": "규자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "영강출감탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "영계출감탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "영계감조탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "복령계지오미감초탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "오미자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "영감오미강신탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "오미자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "영감강미신하탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "오미자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "영감강미신하인탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "오미자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "영감강미신하인황탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "오미자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "복령택사탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "택사",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "택사탕",
+   "items": [
+    {
+     "herb": "택사",
+     "processing": "",
+     "don": "3.75"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "오령산",
+   "items": [
+    {
+     "herb": "택사",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "저령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "인진오령산",
+   "items": [
+    {
+     "herb": "인진호",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "택사",
+     "processing": "",
+     "don": "1.25"
+    },
+    {
+     "herb": "저령",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "저령탕",
+   "items": [
+    {
+     "herb": "저령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "택사",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "활석",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "아교",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "저령산",
+   "items": [
+    {
+     "herb": "저령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "모려택사산",
+   "items": [
+    {
+     "herb": "모려",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "택사",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "과루근",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "촉칠",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "정력",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "상륙근",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "해조",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "팔미환",
+   "items": [
+    {
+     "herb": "건지황",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "산약",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "산수유",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "택사",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "목단피",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "괄루구맥환",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "산약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "과루근",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "구맥",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "마황탕",
+   "items": [
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "마황가출탕",
+   "items": [
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "마황가출부탕",
+   "items": [
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "마황감초탕",
+   "items": [
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "마황부자감초탕",
+   "items": [
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "마황부자탕",
+   "items": [
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "마황부자세신탕",
+   "items": [
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "마행감석탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "6"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "마행의감탕",
+   "items": [
+    {
+     "herb": "의이인",
+     "processing": "",
+     "don": "6"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "모려탕",
+   "items": [
+    {
+     "herb": "모려",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "촉칠",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "소청룡탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "오미자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "소청룡가석고탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "오미자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "대청룡탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "문합탕",
+   "items": [
+    {
+     "herb": "문합",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "월비탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "월비가출탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "월비가출부탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "월비가반하탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "갈근탕",
+   "items": [
+    {
+     "herb": "갈근",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "갈근가길경탕",
+   "items": [
+    {
+     "herb": "갈근",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "길경",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "갈근가대황탕",
+   "items": [
+    {
+     "herb": "갈근",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "갈근가출부탕",
+   "items": [
+    {
+     "herb": "갈근",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "갈근가재엽탕",
+   "items": [
+    {
+     "herb": "갈근",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "재엽",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "갈근가반하탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "갈근",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "갈근황련황금탕",
+   "items": [
+    {
+     "herb": "갈근",
+     "processing": "",
+     "don": "6"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "소시호탕",
+   "items": [
+    {
+     "herb": "시호",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "시호가계지탕",
+   "items": [
+    {
+     "herb": "시호",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "시호가망초탕",
+   "items": [
+    {
+     "herb": "시호",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "시호거반하가괄루탕",
+   "items": [
+    {
+     "herb": "시호",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "과루근",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "시호계지탕",
+   "items": [
+    {
+     "herb": "시호",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "시호계지건강탕",
+   "items": [
+    {
+     "herb": "시호",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "괄루근",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "모려",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "시호가용골모려탕",
+   "items": [
+    {
+     "herb": "시호",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "용골",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "모려",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "대시호탕",
+   "items": [
+    {
+     "herb": "시호",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "대시호가망초탕",
+   "items": [
+    {
+     "herb": "시호",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "백호탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "갱미",
+     "processing": "",
+     "don": "6.25"
+    },
+    {
+     "herb": "지모",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "백호가인삼탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "갱미",
+     "processing": "",
+     "don": "6.5"
+    },
+    {
+     "herb": "지모",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "백호가계지탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "갱미",
+     "processing": "",
+     "don": "6.5"
+    },
+    {
+     "herb": "지모",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "소승기탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "후박삼물탕",
+   "items": [
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "2"
+    }
+   ]
+  },
+  {
+   "name": "후박대황탕",
+   "items": [
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "6"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "4.5"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "3"
+    }
+   ]
+  },
+  {
+   "name": "후박칠물탕",
+   "items": [
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.25"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "대승기탕",
+   "items": [
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "2"
+    }
+   ]
+  },
+  {
+   "name": "대황황련사심탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "사심탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "부자사심탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "대황부자탕",
+   "items": [
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "대황감수탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "아교",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감수",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "저당탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "수질",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "맹충",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "도인",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "귤피대황박초탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "귤피",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "대황소석탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "황벽",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "소석",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "대황목단피탕",
+   "items": [
+    {
+     "herb": "과자",
+     "processing": "",
+     "don": "5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "목단피",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "도인",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "대황감초탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "조위승기탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "도핵승기탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "도인",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "하어혈탕",
+   "items": [
+    {
+     "herb": "자충",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "도인",
+     "processing": "",
+     "don": "0.5"
+    },
+    {
+     "herb": "청주",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "밀",
+     "processing": "",
+     "don": "2.5"
+    }
+   ]
+  },
+  {
+   "name": "토과근산",
+   "items": [
+    {
+     "herb": "토과근",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "자충",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "감초탕",
+   "items": [
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "길경탕",
+   "items": [
+    {
+     "herb": "길경",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "배농탕",
+   "items": [
+    {
+     "herb": "길경",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.875"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "작약감초탕",
+   "items": [
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "3"
+    }
+   ]
+  },
+  {
+   "name": "감수반하탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감수",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "밀",
+     "processing": "",
+     "don": "4"
+    }
+   ]
+  },
+  {
+   "name": "작약감초부자탕",
+   "items": [
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "감맥대조탕",
+   "items": [
+    {
+     "herb": "소맥",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.25"
+    }
+   ]
+  },
+  {
+   "name": "감초분밀탕",
+   "items": [
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "미분",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "밀",
+     "processing": "",
+     "don": "3"
+    }
+   ]
+  },
+  {
+   "name": "생강감초탕",
+   "items": [
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.875"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "감초건강탕",
+   "items": [
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "사역탕",
+   "items": [
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.125"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "통맥사역탕",
+   "items": [
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "사역가인삼탕",
+   "items": [
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.125"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "복령사역탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "통맥사역가저담즙탕",
+   "items": [
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "저담",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "건강부자탕",
+   "items": [
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "부자갱미탕",
+   "items": [
+    {
+     "herb": "갱미",
+     "processing": "",
+     "don": "5.25"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.25"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "의이부자산",
+   "items": [
+    {
+     "herb": "의이인",
+     "processing": "",
+     "don": "7.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "의이부자패장산",
+   "items": [
+    {
+     "herb": "의이인",
+     "processing": "",
+     "don": "5"
+    },
+    {
+     "herb": "패장",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "백통탕",
+   "items": [
+    {
+     "herb": "총백",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "백통가저담즙탕",
+   "items": [
+    {
+     "herb": "총백",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "저담",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인뇨",
+     "processing": "",
+     "don": "7.5"
+    }
+   ]
+  },
+  {
+   "name": "대오두전",
+   "items": [
+    {
+     "herb": "오두",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "밀",
+     "processing": "",
+     "don": "4"
+    }
+   ]
+  },
+  {
+   "name": "오두탕",
+   "items": [
+    {
+     "herb": "마황",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황기",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "오두",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "밀",
+     "processing": "",
+     "don": "4"
+    }
+   ]
+  },
+  {
+   "name": "적환",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "오두",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "세신",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "진무탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "부자탕",
+   "items": [
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "천웅산",
+   "items": [
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "부자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "용골",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "치자시탕",
+   "items": [
+    {
+     "herb": "향시",
+     "processing": "",
+     "don": "5"
+    },
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "치자감초시탕",
+   "items": [
+    {
+     "herb": "향시",
+     "processing": "",
+     "don": "5"
+    },
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "치자생강시탕",
+   "items": [
+    {
+     "herb": "향시",
+     "processing": "",
+     "don": "5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "3.75"
+    },
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "지실치자시탕",
+   "items": [
+    {
+     "herb": "향시",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "치자대황시탕",
+   "items": [
+    {
+     "herb": "향시",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "인진호탕",
+   "items": [
+    {
+     "herb": "인진호",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "치자백피탕",
+   "items": [
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황백",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "치자후박탕",
+   "items": [
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "치자건강탕",
+   "items": [
+    {
+     "herb": "치자",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "대함흉탕",
+   "items": [
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "감수",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "대함흉환",
+   "items": [
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": "5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "정력",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "감수",
+     "processing": "말",
+     "don": "0.5"
+    },
+    {
+     "herb": "밀",
+     "processing": "",
+     "don": "8"
+    }
+   ]
+  },
+  {
+   "name": "소함흉탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "괄루실",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "과루해백백주탕",
+   "items": [
+    {
+     "herb": "해백",
+     "processing": "",
+     "don": "6"
+    },
+    {
+     "herb": "괄루실",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "백주",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "과루해백반하탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "해백",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "괄루실",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "백주",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "대반하탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "12"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "백밀",
+     "processing": "",
+     "don": "4"
+    }
+   ]
+  },
+  {
+   "name": "소반하탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "9"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "6"
+    }
+   ]
+  },
+  {
+   "name": "생강반하탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "생강즙",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "소반하가복령탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "9"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "6"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2.25"
+    }
+   ]
+  },
+  {
+   "name": "반하후박탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "6"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "소엽",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "반하사심탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "감초사심탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "생강사심탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "0.5"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "오수유탕",
+   "items": [
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "오수유",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "후박생강반하감초인삼탕",
+   "items": [
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "황련탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "건강황련황금인삼탕",
+   "items": [
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "2.25"
+    }
+   ]
+  },
+  {
+   "name": "대건중탕",
+   "items": [
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "촉초",
+     "processing": "",
+     "don": "0.75"
+    },
+    {
+     "herb": "교이",
+     "processing": "",
+     "don": "8"
+    }
+   ]
+  },
+  {
+   "name": "황련아교탕",
+   "items": [
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "0.5"
+    },
+    {
+     "herb": "아교",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계자황",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "황금탕",
+   "items": [
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "황금가반하생강탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "육물황금탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "삼물황금탕",
+   "items": [
+    {
+     "herb": "건지황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "고삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황금",
+     "processing": "",
+     "don": "0.75"
+    }
+   ]
+  },
+  {
+   "name": "백두옹탕",
+   "items": [
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "황벽",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "진피",
+     "processing": "",
+     "don": "2.25"
+    },
+    {
+     "herb": "백두옹",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "백두옹가감초아교탕",
+   "items": [
+    {
+     "herb": "황련",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황벽",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "진피",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "백두옹",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "아교",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "목방기탕",
+   "items": [
+    {
+     "herb": "석고",
+     "processing": "",
+     "don": "12"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "목방기",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "목방기거석고가복령망초탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "망초",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "목방기",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "방기복령탕",
+   "items": [
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "방기",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "황기",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "방기황기탕",
+   "items": [
+    {
+     "herb": "황기",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "방기",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "지실작약산",
+   "items": [
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "지출탕",
+   "items": [
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "3.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "배농산",
+   "items": [
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "길경",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "계지생강지실탕",
+   "items": [
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "지실해백계지탕",
+   "items": [
+    {
+     "herb": "해백",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "괄루실",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "귤피지실생강탕",
+   "items": [
+    {
+     "herb": "귤피",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "복령음",
+   "items": [
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "출",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "귤피",
+     "processing": "",
+     "don": "1.25"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "귤피죽여탕",
+   "items": [
+    {
+     "herb": "귤피",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "3.75"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "죽여",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "귤피탕",
+   "items": [
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "귤피",
+     "processing": "",
+     "don": "2"
+    }
+   ]
+  },
+  {
+   "name": "계지복령환",
+   "items": [
+    {
+     "herb": "계지",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "목단피",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "도인",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "궁귀교애탕",
+   "items": [
+    {
+     "herb": "건지황",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "애엽",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "당귀",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "궁궁",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "아교",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "청주",
+     "processing": "",
+     "don": null
+    }
+   ]
+  },
+  {
+   "name": "선복화대자석탕",
+   "items": [
+    {
+     "herb": "반하",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "생강",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "인삼",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "선복화",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대자석",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "적석지우여량탕",
+   "items": [
+    {
+     "herb": "적석지",
+     "processing": "",
+     "don": "8"
+    },
+    {
+     "herb": "우여량",
+     "processing": "",
+     "don": "8"
+    }
+   ]
+  },
+  {
+   "name": "도화탕",
+   "items": [
+    {
+     "herb": "갱미",
+     "processing": "",
+     "don": "10.5"
+    },
+    {
+     "herb": "적석지",
+     "processing": "",
+     "don": "4"
+    },
+    {
+     "herb": "건강",
+     "processing": "",
+     "don": "2"
+    }
+   ]
+  },
+  {
+   "name": "산조인탕",
+   "items": [
+    {
+     "herb": "산조인",
+     "processing": "",
+     "don": "12"
+    },
+    {
+     "herb": "지모",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "복령",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "궁궁",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "감초",
+     "processing": "",
+     "don": "0.5"
+    }
+   ]
+  },
+  {
+   "name": "정력대조사폐탕",
+   "items": [
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "4.5"
+    },
+    {
+     "herb": "정력",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "마자인환",
+   "items": [
+    {
+     "herb": "마자인",
+     "processing": "",
+     "don": "2.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "지실",
+     "processing": "",
+     "don": "2"
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "후박",
+     "processing": "",
+     "don": "1"
+    },
+    {
+     "herb": "작약",
+     "processing": "",
+     "don": "1"
+    }
+   ]
+  },
+  {
+   "name": "방기초목정력대황환",
+   "items": [
+    {
+     "herb": "방기",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "초목",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "정력",
+     "processing": "",
+     "don": "1.5"
+    },
+    {
+     "herb": "대황",
+     "processing": "",
+     "don": "1.5"
+    }
+   ]
+  },
+  {
+   "name": "십조탕",
+   "items": [
+    {
+     "herb": "대조",
+     "processing": "",
+     "don": "3"
+    },
+    {
+     "herb": "감수",
+     "processing": "",
+     "don": "0.175"
+    },
+    {
+     "herb": "대극",
+     "processing": "",
+     "don": "0.175"
+    },
+    {
+     "herb": "원화",
+     "processing": "",
+     "don": "0.175"
+    }
+   ]
+  },
+  {
+   "name": "주마탕",
+   "items": [
+    {
+     "herb": "파두",
+     "processing": "",
+     "don": null
+    },
+    {
+     "herb": "행인",
+     "processing": "",
+     "don": null
+    }
+   ]
+  }
+ ]
+}

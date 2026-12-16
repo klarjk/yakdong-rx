@@ -17,7 +17,7 @@ from yakdong_rx import builtinformula, config, db, formulary, numfmt, rules, tex
 _FILES = config.BUILTIN_FORMULA_FILES
 
 _HEAD_KEYS = {"format", "book", "source", "data_version"}
-_BOOKS = {"동의보감", "동의수세보원"}
+_BOOKS = {"동의보감", "동의수세보원", "상한금궤"}
 _MAX_HERBS = 30
 _HANJA = re.compile("[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 

@@ -120,6 +120,7 @@ BUNDLED_TEMPLATE_PATH = Path(__file__).resolve().parent / "resources" / "처방�
 BUILTIN_FORMULA_FILES: tuple[Path, ...] = (
     Path(__file__).resolve().parent / "resources" / "builtin_formulas" / "donguibogam.json",
     Path(__file__).resolve().parent / "resources" / "builtin_formulas" / "dongui_suse_bowon.json",
+    Path(__file__).resolve().parent / "resources" / "builtin_formulas" / "shanghan_jingui.json",
 )
 
 #: 서식 xlsx가 갖고 있어야 하는 zip 항목. 좌표가 맞는지는 확인할 수 없고(좌표는
