@@ -11,9 +11,11 @@
 
 ## 1. 설치 파일 받기
 
-1. GitHub 저장소의 [최신 릴리스](https://github.com/klarjk/yakdong-rx/releases/latest) 페이지를 엽니다.
-2. 아래쪽 `Assets`에서 `yakdong-rx-setup-<판 번호>.exe`를 눌러 내려받습니다.
-   같은 자리의 `.sha256`·`.json`·`.sig` 파일은 받지 않아도 됩니다.
+[소개 웹페이지](https://klarjk.github.io/yakdong-rx/)의 **「윈도우용 설치 파일 받기」** 를 누르면 가장 최근 판의 설치 파일
+`yakdong-rx-setup.exe`가 바로 받아집니다.
+
+GitHub에서 직접 받으려면 [최신 릴리스](https://github.com/klarjk/yakdong-rx/releases/latest) 페이지 아래쪽 `Assets`에서
+`yakdong-rx-setup.exe`(또는 판 번호가 붙은 같은 파일)를 누릅니다. 같은 자리의 `.sha256`·`.json`·`.sig` 파일은 받지 않아도 됩니다.
 
 ### 내려받을 때 브라우저가 막으면
 
@@ -69,6 +71,7 @@
 
 받은 설치 파일이 이 저장소의 윈도우 빌드에서 나온 것인지 확인할 수 있습니다. 하지 않아도 설치에는 지장이 없습니다.
 [GitHub CLI](https://cli.github.com/)를 깐 뒤 설치 파일이 있는 폴더의 PowerShell에서 아래를 칩니다.
+웹페이지 단추로 받았으면 파일 이름 자리에 `yakdong-rx-setup.exe`를 넣습니다 — 판 번호가 붙은 파일과 내용이 같아 확인 결과도 같습니다.
 
 ```powershell
 gh attestation verify yakdong-rx-setup-<판 번호>.exe -R klarjk/yakdong-rx --signer-workflow klarjk/yakdong-rx/.github/workflows/windows-build.yml

@@ -31,7 +31,7 @@
 
 ## 설치
 
-1. [릴리스](../../releases/latest) 페이지에서 `yakdong-rx-setup-<판 번호>.exe`를 내려받습니다.
+1. [최신 설치 파일](https://github.com/klarjk/yakdong-rx/releases/latest/download/yakdong-rx-setup.exe)을 내려받습니다([릴리스](../../releases/latest) 페이지의 판 번호가 붙은 파일도 같은 파일입니다).
 2. 내려받은 파일을 실행합니다. 관리자 권한을 묻지 않고 지금 로그인한 사용자에게만 설치됩니다.
 3. 설치가 끝나면 시작 메뉴나 바탕화면의 **약동** 아이콘으로 엽니다.
 
@@ -126,7 +126,7 @@ uv run python -m yakdong_rx.desktop
 ### 받은 설치 파일 확인
 
 릴리스에는 설치 파일과 함께 `.sha256` 파일이 올라갑니다. PowerShell에서
-`Get-FileHash yakdong-rx-setup-<판 번호>.exe`로 낸 값과 비교하면(대소문자 무시) 내려받는 중에 파일이 깨지지 않았는지
+`Get-FileHash yakdong-rx-setup-<판 번호>.exe`(웹페이지 단추로 받았으면 `yakdong-rx-setup.exe` — 같은 파일입니다)로 낸 값과 비교하면(대소문자 무시) 내려받는 중에 파일이 깨지지 않았는지
 확인할 수 있습니다. 이 대조는 릴리스 자체가 바꿔치기된 경우까지 막아 주지는 않습니다.
 
 받은 파일이 이 저장소의 윈도우 빌드가 만든 것인지는 빌드 증명으로 확인합니다. [GitHub CLI](https://cli.github.com/)가 있어야 합니다.

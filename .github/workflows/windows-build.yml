@@ -339,6 +339,8 @@ jobs:
           for f in "$setup" "$setup.sha256" out/yakdong-rx-update.json; do
             [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }
           done
+          # 소개 웹페이지 단추의 고정 주소(releases/latest/download/yakdong-rx-setup.exe)가 판마다 살아 있게 같은 파일을 고정 이름으로도 올린다.
+          cp "$setup" out/yakdong-rx-setup.exe
           # 목록을 변수에 먼저 받는다 — 파이프 끝의 grep -q가 먼저 끝나 검사가 지나쳐지지 않게.
           releases="$(gh api "repos/$REPO/releases?per_page=100" --paginate --jq '.[].tag_name')"
           if grep -Fxq "$tag" <<<"$releases"; then
@@ -352,5 +354,5 @@ jobs:
           if [ "$CHANNEL" = "stable" ]; then target=(--target "$GITHUB_SHA"); fi
           gh release create "$tag" --repo "$REPO" --draft "${target[@]}" --title "$tag" \
             --notes "서명 전 초안 — 판 정보를 ADR-006 10-3 절차로 서명해 yakdong-rx-update.json.sig를 올린 뒤 공개한다. 빌드 커밋 $GITHUB_SHA" \
-            "$setup" "$setup.sha256" out/yakdong-rx-update.json
+            "$setup" "$setup.sha256" out/yakdong-rx-update.json out/yakdong-rx-setup.exe
           echo "draft $tag created in $REPO"

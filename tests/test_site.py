@@ -52,10 +52,22 @@ def test_page_loads_nothing_from_outside():
         assert not re.search(r"""href=["']?(?:https?:)?//""", tag), tag
 
 
-def test_single_download_button_points_to_latest_release():
+DIRECT_SETUP_URL = "https://github.com/klarjk/yakdong-rx/releases/latest/download/yakdong-rx-setup.exe"
+
+
+def test_single_download_button_starts_latest_setup_download():
     buttons = re.findall(r'<a class="btn" href="([^"]+)"', LIVE_HTML)
     downloads = [b for b in buttons if not b.startswith("mailto:")]
-    assert downloads == ["https://github.com/klarjk/yakdong-rx/releases/latest"]
+    assert downloads == [DIRECT_SETUP_URL]
+
+
+def test_every_release_carries_the_fixed_name_setup_the_button_points_to():
+    # 단추의 고정 주소는 게시 빌드가 판마다 같은 이름의 설치 파일 사본을 올려야만 살아 있다.
+    workflow = (Path(__file__).resolve().parents[1] / ".github" / "workflows" / "windows-build.yml").read_text(encoding="utf-8")
+    publish = workflow[workflow.index("Create draft release"):]
+    assert 'cp "$setup" out/yakdong-rx-setup.exe' in publish
+    create = publish[publish.index("gh release create"):publish.index('echo "draft')]
+    assert "out/yakdong-rx-setup.exe" in create
 
 
 def test_page_has_no_version_number():
